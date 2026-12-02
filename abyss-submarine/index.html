@@ -459,8 +459,22 @@
     }
     .m-role-tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .gesture-preview-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #04101f;
+      border: 1px solid #1e3a5f;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .gesture-preview-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
     .m-tab {
       padding: 8px 4px;
@@ -558,9 +572,32 @@
 
     <div class="m-role-tabs">
       <button class="m-tab active" data-mrole="all">🎮 全能</button>
+      <button class="m-tab" data-mrole="gesture">🖐️ 手勢</button>
       <button class="m-tab" data-mrole="helm">🧭 舵手</button>
       <button class="m-tab" data-mrole="claw">🦾 機械臂</button>
       <button class="m-tab" data-mrole="engineer">⚙️ 輪機長</button>
+    </div>
+
+    <!-- 手機雙手 AI 手勢控制面板 -->
+    <div id="mGesturePanel" class="phone-card" style="display:none;">
+      <div class="phone-header">
+        <span>🖐️ 雙手 AI 手勢操作</span>
+        <span id="mGestureBadge" style="font-size:0.72rem; color:#38bdf8;">待命中</span>
+      </div>
+      <p class="phone-desc">
+        <strong style="color:#38bdf8;">左手</strong>：上下移動控制潛艇深度・快速搖晃降溫<br/>
+        <strong style="color:#facc15;">右手</strong>：移動控制機械爪位置・握拳或捏合抓取
+      </p>
+      <button id="mGestureStartBtn" class="btn-start" style="padding:10px 14px; font-size:0.88rem; border-radius:12px;">
+        📷 啟動雙手 AI 手勢（載入完成後同步出航）
+      </button>
+      <div class="gesture-preview-box">
+        <video id="subGestureVideo" playsinline muted style="display:none;"></video>
+        <canvas id="mGestureCanvas" width="320" height="240"></canvas>
+      </div>
+      <div id="mGestureStatus" style="font-size:0.75rem; color:#94a3b8; text-align:center;">
+        等待啟動相機...（載入期間大螢幕會同步等待）
+      </div>
     </div>
 
     <button id="mSensorBtn" class="btn-sm" style="width:100%; padding:10px; background:#0c4a6e; border-color:#38bdf8; color:#e0f2fe; font-weight:700;">
@@ -638,7 +675,13 @@
             </div>
           </div>
 
-          <button id="startBtn" class="btn-start">潛艇出航（開始任務）</button>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+            <button id="startBtn" class="btn-start">潛艇出航（開始任務）</button>
+            <button id="startGestureBtn" class="btn-start" style="background:linear-gradient(135deg,#059669,#0d9488); box-shadow:0 0 22px rgba(16,185,129,0.45);">🖐️ 雙手 AI 手勢出航</button>
+          </div>
+          <div style="font-size:0.78rem; color:#94a3b8; max-width:560px; line-height:1.4;">
+            手勢規則：<strong style="color:#38bdf8;">左手</strong>控制潛艇上下位置＋<strong style="color:#38bdf8;">左手搖晃</strong>冷卻降溫 ｜ <strong style="color:#facc15;">右手</strong>控制機械爪抓取位置（握拳／捏合抓取）
+          </div>
         </div>
 
         <!-- 結算畫面 -->
@@ -656,6 +699,27 @@
       <div class="dock-title">
         <span>📱 模擬手機控制器</span>
         <span style="font-size:0.72rem; color:#94a3b8;">含震動視覺回饋</span>
+      </div>
+
+      <!-- 雙手 AI 相機手勢控制 -->
+      <div id="phone-gesture" class="phone-card">
+        <div class="phone-header">
+          <span>🖐️ 雙手 AI 相機手勢</span>
+          <span id="pcGestureBadge" style="font-size:0.72rem; color:#38bdf8;">待命中</span>
+        </div>
+        <p class="phone-desc">
+          <strong style="color:#38bdf8;">左手</strong>：上下控潛艇＋搖晃降溫<br/>
+          <strong style="color:#facc15;">右手</strong>：移動機械爪＋握拳／捏合抓取
+        </p>
+        <div class="btn-row">
+          <button id="pcGestureStartBtn" class="ctrl-btn" style="background:#0e7490; border-color:#22d3ee;">📷 啟動雙手手勢</button>
+          <button id="pcGestureStopBtn" class="ctrl-btn" style="display:none; background:#7f1d1d; border-color:#ef4444;">停止鏡頭</button>
+        </div>
+        <div id="pcGesturePreviewWrap" class="gesture-preview-box" style="display:none;">
+          <video id="pcGestureVideo" playsinline muted style="display:none;"></video>
+          <canvas id="pcGestureCanvas" width="320" height="240"></canvas>
+        </div>
+        <div id="pcGestureStatus" style="font-size:0.73rem; color:#94a3b8;">尚未啟動鏡頭</div>
       </div>
 
       <!-- 職位 1：舵手 -->
@@ -1477,10 +1541,11 @@
         claw: 'roleStatusClaw',
         engineer: 'roleStatusEngineer'
       };
-      if (role === 'all') {
+      if (role === 'all' || role === 'gesture') {
+        const label = role === 'gesture' ? '🖐️ 手機雙手 AI 模式' : '🌐 手機全能連線中';
         Object.values(map).forEach(id => {
           const el = document.getElementById(id);
-          if (el) el.textContent = '🌐 手機全能連線中';
+          if (el) el.textContent = label;
         });
       } else if (map[role]) {
         const el = document.getElementById(map[role]);
@@ -1493,17 +1558,39 @@
       if (pkt.type === 'join') {
         updateLobbyRoleBadge(pkt.role || 'all');
         const st = document.getElementById('peerHostStatus');
-        if (st) st.textContent = '🌐 手機已連線！隨時可出航';
+        if (st) {
+          st.textContent = pkt.role === 'gesture'
+            ? '🖐️ 手機已切換至手勢模式，等待手機載入 AI 模型後同步出航'
+            : '🌐 手機已連線！隨時可出航';
+        }
+        return;
+      }
+      if (pkt.type === 'gesture-loading') {
+        const st = document.getElementById('peerHostStatus');
+        if (st) {
+          st.textContent = pkt.loading
+            ? '⏳ 手機正在載入雙手 AI 相機模型... 完成後自動同步出航'
+            : '🖐️ 等待手機啟動雙手 AI 相機...';
+        }
+        return;
+      }
+      if (pkt.type === 'gesture-ready') {
+        updateLobbyRoleBadge('gesture');
+        const st = document.getElementById('peerHostStatus');
+        if (st) st.textContent = '✅ 手機雙手 AI 就緒！雙端同步出航！';
+        if (!gameRunning) startGame();
         return;
       }
       if (pkt.type === 'helm') {
         setTilt(pkt.angle || 0);
       } else if (pkt.type === 'claw') {
-        const nx = Math.max(0, Math.min(1, pkt.nx ?? 0.5));
-        const ny = Math.max(0, Math.min(1, pkt.ny ?? 0.5));
-        state.claw.targetX = nx * W;
-        state.claw.targetY = ny * H;
-        clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
+        if (typeof pkt.nx === 'number' && typeof pkt.ny === 'number') {
+          const nx = Math.max(0, Math.min(1, pkt.nx));
+          const ny = Math.max(0, Math.min(1, pkt.ny));
+          state.claw.targetX = nx * W;
+          state.claw.targetY = ny * H;
+          clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
+        }
         if (typeof pkt.grabbing === 'boolean') state.claw.isGrabbing = pkt.grabbing;
       } else if (pkt.type === 'engineer') {
         if (pkt.action === 'SHAKE') triggerShakeCool();
@@ -1658,12 +1745,35 @@
           document.querySelectorAll('.m-tab').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           activeRole = btn.dataset.mrole;
+          document.getElementById('mGesturePanel').style.display = (activeRole === 'gesture') ? 'flex' : 'none';
+          document.getElementById('mSensorBtn').style.display = (activeRole === 'gesture') ? 'none' : 'block';
           document.getElementById('mHelmPanel').style.display = (activeRole === 'all' || activeRole === 'helm') ? 'flex' : 'none';
           document.getElementById('mClawPad').style.display = (activeRole === 'all' || activeRole === 'claw') ? 'flex' : 'none';
           document.getElementById('mEngineerPanel').style.display = (activeRole === 'all' || activeRole === 'engineer') ? 'flex' : 'none';
+          if (activeRole !== 'gesture') stopSubGestureEngine();
           sendToSubHost({ type: 'join', role: activeRole });
         };
       });
+
+      document.getElementById('mGestureStartBtn').onclick = () => {
+        initAudio();
+        startSubGestureEngine({
+          videoEl: document.getElementById('subGestureVideo'),
+          canvasEl: document.getElementById('mGestureCanvas'),
+          statusEl: document.getElementById('mGestureStatus'),
+          badgeEl: document.getElementById('mGestureBadge'),
+          startBtn: document.getElementById('mGestureStartBtn'),
+          isRemoteMobile: true,
+          onLoadingChange: (loading) => sendToSubHost({ type: 'gesture-loading', loading }),
+          onReady: () => sendToSubHost({ type: 'gesture-ready' }),
+          onHelm: (angle) => sendToSubHost({ type: 'helm', angle }),
+          onClaw: (nx, ny, grabbing) => sendToSubHost({ type: 'claw', nx, ny, grabbing }),
+          onShakeCool: () => {
+            sendToSubHost({ type: 'engineer', action: 'SHAKE' });
+            if (navigator.vibrate) navigator.vibrate(25);
+          }
+        });
+      };
 
       // 啟動陀螺儀＋加速度計
       async function enableMobileSensors() {
@@ -1748,6 +1858,334 @@
         if (navigator.vibrate) navigator.vibrate([40, 20, 60]);
       };
     }
+
+    // ==========================================
+    // 8. MediaPipe 雙手 AI 手勢引擎
+    //    左手控制潛艇位置 + 左手搖晃冷卻 / 右手控制機械爪位置 + 握拳/捏合抓取
+    // ==========================================
+    const SUB_HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],[0,17]
+    ];
+    let subHandLandmarker = null;
+    let subGestureStream = null;
+    let subGestureRunning = false;
+
+    async function loadSubHandLandmarker() {
+      if (subHandLandmarker) return subHandLandmarker;
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      const fileset = await vision.FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+      try {
+        subHandLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            delegate: 'GPU'
+          },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.5,
+          minHandPresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+      } catch (e) {
+        subHandLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            delegate: 'CPU'
+          },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.5,
+          minHandPresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+      }
+      return subHandLandmarker;
+    }
+
+    function stopSubGestureEngine() {
+      subGestureRunning = false;
+      if (subGestureStream) {
+        subGestureStream.getTracks().forEach((t) => t.stop());
+        subGestureStream = null;
+      }
+      const pcWrap = document.getElementById('pcGesturePreviewWrap');
+      const pcStop = document.getElementById('pcGestureStopBtn');
+      const pcStart = document.getElementById('pcGestureStartBtn');
+      const pcBadge = document.getElementById('pcGestureBadge');
+      const pcStatus = document.getElementById('pcGestureStatus');
+      if (pcWrap) pcWrap.style.display = 'none';
+      if (pcStop) pcStop.style.display = 'none';
+      if (pcStart) {
+        pcStart.disabled = false;
+        pcStart.textContent = '📷 啟動雙手手勢';
+      }
+      if (pcBadge) pcBadge.textContent = '待命中';
+      if (pcStatus) pcStatus.textContent = '已停止鏡頭';
+    }
+
+    async function startSubGestureEngine(opts) {
+      stopSubGestureEngine();
+      const {
+        videoEl, canvasEl, statusEl, badgeEl, startBtn, stopBtn, previewWrap,
+        onLoadingChange, onReady, onHelm, onClaw, onShakeCool
+      } = opts;
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      if (startBtn) {
+        startBtn.disabled = true;
+        startBtn.textContent = '⏳ 載入 AI 手勢中...';
+      }
+      if (badgeEl) badgeEl.textContent = '載入中...';
+      if (statusEl) statusEl.textContent = '⏳ 正在載入 MediaPipe 雙手模型與相機...';
+      if (onLoadingChange) onLoadingChange(true);
+
+      try {
+        subGestureStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: false
+        });
+        videoEl.srcObject = subGestureStream;
+        await videoEl.play();
+
+        await loadSubHandLandmarker();
+
+        // Warm-up inference so shader compilation finishes before starting together
+        if (videoEl.readyState >= 2) {
+          try { subHandLandmarker.detectForVideo(videoEl, performance.now()); } catch (e) {}
+        }
+
+        if (previewWrap) previewWrap.style.display = 'block';
+        if (stopBtn) stopBtn.style.display = 'inline-block';
+        if (startBtn) {
+          startBtn.disabled = false;
+          startBtn.textContent = '✅ 雙手手勢運作中';
+        }
+        if (badgeEl) badgeEl.textContent = '追蹤中';
+
+        subGestureRunning = true;
+        if (onReady) onReady();
+
+        const gCtx = canvasEl.getContext('2d');
+        const cw = canvasEl.width;
+        const ch = canvasEl.height;
+
+        let lastVideoTime = -1;
+        let lastSendAt = 0;
+        let lastLeftAngle = 0;
+        let lastShakeAt = 0;
+        let shakeFlashUntil = 0;
+        let prevGrabbing = false;
+        let lastClawNx = 0.5;
+        let lastClawNy = 0.5;
+        const leftHist = [];
+
+        const drawSkel = (lm, strokeCol, dotCol) => {
+          gCtx.save();
+          gCtx.strokeStyle = strokeCol;
+          gCtx.lineWidth = 2.2;
+          for (const [a, b] of SUB_HAND_CONNECTIONS) {
+            gCtx.beginPath();
+            gCtx.moveTo((1 - lm[a].x) * cw, lm[a].y * ch);
+            gCtx.lineTo((1 - lm[b].x) * cw, lm[b].y * ch);
+            gCtx.stroke();
+          }
+          gCtx.fillStyle = dotCol;
+          for (const pt of lm) {
+            gCtx.beginPath();
+            gCtx.arc((1 - pt.x) * cw, pt.y * ch, 2.6, 0, Math.PI * 2);
+            gCtx.fill();
+          }
+          gCtx.restore();
+        };
+
+        const tick = (nowMs) => {
+          if (!subGestureRunning) return;
+          requestAnimationFrame(tick);
+          if (!subHandLandmarker || videoEl.readyState < 2 || videoEl.currentTime === lastVideoTime) return;
+          lastVideoTime = videoEl.currentTime;
+
+          const res = subHandLandmarker.detectForVideo(videoEl, nowMs);
+          gCtx.fillStyle = '#04101f';
+          gCtx.fillRect(0, 0, cw, ch);
+
+          // 繪製左右手分工區域分隔線
+          gCtx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+          gCtx.setLineDash([4, 4]);
+          gCtx.beginPath();
+          gCtx.moveTo(cw * 0.5, 0);
+          gCtx.lineTo(cw * 0.5, ch);
+          gCtx.stroke();
+          gCtx.setLineDash([]);
+
+          gCtx.font = 'bold 10px sans-serif';
+          gCtx.fillStyle = nowMs < shakeFlashUntil ? '#22d3ee' : 'rgba(56, 189, 248, 0.8)';
+          gCtx.fillText(nowMs < shakeFlashUntil ? '❄️ 左手搖晃降溫!' : '左手：潛艇 + 搖晃降溫', 8, 14);
+          gCtx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+          gCtx.fillText('右手：機械爪 + 握拳抓取', cw * 0.5 + 8, 14);
+
+          const detected = (res.landmarks || []).map((lm) => {
+            const cx = 1 - lm[9].x;
+            const cy = lm[9].y;
+            return { lm, cx, cy };
+          });
+
+          let leftHand = null;
+          let rightHand = null;
+          if (detected.length >= 2) {
+            const sorted = [...detected].sort((a, b) => a.cx - b.cx);
+            leftHand = sorted[0];
+            rightHand = sorted[sorted.length - 1];
+          } else if (detected.length === 1) {
+            if (detected[0].cx < 0.5) leftHand = detected[0];
+            else rightHand = detected[0];
+          }
+
+          let helmMoved = false;
+          let clawMoved = false;
+
+          // 1. 左手：控制潛艇位置 + 搖晃冷卻
+          if (leftHand) {
+            drawSkel(leftHand.lm, '#38bdf8', '#bae6fd');
+            const normY = clamp((leftHand.cy - 0.16) / 0.68, 0, 1);
+            const rawAngle = (normY - 0.5) * 80;
+            lastLeftAngle = lastLeftAngle * 0.45 + rawAngle * 0.55;
+            helmMoved = true;
+
+            // 偵測左手快速搖晃（來回折返或高速擺動）
+            leftHist.push({ x: leftHand.cx, y: leftHand.cy, t: nowMs });
+            while (leftHist.length > 0 && nowMs - leftHist[0].t > 420) leftHist.shift();
+
+            if (leftHist.length >= 4 && nowMs - lastShakeAt > 340) {
+              let totalDist = 0;
+              let revX = 0;
+              let revY = 0;
+              let prevDx = 0;
+              let prevDy = 0;
+              let peakSpeed = 0;
+
+              for (let i = 1; i < leftHist.length; i++) {
+                const dx = leftHist[i].x - leftHist[i - 1].x;
+                const dy = leftHist[i].y - leftHist[i - 1].y;
+                const dtSec = Math.max(0.01, (leftHist[i].t - leftHist[i - 1].t) / 1000);
+                const segDist = Math.hypot(dx, dy);
+                totalDist += segDist;
+                peakSpeed = Math.max(peakSpeed, segDist / dtSec);
+
+                if (Math.abs(dx) > 0.012) {
+                  const sx = dx > 0 ? 1 : -1;
+                  if (prevDx !== 0 && sx !== prevDx) revX++;
+                  prevDx = sx;
+                }
+                if (Math.abs(dy) > 0.012) {
+                  const sy = dy > 0 ? 1 : -1;
+                  if (prevDy !== 0 && sy !== prevDy) revY++;
+                  prevDy = sy;
+                }
+              }
+
+              if (((revX >= 2 || revY >= 2) && totalDist > 0.13) || (peakSpeed > 1.85 && totalDist > 0.11)) {
+                lastShakeAt = nowMs;
+                shakeFlashUntil = nowMs + 320;
+                leftHist.length = 0;
+                if (onShakeCool) onShakeCool();
+              }
+            }
+          } else {
+            leftHist.length = 0;
+          }
+
+          // 2. 右手：控制機械爪位置 + 握拳/捏合抓取
+          if (rightHand) {
+            const lm = rightHand.lm;
+            const palmLen = Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y);
+            const palmWid = Math.hypot(lm[5].x - lm[17].x, lm[5].y - lm[17].y);
+            const palmScale = Math.max(0.05, (palmLen + palmWid) * 0.5);
+            const pinchRatio = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmScale;
+
+            let curled = 0;
+            let avgCurl = 0;
+            for (const idx of [8, 12, 16, 20]) {
+              const r = Math.hypot(lm[idx].x - lm[0].x, lm[idx].y - lm[0].y) / palmScale;
+              avgCurl += r;
+              if (r < 1.35) curled++;
+            }
+            avgCurl /= 4;
+
+            const isFist = prevGrabbing ? (curled >= 2 && avgCurl < 1.52) : (curled >= 3 && avgCurl < 1.35);
+            const isPinch = prevGrabbing ? (pinchRatio < 0.48) : (pinchRatio < 0.36);
+            prevGrabbing = isFist || isPinch;
+
+            drawSkel(lm, prevGrabbing ? '#4ade80' : '#facc15', prevGrabbing ? '#bbf7d0' : '#fef08a');
+
+            // 將右側手部操作區 (0.45~0.91) 映射至全遊戲畫布 (0.03~0.97)，讓玩家可輕鬆抓到左側觸手與右側水晶
+            lastClawNx = clamp((rightHand.cx - 0.45) / 0.46, 0.03, 0.97);
+            lastClawNy = clamp((rightHand.cy - 0.14) / 0.72, 0.03, 0.97);
+            clawMoved = true;
+          } else if (prevGrabbing) {
+            prevGrabbing = false;
+            if (onClaw) onClaw(lastClawNx, lastClawNy, false);
+          }
+
+          if (nowMs - lastSendAt >= 30) {
+            lastSendAt = nowMs;
+            if (helmMoved && onHelm) onHelm(lastLeftAngle);
+            if (clawMoved && onClaw) onClaw(lastClawNx, lastClawNy, prevGrabbing);
+          }
+
+          if (statusEl) {
+            const leftTxt = leftHand ? `左手 ${Math.round(lastLeftAngle)}°` : '左手未偵測';
+            const rightTxt = rightHand ? (prevGrabbing ? '右手 ✊抓取中' : '右手 🖐移動中') : '右手未偵測';
+            statusEl.textContent = `${leftTxt} ｜ ${rightTxt}`;
+          }
+        };
+
+        requestAnimationFrame(tick);
+      } catch (err) {
+        console.error('Submarine gesture init error:', err);
+        if (onLoadingChange) onLoadingChange(false);
+        if (startBtn) {
+          startBtn.disabled = false;
+          startBtn.textContent = '⚠️ 相機或模型載入失敗，點此重試';
+        }
+        if (badgeEl) badgeEl.textContent = '失敗';
+        if (statusEl) statusEl.textContent = '無法啟用鏡頭或載入 MediaPipe 模型（需 HTTPS 與相機權限）';
+      }
+    }
+
+    function launchPCGestureMode(alsoStartGame = false) {
+      initAudio();
+      startSubGestureEngine({
+        videoEl: document.getElementById('pcGestureVideo'),
+        canvasEl: document.getElementById('pcGestureCanvas'),
+        statusEl: document.getElementById('pcGestureStatus'),
+        badgeEl: document.getElementById('pcGestureBadge'),
+        startBtn: document.getElementById('pcGestureStartBtn'),
+        stopBtn: document.getElementById('pcGestureStopBtn'),
+        previewWrap: document.getElementById('pcGesturePreviewWrap'),
+        onReady: () => {
+          updateLobbyRoleBadge('gesture');
+          if (alsoStartGame && !gameRunning) startGame();
+        },
+        onHelm: (angle) => setTilt(angle),
+        onClaw: (nx, ny, grabbing) => {
+          state.claw.targetX = nx * W;
+          state.claw.targetY = ny * H;
+          clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
+          state.claw.isGrabbing = grabbing;
+        },
+        onShakeCool: () => triggerShakeCool()
+      });
+    }
+
+    document.getElementById('pcGestureStartBtn').addEventListener('click', () => launchPCGestureMode(false));
+    document.getElementById('pcGestureStopBtn').addEventListener('click', stopSubGestureEngine);
+    document.getElementById('startGestureBtn').addEventListener('click', () => launchPCGestureMode(true));
 
     const urlRoomParam = new URLSearchParams(window.location.search).get('room');
     if (urlRoomParam && urlRoomParam.trim().length === 4) {

@@ -226,9 +226,127 @@
       </div>
     </header>
 
+    <!-- MISSION TELEMETRY STRIP (SHIELD, SOLAR ENERGY, ZONE PROGRESS, WIND & BOSS) -->
+    <div id="mission-hud" class="pointer-events-none fixed top-[74px] sm:top-[82px] left-3 right-3 z-20 flex flex-col items-center gap-1.5">
+      <div class="w-full max-w-3xl glass-panel rounded-2xl px-3.5 py-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center shadow-md">
+        <!-- Shield HP -->
+        <div>
+          <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+            <span class="text-emerald-700">🛡️ 太陽能護盾</span>
+            <span id="hud-shield-val" class="font-mono text-emerald-700">100%</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-200/90 overflow-hidden">
+            <div id="hud-shield-bar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Solar Energy -->
+        <div>
+          <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+            <span class="text-amber-700">⚡ 太陽能推進</span>
+            <span id="hud-energy-val" class="font-mono text-amber-700">60%</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-200/90 overflow-hidden">
+            <div id="hud-energy-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-100" style="width:60%"></div>
+          </div>
+        </div>
+
+        <!-- Zone & Distance Progress -->
+        <div>
+          <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+            <span id="hud-zone-label" class="text-sky-700 truncate">ZONE 1 · 晴空群島</span>
+            <span id="hud-dist-val" class="font-mono text-slate-800 shrink-0 ml-1">0 / 5000 m</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-200/90 overflow-hidden">
+            <div id="hud-dist-bar" class="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-purple-500 transition-all duration-150" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Alerts: Wind Shear, Active Power-Up, Boss Bar -->
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <div id="hud-wind-badge" class="hidden px-3 py-1 rounded-full bg-sky-900/85 text-sky-100 border border-sky-400/50 text-xs font-bold shadow">
+          💨 側風氣流 →
+        </div>
+        <div id="hud-powerup-badge" class="hidden px-3 py-1 rounded-full bg-amber-500/95 text-slate-950 border border-white text-xs font-black shadow">
+          ⚡ 三連發散射光砲 6.0s
+        </div>
+      </div>
+
+      <!-- Boss HP Bar (Zone 3) -->
+      <div id="hud-boss-bar-wrap" class="hidden w-full max-w-md glass-panel rounded-2xl px-4 py-2 border border-orange-400/70 shadow-lg">
+        <div class="flex items-center justify-between text-[11px] font-black mb-1">
+          <span class="text-orange-700">🌩️ BOSS：風暴核心飛空艇</span>
+          <span id="hud-boss-nodes" class="font-mono text-rose-700">護盾節點 4 / 4</span>
+        </div>
+        <div class="h-2.5 rounded-full bg-slate-900/20 overflow-hidden">
+          <div id="hud-boss-bar" class="h-full bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 transition-all duration-150" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FLIGHT RESULT / MISSION COMPLETE MODAL -->
+    <div id="flight-result-modal" class="hidden fixed inset-0 z-35 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-7 text-center shadow-2xl border-2 border-white/90">
+        <p id="result-kicker" class="text-[11px] font-display font-bold tracking-widest text-sky-700 uppercase mb-1">MISSION DEBRIEF</p>
+        <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-slate-900 mb-1">🏆 航線凱旋！</h2>
+        <p id="result-subtitle" class="text-xs sm:text-sm text-slate-600 mb-4">成功突破暮光雷暴並瓦解風暴核心！</p>
+
+        <div class="w-24 h-24 mx-auto mb-2 rounded-full bg-gradient-to-br from-amber-300 via-orange-400 to-sky-500 p-1 shadow-xl">
+          <div class="w-full h-full rounded-full bg-white flex flex-col items-center justify-center">
+            <span class="text-[10px] font-bold text-slate-500">飛行評級</span>
+            <span id="result-rank" class="text-4xl font-black font-display text-orange-600 leading-none">S</span>
+          </div>
+        </div>
+        <div id="result-pilot-title" class="text-base font-black text-slate-900 mb-4">晴空太陽騎士</div>
+
+        <div class="grid grid-cols-2 gap-2.5 mb-5 text-left">
+          <div class="bg-sky-50/90 border border-sky-200 rounded-xl p-2.5">
+            <div class="text-[10px] font-bold text-sky-700">最終分數</div>
+            <div id="result-score" class="text-lg font-black font-display text-slate-900">0</div>
+          </div>
+          <div class="bg-amber-50/90 border border-amber-200 rounded-xl p-2.5">
+            <div class="text-[10px] font-bold text-amber-700">飛行里程</div>
+            <div id="result-dist" class="text-lg font-black font-display text-slate-900">0 m</div>
+          </div>
+          <div class="bg-emerald-50/90 border border-emerald-200 rounded-xl p-2.5">
+            <div class="text-[10px] font-bold text-emerald-700">通過金環 / 擊破氣球</div>
+            <div id="result-hits" class="text-base font-black font-display text-slate-900">0 / 0</div>
+          </div>
+          <div class="bg-slate-50/90 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-[10px] font-bold text-slate-600">剩餘護盾</div>
+            <div id="result-shield" class="text-lg font-black font-display text-emerald-700">100%</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-flight-replay" class="btn-aero py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-orange-500 text-white font-black text-sm shadow-lg">
+            🔄 再次起飛
+          </button>
+          <button id="btn-result-qr" class="btn-aero py-3 rounded-2xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-800 font-bold text-sm">
+            📱 配對設定
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- FLOATING EVENT FEEDBACK BANNER -->
-    <div id="flight-banner" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-20 text-center opacity-0 transition-all duration-300">
+    <div id="flight-banner" class="pointer-events-none fixed top-44 sm:top-40 left-1/2 -translate-x-1/2 z-20 text-center opacity-0 transition-all duration-300">
       <div id="flight-banner-text" class="px-5 py-1.5 rounded-full bg-white/90 backdrop-blur-md shadow-lg font-display font-black text-xl sm:text-2xl tracking-wider text-sky-700"></div>
+    </div>
+
+    <!-- GESTURE SYNC WAITING OVERLAY (BIG SCREEN) -->
+    <div id="gesture-sync-banner" class="hidden fixed inset-0 z-28 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border border-sky-300">
+        <div class="text-4xl mb-2 animate-bounce">🖐️</div>
+        <h2 class="text-lg font-black text-slate-900 mb-1">等待手機手勢端準備就緒</h2>
+        <p id="gesture-sync-text" class="text-xs sm:text-sm text-slate-600 mb-4 leading-relaxed">
+          手機已選擇 AI 手勢操作，正在等待手機載入 MediaPipe 相機模型，完成後雙端將一起起飛！
+        </p>
+        <button id="btn-skip-gesture-wait" class="btn-aero px-5 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-800 text-xs font-bold">
+          🚀 略過等待・立即起飛
+        </button>
+      </div>
     </div>
 
     <!-- PAIRING QR CODE MODAL (BIG SCREEN) -->
@@ -652,8 +770,26 @@
 
       // Game State (Big Screen)
       game: {
+        flightStarted: false,
+        waitingGestureLoad: false,
+        ended: false,
+        victory: false,
         score: 0,
         combo: 1,
+        shield: 100,
+        energy: 60,
+        distance: 0,
+        targetDistance: 5000,
+        zone: 1,
+        ringsPassed: 0,
+        targetsHit: 0,
+        windForceX: 0,
+        windTargetX: 0,
+        windTimer: 4.0,
+        powerupType: null,
+        powerupTimer: 0,
+        bossActive: false,
+        bossDefeated: false,
         baseSpeed: 1.05,
         currentSpeed: 1.05,
         boostTimer: 0,
@@ -1201,6 +1337,23 @@
 
     // Big Screen receives controller data
     let lastRemotePacketTime = 0;
+    function startFlightNow(reasonMsg = '') {
+      if (state.game.ended) return;
+      state.game.waitingGestureLoad = false;
+      state.game.flightStarted = true;
+      document.getElementById('pairing-modal').classList.add('hidden');
+      document.getElementById('gesture-sync-banner').classList.add('hidden');
+      if (reasonMsg) showFlightBanner(reasonMsg, 'sky');
+    }
+
+    function holdFlightForGesture(msg) {
+      state.game.waitingGestureLoad = true;
+      document.getElementById('pairing-modal').classList.add('hidden');
+      const syncText = document.getElementById('gesture-sync-text');
+      if (syncText && msg) syncText.textContent = msg;
+      document.getElementById('gesture-sync-banner').classList.remove('hidden');
+    }
+
     function handleIncomingControllerPacket(data) {
       if (!data) return;
 
@@ -1211,8 +1364,6 @@
         state.connected = true;
         updateConnectionUI(true);
         showToast('📱 手機控制器已連線！', 'success');
-        // Auto-hide pairing modal when phone connects
-        document.getElementById('pairing-modal').classList.add('hidden');
       }
 
       if (data.timestamp) {
@@ -1222,11 +1373,35 @@
       }
 
       if (data.event === 'join-room') {
-        updateModeBadge(data.mode || 'C');
+        const mode = data.mode || 'C';
+        updateModeBadge(mode);
+        if (mode === 'B') {
+          holdFlightForGesture('手機已切換至 AI 手勢模式，請在手機點選「啟用本地 AI 相機手勢」，載入完成後雙端一起起飛！');
+        } else {
+          startFlightNow();
+        }
+        return;
+      }
+
+      if (data.event === 'gesture-loading') {
+        updateModeBadge('B');
+        holdFlightForGesture(
+          data.loading
+            ? '⏳ 手機正在載入 Google MediaPipe 手勢模型與相機，載入完成後雙端將一起起飛！'
+            : '🖐️ 手機已切換至 AI 手勢模式，等待手機開啟相機手勢後同步起飛！'
+        );
+        return;
+      }
+
+      if (data.event === 'gesture-ready') {
+        updateModeBadge('B');
+        startFlightNow('🚀 手勢就緒！雙端同步起飛！');
+        sendHapticFeedback([40, 30, 60], 'sync-start');
         return;
       }
 
       if (data.event === 'sensor-data') {
+        if (!state.game.flightStarted || state.game.waitingGestureLoad) startFlightNow();
         if (data.type === 'orientation') {
           updateModeBadge('A');
           // Map gamma (-35..35) -> x (-1..1), beta (-30..30) -> y (-1..1)
@@ -1250,6 +1425,7 @@
           }
         }
       } else if (data.event === 'gesture-data') {
+        if (!state.game.flightStarted || state.game.waitingGestureLoad) startFlightNow();
         updateModeBadge('B');
         if (data.pointer) {
           // pointer.x / y are 0..1 (already mirror-flipped on sender)
@@ -1358,13 +1534,54 @@
     // 5. THREE.JS 3D BRIGHT SUNLIT SKY FLIGHT ENGINE (BIG SCREEN)
     // =========================================================================
     let scene, camera, renderer;
+    let skyMat, hemiLight, sunLight, sunDisc, corona;
     let gliderGroup, propellerRing, leftContrail, rightContrail;
     let oceanMesh, oceanGridPlanes = [];
     let islands = [], windmillBlades = [];
     let clouds = [], windLinesGroup;
-    let rings = [], targets = [], obstacles = [], lasers = [], particles = [];
+    let rings = [], targets = [], obstacles = [], lasers = [], particles = [], capsules = [];
+    let bossGroup = null, bossNodes = [], bossProjectiles = [], bossFireTimer = 2.0;
     let clock;
     let threeInitialized = false;
+
+    const ZONE_THEMES = {
+      1: {
+        name: 'ZONE 1 · 晴空群島',
+        bg: new THREE.Color(0xbae6fd),
+        fog: new THREE.Color(0xdbeafe),
+        top: new THREE.Color(0x0284c7),
+        mid: new THREE.Color(0x38bdf8),
+        bottom: new THREE.Color(0xe0f2fe),
+        sun: new THREE.Color(0xfff3c4),
+        disc: new THREE.Color(0xfffbeb),
+        corona: new THREE.Color(0xfde68a),
+        ocean: new THREE.Color(0x0ea5e9)
+      },
+      2: {
+        name: 'ZONE 2 · 雲海峽谷',
+        bg: new THREE.Color(0xfde68a),
+        fog: new THREE.Color(0xfef3c7),
+        top: new THREE.Color(0x0369a1),
+        mid: new THREE.Color(0x38bdf8),
+        bottom: new THREE.Color(0xfde68a),
+        sun: new THREE.Color(0xfed7aa),
+        disc: new THREE.Color(0xfef08a),
+        corona: new THREE.Color(0xfb923c),
+        ocean: new THREE.Color(0x0284c7)
+      },
+      3: {
+        name: 'ZONE 3 · 暮光雷暴',
+        bg: new THREE.Color(0x4c1d95),
+        fog: new THREE.Color(0x7c2d12),
+        top: new THREE.Color(0x1e1b4b),
+        mid: new THREE.Color(0x6d28d9),
+        bottom: new THREE.Color(0xea580c),
+        sun: new THREE.Color(0xfb923c),
+        disc: new THREE.Color(0xf97316),
+        corona: new THREE.Color(0xef4444),
+        ocean: new THREE.Color(0x312e81)
+      }
+    };
 
     const FLIGHT_BOUNDS = { x: 11.5, yMin: -4.2, yMax: 6.2 };
     let jetPos = { x: 0, y: 1.0 };
@@ -1391,7 +1608,7 @@
 
       // Bright Sky Gradient Dome (#38bdf8 zenith -> #e0f2fe horizon)
       const skyGeo = new THREE.SphereGeometry(360, 32, 20);
-      const skyMat = new THREE.ShaderMaterial({
+      skyMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
@@ -1423,11 +1640,11 @@
       scene.add(new THREE.Mesh(skyGeo, skyMat));
 
       // Warm Morning Sunlight Illumination
-      const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0xfffbeb, 1.15);
+      hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0xfffbeb, 1.15);
       hemiLight.position.set(0, 60, 0);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(0xfff3c4, 1.45);
+      sunLight = new THREE.DirectionalLight(0xfff3c4, 1.45);
       sunLight.position.set(24, 48, 22);
       scene.add(sunLight);
 
@@ -1438,7 +1655,7 @@
       // Radiant Golden Sun Disc & Soft Corona on Horizon
       const sunGeo = new THREE.CircleGeometry(28, 48);
       const sunMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false });
-      const sunDisc = new THREE.Mesh(sunGeo, sunMat);
+      sunDisc = new THREE.Mesh(sunGeo, sunMat);
       sunDisc.position.set(36, 46, -260);
       scene.add(sunDisc);
 
@@ -1450,7 +1667,7 @@
         transparent: true,
         opacity: 0.45
       });
-      const corona = new THREE.Mesh(coronaGeo, coronaMat);
+      corona = new THREE.Mesh(coronaGeo, coronaMat);
       corona.position.set(36, 46, -261);
       scene.add(corona);
 
@@ -1462,6 +1679,8 @@
       for (let i = 0; i < 6; i++) spawnRing(-55 - i * 38);
       for (let i = 0; i < 4; i++) spawnTarget(-75 - i * 52);
       for (let i = 0; i < 5; i++) spawnObstacle(-90 - i * 44);
+      spawnCapsule(-145);
+      spawnCapsule(-275);
 
       clock = new THREE.Clock();
       threeInitialized = true;
@@ -1744,12 +1963,13 @@
       const innerMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
       group.add(new THREE.Mesh(innerGeo, innerMat));
 
+      const startX = (Math.random() - 0.5) * 16;
       group.position.set(
-        (Math.random() - 0.5) * 17,
+        startX,
         Math.random() * 7.5 - 2.2,
         zPos
       );
-      group.userData = { passed: false };
+      group.userData = { passed: false, baseX: startX, phase: Math.random() * Math.PI * 2, amp: 2.2 + Math.random() * 1.8 };
       scene.add(group);
       rings.push(group);
     }
@@ -1828,25 +2048,355 @@
       obstacles.push(group);
     }
 
-    // Fire Twin Sunlit Light-Pulse Bolts
+    // Spawn Golden Power-Up Capsule (TRIPLE_LASER / MEGA_MAGNET / SHIELD_REPAIR)
+    function spawnCapsule(zPos = -215) {
+      const types = ['TRIPLE_LASER', 'MEGA_MAGNET', 'SHIELD_REPAIR'];
+      const kind = types[Math.floor(Math.random() * types.length)];
+      const group = new THREE.Group();
+
+      const colorMap = {
+        TRIPLE_LASER: 0xf59e0b,
+        MEGA_MAGNET: 0x38bdf8,
+        SHIELD_REPAIR: 0x10b981
+      };
+      const mainCol = colorMap[kind];
+
+      const coreGeo = new THREE.OctahedronGeometry(1.15, 0);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: mainCol,
+        emissive: mainCol,
+        emissiveIntensity: 0.65,
+        metalness: 0.4,
+        roughness: 0.15
+      });
+      group.add(new THREE.Mesh(coreGeo, coreMat));
+
+      const haloGeo = new THREE.TorusGeometry(1.65, 0.09, 8, 24);
+      const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.rotation.x = Math.PI / 3;
+      group.add(halo);
+
+      group.position.set(
+        (Math.random() - 0.5) * 15,
+        Math.random() * 6.5 - 1.8,
+        zPos
+      );
+      group.userData = { collected: false, kind };
+      scene.add(group);
+      capsules.push(group);
+    }
+
+    // Spawn Zone 3 Boss: Storm Core Citadel Airship with 4 Destructible Shield Nodes
+    function clearBoss() {
+      if (bossGroup) {
+        scene.remove(bossGroup);
+        bossGroup = null;
+      }
+      bossNodes = [];
+      bossProjectiles.forEach((p) => scene.remove(p));
+      bossProjectiles = [];
+      state.game.bossActive = false;
+      const bossWrap = document.getElementById('hud-boss-bar-wrap');
+      if (bossWrap) bossWrap.classList.add('hidden');
+    }
+
+    function spawnBoss() {
+      clearBoss();
+      bossGroup = new THREE.Group();
+
+      // Main armored citadel hull
+      const hullGeo = new THREE.CylinderGeometry(3.2, 4.4, 9.5, 10);
+      hullGeo.rotateZ(Math.PI / 2);
+      const hullMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        emissive: 0x1e1b4b,
+        emissiveIntensity: 0.45,
+        metalness: 0.65,
+        roughness: 0.35
+      });
+      bossGroup.add(new THREE.Mesh(hullGeo, hullMat));
+
+      // Glowing Storm Core center
+      const coreGeo = new THREE.IcosahedronGeometry(2.3, 1);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.9,
+        roughness: 0.2
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      bossGroup.add(coreMesh);
+
+      // Wing fins
+      const wingGeo = new THREE.BoxGeometry(15.5, 0.55, 3.2);
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+      bossGroup.add(new THREE.Mesh(wingGeo, wingMat));
+
+      // 4 Rotating Shield Nodes (must destroy all 4 with lasers)
+      bossNodes = [];
+      const nodeOffsets = [
+        [-6.2, 2.2, 1.4],
+        [6.2, 2.2, 1.4],
+        [-5.2, -2.5, 1.4],
+        [5.2, -2.5, 1.4]
+      ];
+      nodeOffsets.forEach(([nx, ny, nz], idx) => {
+        const nodeGroup = new THREE.Group();
+        const orbGeo = new THREE.SphereGeometry(1.25, 16, 14);
+        const orbMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.85,
+          roughness: 0.15
+        });
+        const orb = new THREE.Mesh(orbGeo, orbMat);
+        nodeGroup.add(orb);
+
+        const ringGeo = new THREE.TorusGeometry(1.65, 0.12, 8, 20);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        nodeGroup.add(new THREE.Mesh(ringGeo, ringMat));
+
+        nodeGroup.position.set(nx, ny, nz);
+        nodeGroup.userData = { alive: true, hp: 3, maxHp: 3, idx, orbMat };
+        bossGroup.add(nodeGroup);
+        bossNodes.push(nodeGroup);
+      });
+
+      bossGroup.position.set(0, 12, -110);
+      scene.add(bossGroup);
+      state.game.bossActive = true;
+      bossFireTimer = 2.2;
+
+      const bossWrap = document.getElementById('hud-boss-bar-wrap');
+      if (bossWrap) bossWrap.classList.remove('hidden');
+      showFlightBanner('🌩️ 警告！風暴核心飛空艇降臨！擊破 4 座護盾節點', 'storm');
+      if (state.connected) sendHapticFeedback([60, 40, 80], 'hit');
+    }
+
+    function spawnBossOrb() {
+      if (!bossGroup || !state.game.bossActive) return;
+      const orbGeo = new THREE.SphereGeometry(0.95, 12, 12);
+      const orbMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+      const orb = new THREE.Mesh(orbGeo, orbMat);
+      const startX = bossGroup.position.x + (Math.random() - 0.5) * 8;
+      const startY = bossGroup.position.y + (Math.random() - 0.5) * 4;
+      orb.position.set(startX, startY, bossGroup.position.z + 3);
+      // Aim gently toward player's current lane
+      const dx = jetPos.x - startX;
+      const dy = jetPos.y - startY;
+      const dz = 0 - orb.position.z;
+      const len = Math.hypot(dx, dy, dz) || 1;
+      const speed = 44;
+      orb.userData = { vx: (dx / len) * speed, vy: (dy / len) * speed, vz: (dz / len) * speed, hit: false };
+      scene.add(orb);
+      bossProjectiles.push(orb);
+    }
+
+    // Fire Twin or Triple Sunlit Light-Pulse Bolts
     function fireLasers() {
       const now = performance.now();
-      if (now - state.game.lastFireTime < 155) return;
+      const cooldown = state.game.powerupType === 'TRIPLE_LASER' ? 120 : 155;
+      if (now - state.game.lastFireTime < cooldown) return;
       state.game.lastFireTime = now;
 
       SFX.playLaser();
       if (state.connected) sendHapticFeedback([25], 'laser');
 
-      const boltGeo = new THREE.CylinderGeometry(0.1, 0.1, 3.6, 8);
+      const boltGeo = new THREE.CylinderGeometry(0.11, 0.11, 3.8, 8);
       boltGeo.rotateX(Math.PI / 2);
-      const boltMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      const isTriple = state.game.powerupType === 'TRIPLE_LASER';
+      const boltMat = new THREE.MeshBasicMaterial({ color: isTriple ? 0x38bdf8 : 0xf59e0b });
 
-      [-1.15, 1.15].forEach((offsetX) => {
+      const specs = isTriple
+        ? [
+            { ox: -1.2, vx: -12 },
+            { ox: 0, vx: 0 },
+            { ox: 1.2, vx: 12 }
+          ]
+        : [
+            { ox: -1.15, vx: 0 },
+            { ox: 1.15, vx: 0 }
+          ];
+
+      specs.forEach(({ ox, vx }) => {
         const bolt = new THREE.Mesh(boltGeo, boltMat);
-        bolt.position.set(gliderGroup.position.x + offsetX, gliderGroup.position.y - 0.08, gliderGroup.position.z - 1.4);
+        bolt.position.set(gliderGroup.position.x + ox, gliderGroup.position.y - 0.08, gliderGroup.position.z - 1.4);
+        bolt.userData = { vx };
         scene.add(bolt);
         lasers.push(bolt);
       });
+    }
+
+    function applyDamage(amount, bannerText = '⚡ 遭受雷暴衝擊！') {
+      if (state.game.ended || state.game.barrelRollTimer > 0) return;
+      state.game.shield = Math.max(0, state.game.shield - amount);
+      state.game.combo = 1;
+      state.game.score = Math.max(0, state.game.score - 100);
+      state.game.screenShake = 1.0;
+      updateScoreHUD();
+      updateMissionHUD();
+      SFX.playCrash();
+      showFlightBanner(`${bannerText} 護盾 -${amount}%`, 'storm');
+
+      const flash = document.getElementById('screen-flash');
+      if (flash) {
+        flash.classList.remove('flash-storm');
+        void flash.offsetWidth;
+        flash.classList.add('flash-storm');
+      }
+      if (state.connected) sendHapticFeedback([80, 40, 80], 'hit');
+
+      if (state.game.shield <= 0) {
+        triggerFlightEnd(false);
+      }
+    }
+
+    function triggerFlightEnd(victory) {
+      if (state.game.ended) return;
+      state.game.ended = true;
+      state.game.victory = victory;
+      state.game.flightStarted = false;
+
+      const g = state.game;
+      let rank = 'C', pilotTitle = '見習晴空飛官';
+      if (victory && g.score >= 6500 && g.shield >= 50) { rank = 'S'; pilotTitle = '傳說太陽騎士'; }
+      else if (victory && g.score >= 3800) { rank = 'A'; pilotTitle = '雲海破風王牌'; }
+      else if (victory || g.distance >= 2500) { rank = 'B'; pilotTitle = '晴空護航先鋒'; }
+
+      document.getElementById('result-title').textContent = victory ? '🏆 航線凱旋・突破雷暴！' : '💥 護盾歸零・緊急返航';
+      document.getElementById('result-subtitle').textContent = victory
+        ? '成功瓦解風暴核心飛空艇，完美征服 5,000 公尺晴空航線！'
+        : `航行至 ${Math.round(g.distance)}m 時太陽能護盾耗盡，善用穿環補能與翻滾無敵再挑戰一次！`;
+      document.getElementById('result-rank').textContent = rank;
+      document.getElementById('result-pilot-title').textContent = pilotTitle;
+      document.getElementById('result-score').textContent = g.score.toLocaleString();
+      document.getElementById('result-dist').textContent = `${Math.round(g.distance).toLocaleString()} m`;
+      document.getElementById('result-hits').textContent = `${g.ringsPassed} / ${g.targetsHit}`;
+      document.getElementById('result-shield').textContent = `${Math.round(g.shield)}%`;
+
+      document.getElementById('flight-result-modal').classList.remove('hidden');
+      if (state.connected) sendHapticFeedback(victory ? [60, 40, 60, 40, 120] : [140, 60, 140], victory ? 'ring' : 'hit');
+    }
+
+    function resetFlightGame() {
+      clearBoss();
+      lasers.forEach((l) => scene.remove(l));
+      lasers = [];
+
+      Object.assign(state.game, {
+        ended: false,
+        victory: false,
+        score: 0,
+        combo: 1,
+        shield: 100,
+        energy: 60,
+        distance: 0,
+        zone: 1,
+        ringsPassed: 0,
+        targetsHit: 0,
+        windForceX: 0,
+        windTargetX: 0,
+        windTimer: 4.0,
+        powerupType: null,
+        powerupTimer: 0,
+        bossActive: false,
+        bossDefeated: false,
+        boostTimer: 0,
+        barrelRollTimer: 0,
+        screenShake: 0
+      });
+
+      jetPos.x = 0;
+      jetPos.y = 1.0;
+
+      rings.forEach((r, i) => {
+        const sx = (Math.random() - 0.5) * 16;
+        r.position.set(sx, Math.random() * 7.5 - 2.2, -55 - i * 38);
+        r.userData.baseX = sx;
+        r.userData.passed = false;
+        r.visible = true;
+      });
+      targets.forEach((t, i) => {
+        t.position.set((Math.random() - 0.5) * 18, Math.random() * 8 - 2.5, -75 - i * 52);
+        t.userData.alive = true;
+        t.visible = true;
+      });
+      obstacles.forEach((o, i) => {
+        o.position.set((Math.random() - 0.5) * 18, Math.random() * 7.5 - 2.5, -90 - i * 44);
+        o.userData.hit = false;
+        o.visible = true;
+      });
+      capsules.forEach((c, i) => {
+        c.position.set((Math.random() - 0.5) * 15, Math.random() * 6.5 - 1.8, -145 - i * 130);
+        c.userData.collected = false;
+        c.visible = true;
+      });
+
+      document.getElementById('flight-result-modal').classList.add('hidden');
+      updateScoreHUD();
+      updateMissionHUD();
+      startFlightNow('☀️ 全新航程起飛！目標 5,000m');
+    }
+
+    function updateMissionHUD() {
+      const g = state.game;
+      const shieldPct = clamp(Math.round(g.shield), 0, 100);
+      const energyPct = clamp(Math.round(g.energy), 0, 100);
+      const distPct = clamp((g.distance / g.targetDistance) * 100, 0, 100);
+
+      const sVal = document.getElementById('hud-shield-val');
+      const sBar = document.getElementById('hud-shield-bar');
+      if (sVal) sVal.textContent = `${shieldPct}%`;
+      if (sBar) {
+        sBar.style.width = `${shieldPct}%`;
+        sBar.className = shieldPct <= 30
+          ? 'h-full bg-gradient-to-r from-rose-500 to-red-600 transition-all duration-150'
+          : 'h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-150';
+      }
+
+      const eVal = document.getElementById('hud-energy-val');
+      const eBar = document.getElementById('hud-energy-bar');
+      if (eVal) eVal.textContent = `${energyPct}%`;
+      if (eBar) eBar.style.width = `${energyPct}%`;
+
+      const zLbl = document.getElementById('hud-zone-label');
+      const dVal = document.getElementById('hud-dist-val');
+      const dBar = document.getElementById('hud-dist-bar');
+      if (zLbl) zLbl.textContent = (ZONE_THEMES[g.zone] || ZONE_THEMES[1]).name;
+      if (dVal) dVal.textContent = `${Math.round(g.distance)} / ${g.targetDistance} m`;
+      if (dBar) dBar.style.width = `${distPct}%`;
+
+      const windEl = document.getElementById('hud-wind-badge');
+      if (windEl) {
+        if (g.zone >= 2 && Math.abs(g.windForceX) > 0.65) {
+          windEl.classList.remove('hidden');
+          windEl.textContent = g.windForceX > 0 ? '💨 強勁右側風 →' : '💨 強勁左側風 ←';
+        } else {
+          windEl.classList.add('hidden');
+        }
+      }
+
+      const puEl = document.getElementById('hud-powerup-badge');
+      if (puEl) {
+        if (g.powerupType && g.powerupTimer > 0) {
+          puEl.classList.remove('hidden');
+          const label = g.powerupType === 'TRIPLE_LASER' ? '⚡ 三連發散射光砲' : '🧲 廣域磁吸力場';
+          puEl.textContent = `${label} ${g.powerupTimer.toFixed(1)}s`;
+        } else {
+          puEl.classList.add('hidden');
+        }
+      }
+
+      if (g.bossActive && bossNodes.length > 0) {
+        const aliveCount = bossNodes.filter((n) => n.userData.alive).length;
+        const totalHp = bossNodes.reduce((sum, n) => sum + (n.userData.alive ? n.userData.hp : 0), 0);
+        const maxHp = bossNodes.reduce((sum, n) => sum + n.userData.maxHp, 0);
+        const bNodesEl = document.getElementById('hud-boss-nodes');
+        const bBarEl = document.getElementById('hud-boss-bar');
+        if (bNodesEl) bNodesEl.textContent = `護盾節點 ${aliveCount} / ${bossNodes.length}`;
+        if (bBarEl) bBarEl.style.width = `${(totalHp / Math.max(1, maxHp)) * 100}%`;
+      }
     }
 
     function triggerTurboBarrelRoll() {
@@ -1906,6 +2456,27 @@
 
       const dt = Math.min(clock.getDelta(), 0.05);
 
+      if (!state.game.flightStarted || state.game.waitingGestureLoad) {
+        const hoverY = 1.0 + Math.sin(performance.now() * 0.0022) * 0.18;
+        gliderGroup.position.set(0, hoverY, 0);
+        gliderGroup.rotation.set(0, 0, Math.sin(performance.now() * 0.0014) * 0.05);
+        if (propellerRing) propellerRing.rotation.z += dt * 10;
+        const idleDelta = 14 * dt;
+        oceanGridPlanes.forEach((g) => {
+          g.position.z += idleDelta;
+          if (g.position.z >= 280) g.position.z -= 560;
+        });
+        clouds.forEach((c) => {
+          c.position.z += idleDelta * 0.5;
+          if (c.position.z > 25) c.position.z = -280 - Math.random() * 40;
+        });
+        camera.position.x = lerp(camera.position.x, 0, dt * 3);
+        camera.position.y = lerp(camera.position.y, 3.0, dt * 3);
+        camera.lookAt(0, 0.8, -35);
+        renderer.render(scene, camera);
+        return;
+      }
+
       // 1. Combine Remote / Local Touch / Keyboard Inputs
       let targetInputX = state.input.x;
       let targetInputY = state.input.y;
@@ -1914,16 +2485,82 @@
       if (state.keys.up) targetInputY = 1;
       if (state.keys.down) targetInputY = -1;
 
-      const isBoosting = state.input.boost || state.keys.boost || state.game.boostTimer > 0;
+      const wantBoost = state.input.boost || state.keys.boost;
+      const isBoosting = (wantBoost && state.game.energy > 4) || state.game.boostTimer > 0;
       const isFiring = state.input.fire || state.keys.fire;
 
       if (state.game.boostTimer > 0) state.game.boostTimer -= dt;
       if (state.game.barrelRollTimer > 0) state.game.barrelRollTimer -= dt;
+      if (state.game.powerupTimer > 0) {
+        state.game.powerupTimer = Math.max(0, state.game.powerupTimer - dt);
+        if (state.game.powerupTimer === 0) state.game.powerupType = null;
+      }
 
-      // 2. Smooth Lerp for Speed, FOV, Position, Pitch & Roll (Spec 4.3 Smoothing)
-      const desiredSpeed = isBoosting ? 2.15 : state.game.baseSpeed;
+      // Solar Energy management (Stage 1)
+      if (wantBoost && state.game.energy > 0 && state.game.boostTimer <= 0) {
+        state.game.energy = Math.max(0, state.game.energy - 26 * dt);
+      } else {
+        state.game.energy = Math.min(100, state.game.energy + 4.2 * dt);
+      }
+
+      // 2. Smooth Lerp for Speed, FOV, Position, Pitch & Roll
+      const zoneSpeedMult = state.game.zone === 3 ? 1.18 : state.game.zone === 2 ? 1.09 : 1.0;
+      const desiredSpeed = (isBoosting ? 2.1 : state.game.baseSpeed) * zoneSpeedMult;
       state.game.currentSpeed = lerp(state.game.currentSpeed, desiredSpeed, dt * 4.5);
       const speedDelta = state.game.currentSpeed * 62 * dt;
+
+      // Advance flight distance & check Zone transitions (Stage 1 & 2)
+      const distStep = speedDelta * 0.72;
+      if (state.game.bossActive && !state.game.bossDefeated) {
+        state.game.distance = Math.min(state.game.targetDistance - 1, state.game.distance + distStep * 0.35);
+      } else {
+        state.game.distance = Math.min(state.game.targetDistance, state.game.distance + distStep);
+      }
+
+      const nextZone = state.game.distance >= 3500 ? 3 : state.game.distance >= 1500 ? 2 : 1;
+      if (nextZone !== state.game.zone) {
+        state.game.zone = nextZone;
+        if (nextZone === 2) {
+          showFlightBanner('🏜️ 進入 ZONE 2：雲海峽谷・注意側風氣流與移動金環！', 'coral');
+          if (state.connected) sendHapticFeedback([50, 30, 50], 'ring');
+        } else if (nextZone === 3) {
+          showFlightBanner('🌩️ 進入 ZONE 3：暮光雷暴雲層・準備迎戰風暴核心！', 'storm');
+          if (state.connected) sendHapticFeedback([70, 40, 70], 'hit');
+        }
+      }
+
+      // Spawn Zone 3 Boss at 3,800m
+      if (state.game.zone === 3 && state.game.distance >= 3800 && !state.game.bossActive && !state.game.bossDefeated) {
+        spawnBoss();
+      }
+
+      // Smoothly transition sky, fog, sunlight & ocean to current Zone theme
+      const theme = ZONE_THEMES[state.game.zone] || ZONE_THEMES[1];
+      const themeLerp = dt * 1.4;
+      scene.background.lerp(theme.bg, themeLerp);
+      scene.fog.color.lerp(theme.fog, themeLerp);
+      if (skyMat && skyMat.uniforms) {
+        skyMat.uniforms.topColor.value.lerp(theme.top, themeLerp);
+        skyMat.uniforms.midColor.value.lerp(theme.mid, themeLerp);
+        skyMat.uniforms.bottomColor.value.lerp(theme.bottom, themeLerp);
+      }
+      if (sunLight) sunLight.color.lerp(theme.sun, themeLerp);
+      if (sunDisc) sunDisc.material.color.lerp(theme.disc, themeLerp);
+      if (corona) corona.material.color.lerp(theme.corona, themeLerp);
+      if (oceanMesh) oceanMesh.material.color.lerp(theme.ocean, themeLerp);
+
+      // Zone 2+ Lateral Wind Shear (側風氣流)
+      if (state.game.zone >= 2) {
+        state.game.windTimer -= dt;
+        if (state.game.windTimer <= 0) {
+          state.game.windTimer = 4.2 + Math.random() * 2.8;
+          const dir = Math.random() < 0.35 ? 0 : (Math.random() < 0.5 ? -1 : 1);
+          state.game.windTargetX = dir * (state.game.zone === 3 ? 2.4 : 1.75);
+        }
+        state.game.windForceX = lerp(state.game.windForceX, state.game.windTargetX, dt * 1.8);
+      } else {
+        state.game.windForceX = lerp(state.game.windForceX, 0, dt * 2.5);
+      }
 
       const targetFov = isBoosting ? 78 : 64;
       camera.fov = lerp(camera.fov, targetFov, dt * 5);
@@ -1933,13 +2570,13 @@
       const speedEl = document.getElementById('hud-speed');
       if (speedEl) speedEl.textContent = kmh;
 
-      const targetX = clamp(targetInputX * FLIGHT_BOUNDS.x, -FLIGHT_BOUNDS.x, FLIGHT_BOUNDS.x);
+      const targetX = clamp(targetInputX * FLIGHT_BOUNDS.x + state.game.windForceX, -FLIGHT_BOUNDS.x, FLIGHT_BOUNDS.x);
       const targetY = clamp(1.0 + targetInputY * 5.0, FLIGHT_BOUNDS.yMin, FLIGHT_BOUNDS.yMax);
 
       jetPos.x = lerp(jetPos.x, targetX, dt * 7.5);
       jetPos.y = lerp(jetPos.y, targetY, dt * 7.5);
 
-      const desiredRoll = -targetInputX * 0.72;
+      const desiredRoll = -targetInputX * 0.72 - state.game.windForceX * 0.06;
       const desiredPitch = targetInputY * 0.36;
       jetRot.roll = lerp(jetRot.roll, desiredRoll, dt * 8.0);
       jetRot.pitch = lerp(jetRot.pitch, desiredPitch, dt * 8.0);
@@ -2003,43 +2640,105 @@
       });
       windLinesGroup.children.forEach((line) => {
         line.position.z += speedDelta * (isBoosting ? 2.4 : 1.15);
+        line.position.x += state.game.windForceX * dt * 2.5;
         line.material.opacity = isBoosting ? 0.78 : 0.32;
-        if (line.position.z > 15) line.position.z = -120;
+        if (line.position.z > 15) {
+          line.position.z = -120;
+          line.position.x = (Math.random() - 0.5) * 34;
+        }
       });
 
-      // 4. Update Sunlit Rings (With Magnetic Hitbox Attraction - Spec 5.3)
+      // 4. Update Sunlit Rings (Zone 2+ S-Curve Oscillation & Mega Magnet Power-Up)
       let magneticLocked = false;
+      const magnetPullDist = state.game.powerupType === 'MEGA_MAGNET' ? 7.8 : 4.5;
+      const ringHitDist = state.game.powerupType === 'MEGA_MAGNET' ? 5.2 : 3.9;
+      const nowSec = performance.now() * 0.001;
+
       rings.forEach((ring) => {
         ring.position.z += speedDelta;
         ring.rotation.z += dt * 1.2;
+
+        if (state.game.zone >= 2 && !ring.userData.passed) {
+          const sway = Math.sin(nowSec * 1.8 + (ring.userData.phase || 0)) * (ring.userData.amp || 2.5);
+          ring.position.x = clamp((ring.userData.baseX || 0) + sway, -9.5, 9.5);
+        }
 
         const dx = ring.position.x - jetPos.x;
         const dy = ring.position.y - jetPos.y;
         const distXY = Math.hypot(dx, dy);
 
-        if (!ring.userData.passed && ring.position.z > -32 && ring.position.z < 2 && distXY < 4.5) {
+        if (!ring.userData.passed && ring.position.z > -32 && ring.position.z < 2 && distXY < magnetPullDist) {
           magneticLocked = true;
-          jetPos.x = lerp(jetPos.x, ring.position.x, dt * 1.7);
-          jetPos.y = lerp(jetPos.y, ring.position.y, dt * 1.7);
+          const pullStrength = state.game.powerupType === 'MEGA_MAGNET' ? 2.6 : 1.7;
+          jetPos.x = lerp(jetPos.x, ring.position.x, dt * pullStrength);
+          jetPos.y = lerp(jetPos.y, ring.position.y, dt * pullStrength);
         }
 
-        if (!ring.userData.passed && ring.position.z >= -1.2 && ring.position.z <= 2.4 && distXY < 3.9) {
+        if (!ring.userData.passed && ring.position.z >= -1.2 && ring.position.z <= 2.4 && distXY < ringHitDist) {
           ring.userData.passed = true;
+          state.game.ringsPassed++;
           state.game.combo = Math.min(state.game.combo + 1, 12);
+          state.game.energy = Math.min(100, state.game.energy + 18);
+          state.game.shield = Math.min(100, state.game.shield + 5);
           const pts = 100 * state.game.combo;
           state.game.score += pts;
           updateScoreHUD();
           SFX.playRing(state.game.combo);
           spawnExplosion(ring.position, 0xf59e0b, 18);
-          showFlightBanner(`SOLAR RING +${pts} (x${state.game.combo})`, 'sky');
+          showFlightBanner(`SOLAR RING +${pts} ⚡+18% (x${state.game.combo})`, 'sky');
           if (state.connected) sendHapticFeedback([50], 'ring');
           ring.visible = false;
         }
 
         if (ring.position.z > 14) {
-          ring.position.set((Math.random() - 0.5) * 17, Math.random() * 7.5 - 2.2, -210 - Math.random() * 35);
+          const sx = (Math.random() - 0.5) * 16;
+          ring.position.set(sx, Math.random() * 7.5 - 2.2, -210 - Math.random() * 35);
+          ring.userData.baseX = sx;
           ring.userData.passed = false;
           ring.visible = true;
+        }
+      });
+
+      // 4B. Update Golden Power-Up Capsules (Stage 2)
+      const activateCapsule = (cap) => {
+        cap.userData.collected = true;
+        cap.visible = false;
+        spawnExplosion(cap.position, 0x38bdf8, 20);
+        SFX.playBoost();
+        if (cap.userData.kind === 'SHIELD_REPAIR') {
+          state.game.shield = Math.min(100, state.game.shield + 30);
+          state.game.energy = Math.min(100, state.game.energy + 40);
+          showFlightBanner('🛡️ 緊急修復膠囊！護盾 +30%・能量 +40%', 'sky');
+        } else if (cap.userData.kind === 'TRIPLE_LASER') {
+          state.game.powerupType = 'TRIPLE_LASER';
+          state.game.powerupTimer = 6.5;
+          showFlightBanner('⚡ 獲得強化：三連發散射光砲（6.5秒）', 'coral');
+        } else {
+          state.game.powerupType = 'MEGA_MAGNET';
+          state.game.powerupTimer = 6.5;
+          showFlightBanner('🧲 獲得強化：廣域磁吸力場（6.5秒）', 'sky');
+        }
+        if (state.connected) sendHapticFeedback([40, 25, 65], 'ring');
+      };
+
+      capsules.forEach((cap) => {
+        cap.position.z += speedDelta * 0.9;
+        cap.rotation.y += dt * 2.2;
+        cap.rotation.x += dt * 1.1;
+
+        if (!cap.userData.collected && cap.position.z >= -1.8 && cap.position.z <= 2.4) {
+          const distXY = Math.hypot(cap.position.x - jetPos.x, cap.position.y - jetPos.y);
+          if (distXY < (state.game.powerupType === 'MEGA_MAGNET' ? 4.8 : 3.2)) {
+            activateCapsule(cap);
+          }
+        }
+
+        if (cap.position.z > 14) {
+          const types = ['TRIPLE_LASER', 'MEGA_MAGNET', 'SHIELD_REPAIR'];
+          cap.userData.kind = types[Math.floor(Math.random() * types.length)];
+          cap.userData.collected = false;
+          cap.visible = true;
+          cap.position.set((Math.random() - 0.5) * 15, Math.random() * 6.5 - 1.8, -240 - Math.random() * 80);
         }
       });
 
@@ -2061,22 +2760,63 @@
         }
       });
 
+      // 5B. Update Zone 3 Boss Citadel & Boss Plasma Orbs
+      if (state.game.bossActive && bossGroup) {
+        const targetBossZ = -38;
+        bossGroup.position.z = lerp(bossGroup.position.z, targetBossZ, dt * 1.6);
+        bossGroup.position.x = Math.sin(nowSec * 0.85) * 6.2;
+        bossGroup.position.y = lerp(bossGroup.position.y, 2.2 + Math.cos(nowSec * 1.1) * 1.6, dt * 2.0);
+        bossNodes.forEach((n) => {
+          if (n.userData.alive) n.rotation.z += dt * 2.4;
+        });
+
+        bossFireTimer -= dt;
+        if (bossFireTimer <= 0 && bossGroup.position.z > -50) {
+          bossFireTimer = 1.65;
+          spawnBossOrb();
+        }
+      }
+
+      for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+        const orb = bossProjectiles[i];
+        orb.position.x += orb.userData.vx * dt;
+        orb.position.y += orb.userData.vy * dt;
+        orb.position.z += orb.userData.vz * dt;
+        if (!orb.userData.hit && orb.position.z > -1.8 && orb.position.z < 2.2) {
+          const dist = Math.hypot(orb.position.x - jetPos.x, orb.position.y - jetPos.y);
+          if (dist < 2.2) {
+            orb.userData.hit = true;
+            spawnExplosion(orb.position, 0xf43f5e, 18);
+            applyDamage(20, '⚡ 命中風暴電漿彈！');
+          }
+        }
+        if (orb.userData.hit || orb.position.z > 12) {
+          scene.remove(orb);
+          bossProjectiles.splice(i, 1);
+        }
+      }
+
       const magBadge = document.getElementById('magnetic-badge');
       if (magBadge) magBadge.classList.toggle('hidden', !magneticLocked);
 
-      // 6. Update Light-Pulse Bolts & Balloon Hit Detection
+      // 6. Update Light-Pulse Bolts & Hit Detection (Targets + Capsules + Boss Nodes)
+      const worldNodePos = new THREE.Vector3();
       for (let i = lasers.length - 1; i >= 0; i--) {
         const bolt = lasers[i];
         bolt.position.z -= 165 * dt;
+        if (bolt.userData && bolt.userData.vx) {
+          bolt.position.x += bolt.userData.vx * dt;
+        }
 
         let hit = false;
         for (const t of targets) {
           if (!t.userData.alive) continue;
-          const dist = bolt.position.distanceTo(t.position);
-          if (dist < 3.5) {
+          if (bolt.position.distanceTo(t.position) < 3.5) {
             t.userData.alive = false;
             t.visible = false;
             hit = true;
+            state.game.targetsHit++;
+            state.game.energy = Math.min(100, state.game.energy + 12);
             state.game.score += 150 * state.game.combo;
             updateScoreHUD();
             SFX.playTargetHit();
@@ -2084,6 +2824,53 @@
             showFlightBanner(`SKY BALLOON +${150 * state.game.combo}`, 'coral');
             if (state.connected) sendHapticFeedback([45], 'ring');
             break;
+          }
+        }
+
+        if (!hit) {
+          for (const cap of capsules) {
+            if (cap.userData.collected) continue;
+            if (bolt.position.distanceTo(cap.position) < 3.0) {
+              hit = true;
+              activateCapsule(cap);
+              break;
+            }
+          }
+        }
+
+        if (!hit && state.game.bossActive && bossGroup) {
+          for (const node of bossNodes) {
+            if (!node.userData.alive) continue;
+            node.getWorldPosition(worldNodePos);
+            if (bolt.position.distanceTo(worldNodePos) < 3.3) {
+              hit = true;
+              node.userData.hp--;
+              SFX.playTargetHit();
+              spawnExplosion(worldNodePos, 0x38bdf8, 16);
+              if (node.userData.hp <= 0) {
+                node.userData.alive = false;
+                node.visible = false;
+                state.game.targetsHit++;
+                state.game.score += 500;
+                updateScoreHUD();
+                spawnExplosion(worldNodePos, 0xf97316, 32);
+                const remaining = bossNodes.filter((n) => n.userData.alive).length;
+                showFlightBanner(remaining > 0 ? `💥 破壞護盾節點！剩餘 ${remaining} 座` : '🏆 風暴核心瓦解！全航線凱旋！', 'coral');
+                if (state.connected) sendHapticFeedback([60, 30, 80], 'ring');
+
+                if (remaining === 0) {
+                  state.game.bossDefeated = true;
+                  state.game.distance = state.game.targetDistance;
+                  state.game.score += 1500;
+                  spawnExplosion(bossGroup.position, 0xfbbf24, 55);
+                  clearBoss();
+                  updateScoreHUD();
+                  updateMissionHUD();
+                  setTimeout(() => triggerFlightEnd(true), 650);
+                }
+              }
+              break;
+            }
           }
         }
 
@@ -2103,20 +2890,8 @@
           if (dist < 2.3 && state.game.barrelRollTimer <= 0) {
             obs.userData.hit = true;
             obs.visible = false;
-            state.game.combo = 1;
-            state.game.score = Math.max(0, state.game.score - 100);
-            state.game.screenShake = 1.0;
-            updateScoreHUD();
-            SFX.playCrash();
             spawnExplosion(obs.position, 0x475569, 24);
-            showFlightBanner('⚡ 誤入雷雨雲！COMBO 重置', 'storm');
-
-            const flash = document.getElementById('screen-flash');
-            flash.classList.remove('flash-storm');
-            void flash.offsetWidth;
-            flash.classList.add('flash-storm');
-
-            if (state.connected) sendHapticFeedback([80, 40, 80], 'hit');
+            applyDamage(25, '⚡ 誤入雷雨雲！');
           }
         }
 
@@ -2126,6 +2901,8 @@
           obs.visible = true;
         }
       });
+
+      updateMissionHUD();
 
       // 8. Update Sunlit Sparkle Particles
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -2321,6 +3098,16 @@
       const canvasEl = document.getElementById(target === 'ctrl' ? 'ctrl-cam-canvas' : 'local-cam-canvas');
       const overlayEl = document.getElementById(target === 'ctrl' ? 'ctrl-cam-overlay' : 'local-cam-placeholder');
       const stopBtn = document.getElementById(target === 'ctrl' ? 'btn-ctrl-stop-cam' : 'btn-local-stop-cam');
+      const startBtn = document.getElementById(target === 'ctrl' ? 'btn-ctrl-start-cam' : 'btn-local-start-cam');
+
+      if (startBtn) {
+        startBtn.disabled = true;
+        startBtn.dataset.origText = startBtn.dataset.origText || startBtn.textContent;
+        startBtn.textContent = '⏳ 載入 AI 手勢與相機中...（雙端同步等待）';
+      }
+      if (target === 'ctrl') {
+        sendControllerPacket({ event: 'gesture-loading', mode: 'B', loading: true, timestamp: Date.now() }, true);
+      }
 
       try {
         await loadMediaPipeHandLandmarker();
@@ -2338,17 +3125,39 @@
         videoEl.srcObject = camStream;
         await videoEl.play();
 
+        // Warm up first inference before notifying big screen so both start together
+        if (handLandmarker && videoEl.readyState >= 2) {
+          try { handLandmarker.detectForVideo(videoEl, performance.now()); } catch (e) {}
+        }
+
         canvasEl.width = 320;
         canvasEl.height = 240;
 
         if (overlayEl) overlayEl.classList.add('hidden');
         if (stopBtn) stopBtn.classList.remove('hidden');
+        if (startBtn) {
+          startBtn.disabled = false;
+          startBtn.textContent = startBtn.dataset.origText;
+        }
 
         camRunning = true;
-        showToast('🖐️ AI 視覺手勢已啟動（僅繪製骨架，不錄影）', 'success');
+        if (target === 'ctrl') {
+          sendControllerPacket({ event: 'gesture-ready', mode: 'B', timestamp: Date.now() }, true);
+          showToast('🚀 AI 手勢就緒！與大螢幕同步起飛', 'success');
+        } else {
+          startFlightNow();
+          showToast('🖐️ AI 視覺手勢已啟動（僅繪製骨架，不錄影）', 'success');
+        }
         detectHandsLoop(videoEl, canvasEl);
       } catch (err) {
         console.error('Camera / MediaPipe error:', err);
+        if (startBtn) {
+          startBtn.disabled = false;
+          startBtn.textContent = startBtn.dataset.origText;
+        }
+        if (target === 'ctrl') {
+          sendControllerPacket({ event: 'gesture-loading', mode: 'B', loading: false, timestamp: Date.now() }, true);
+        }
         showToast('無法啟用前鏡頭或載入 AI 模型，請確認 HTTPS 與相機權限', 'error');
       }
     }
@@ -2635,13 +3444,25 @@
         document.getElementById('pairing-modal').classList.toggle('hidden');
       });
       document.getElementById('btn-close-qr').addEventListener('click', () => {
-        document.getElementById('pairing-modal').classList.add('hidden');
+        startFlightNow();
+      });
+      document.getElementById('btn-skip-gesture-wait').addEventListener('click', () => {
+        startFlightNow('🚀 已略過等待，立即起飛！');
       });
       document.getElementById('btn-start-solo').addEventListener('click', () => {
         SFX.init();
-        document.getElementById('pairing-modal').classList.add('hidden');
+        if (state.game.ended) resetFlightGame();
+        else startFlightNow();
         document.getElementById('local-test-panel').classList.remove('hidden');
         showToast('🚀 已啟動單機測試模式！可使用搖桿、鍵盤或鏡頭', 'success');
+      });
+      document.getElementById('btn-flight-replay').addEventListener('click', () => {
+        SFX.init();
+        resetFlightGame();
+      });
+      document.getElementById('btn-result-qr').addEventListener('click', () => {
+        document.getElementById('flight-result-modal').classList.add('hidden');
+        document.getElementById('pairing-modal').classList.remove('hidden');
       });
       document.getElementById('btn-copy-link').addEventListener('click', () => {
         const baseUrl = window.location.href.split('?')[0];
