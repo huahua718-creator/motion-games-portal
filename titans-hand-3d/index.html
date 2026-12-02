@@ -308,27 +308,27 @@
 
       <!-- 4 Gesture Tutorial Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 w-full mb-4 text-left">
-        <!-- Card 1: Grab -->
-        <div class="bg-slate-800/75 border border-orange-400/30 rounded-2xl p-3 flex flex-col gap-1">
+        <!-- Card 1: Citizen-Only Grab -->
+        <div class="bg-slate-800/75 border border-emerald-400/40 rounded-2xl p-3 flex flex-col gap-1">
           <div class="flex items-center justify-between">
             <span class="text-xl">✊</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300">握拳抓取</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">只抓小人</span>
           </div>
-          <h3 class="font-black text-white text-xs sm:text-sm">物理抓怪 & 救市民</h3>
+          <h3 class="font-black text-white text-xs sm:text-sm">握拳專心救市民</h3>
           <p class="text-[11px] text-slate-300 leading-relaxed">
-            抓起撞倒路燈的<span class="text-orange-300 font-bold">巨型起司／怪獸</span>甩飛；將<span class="text-emerald-300 font-bold">黃金市民</span>放入安全區回血！
+            手掌<span class="text-emerald-300 font-bold">只會抓取黃金市民</span>，輕鬆把小人放進綠色安全區即可補血加分！
           </p>
         </div>
 
-        <!-- Card 2: Pinch -->
-        <div class="bg-slate-800/75 border border-fuchsia-400/30 rounded-2xl p-3 flex flex-col gap-1">
+        <!-- Card 2: Proximity Auto-Repel -->
+        <div class="bg-slate-800/75 border border-sky-400/40 rounded-2xl p-3 flex flex-col gap-1">
           <div class="flex items-center justify-between">
-            <span class="text-xl">🤏</span>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300">雙指捏合</span>
+            <span class="text-xl">🖐️</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">自動彈開</span>
           </div>
-          <h3 class="font-black text-white text-xs sm:text-sm">隔空捏碎成殘骸</h3>
+          <h3 class="font-black text-white text-xs sm:text-sm">接近障礙直接彈飛</h3>
           <p class="text-[11px] text-slate-300 leading-relaxed">
-            對準墜落的<span class="text-fuchsia-300 font-bold">3D 隕石／飛碟</span>捏合雙指，直接捏爆成物理碎塊四濺！
+            巨手只要<span class="text-sky-300 font-bold">靠近隕石、毒雲或怪獸</span>就會直接彈開打飛，反應零負擔！
           </p>
         </div>
 
@@ -340,7 +340,7 @@
           </div>
           <h3 class="font-black text-white text-xs sm:text-sm">神風吹散毒雲</h3>
           <p class="text-[11px] text-slate-300 leading-relaxed">
-            快速揮手刮起 3D 氣旋，將<span class="text-cyan-300 font-bold">毒氣雲與噴火熱氣球</span>吹離城市！
+            快速揮手刮起 3D 氣旋，將<span class="text-cyan-300 font-bold">毒氣雲與噴火熱氣球</span>大範圍吹離城市！
           </p>
         </div>
 
@@ -776,13 +776,13 @@
     let islandGroup, safeZoneRing, safeZoneBeacon;
     let rainSystem;
 
-    // Camera Orbit Parameters
+    // Camera Orbit Parameters (pulled back for comfortable panoramic reaction view)
     const camState = {
       yaw: 0,
-      pitch: 0.62, // Ideal tilt-shift miniature viewing angle
-      distance: 23.5,
+      pitch: 0.72,
+      distance: 33.5,
       targetYaw: 0,
-      targetPitch: 0.62,
+      targetPitch: 0.72,
       isDragging: false,
       lastX: 0,
       lastY: 0
@@ -804,9 +804,9 @@
       // --- Three.js Renderer ---
       scene = new THREE.Scene();
       scene.background = new THREE.Color('#38bdf8');
-      scene.fog = new THREE.FogExp2('#7dd3fc', 0.015);
+      scene.fog = new THREE.FogExp2('#7dd3fc', 0.011);
 
-      camera = new THREE.PerspectiveCamera(42, Math.max(1, W) / Math.max(1, H), 0.5, 160);
+      camera = new THREE.PerspectiveCamera(46, Math.max(1, W) / Math.max(1, H), 0.5, 180);
       updateCameraTransform(1);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -1315,10 +1315,10 @@
       updateTargetFromNorm(nx, ny) {
         this.normX = Math.max(0, Math.min(1, nx));
         this.normY = Math.max(0, Math.min(1, ny));
-        const wx = (this.normX - 0.5) * 21.5;
+        const wx = (this.normX - 0.5) * 24.5;
         // Upper screen reaches sky meteors/clouds, lower screen reaches city streets
-        const wz = (this.normY - 0.54) * 15.5;
-        const wy = Math.max(1.3, 6.2 - this.normY * 4.6);
+        const wz = (this.normY - 0.52) * 18.5;
+        const wy = Math.max(1.2, 7.6 - this.normY * 5.8);
         this.targetPos.set(wx, wy, wz);
       }
 
@@ -1533,21 +1533,21 @@
     }
 
     function spawnDisaster() {
-      const difficulty = 1 + (90 - game.timeLeft) / 65;
+      const difficulty = 1 + (90 - game.timeLeft) / 85;
       const roll = Math.random();
 
       if (roll < 0.36) {
-        // Meteor / Evil UFO -> PINCH CRUSH
+        // Meteor / Evil UFO -> Auto-repel on hand approach (or Pinch)
         const isUfo = Math.random() < 0.45;
         const targetB = buildings[Math.floor(Math.random() * buildings.length)];
         const startPos = new THREE.Vector3(
-          targetB.x + (Math.random() - 0.5) * 8,
-          13.5,
-          targetB.z + (Math.random() - 0.5) * 5
+          targetB.x + (Math.random() - 0.5) * 9,
+          15.5,
+          targetB.z + (Math.random() - 0.5) * 6
         );
         const dest = new THREE.Vector3(targetB.x, targetB.h * 0.6, targetB.z);
         const dir = dest.clone().sub(startPos).normalize();
-        const speed = (isUfo ? 2.5 : 3.4) * difficulty;
+        const speed = (isUfo ? 1.9 : 2.5) * difficulty;
 
         const mesh = createEntityMesh(isUfo ? 'ufo' : 'meteor');
         mesh.position.copy(startPos);
@@ -1565,11 +1565,11 @@
           wobble: Math.random() * 10
         });
       } else if (roll < 0.68) {
-        // Toxic Cloud / Fire Balloon -> AIR SWIPE
+        // Toxic Cloud / Fire Balloon -> Auto-repel on hand approach (or Air Swipe)
         const isBalloon = Math.random() < 0.45;
         const fromLeft = Math.random() < 0.5;
         const startPos = new THREE.Vector3(
-          fromLeft ? -13.5 : 13.5,
+          fromLeft ? -14.5 : 14.5,
           4.8 + Math.random() * 2.2,
           (Math.random() - 0.5) * 8.5
         );
@@ -1583,18 +1583,18 @@
           mesh,
           body: null,
           pos: startPos,
-          vel: new THREE.Vector3((fromLeft ? 1 : -1) * (1.8 + Math.random() * 0.9) * difficulty, 0, 0),
+          vel: new THREE.Vector3((fromLeft ? 1 : -1) * (1.4 + Math.random() * 0.7) * difficulty, 0, 0),
           radius: 1.5,
-          dmgTimer: 1.8,
+          dmgTimer: 2.2,
           blown: false,
           wobble: Math.random() * 10
         });
       } else {
-        // Giant Rolling Cheese / Mini Monster -> GRAB & THROW (Cannon.js Rigid Body!)
+        // Giant Rolling Cheese / Mini Monster -> Auto-repel on hand approach!
         const isMonster = Math.random() < 0.5;
         const fromLeft = Math.random() < 0.5;
         const startPos = new THREE.Vector3(
-          fromLeft ? -9.8 : 9.8,
+          fromLeft ? -10.2 : 10.2,
           1.15,
           0.8 + (Math.random() - 0.5) * 3.8
         );
@@ -1609,7 +1609,7 @@
           position: new CANNON.Vec3(startPos.x, startPos.y, startPos.z),
           linearDamping: 0.08
         });
-        const speed = (fromLeft ? 1 : -1) * (3.2 + Math.random() * 1.1) * difficulty;
+        const speed = (fromLeft ? 1 : -1) * (2.2 + Math.random() * 0.9) * difficulty;
         body.velocity.set(speed, 0, 0);
         world.addBody(body);
 
@@ -1623,7 +1623,7 @@
           radius: 1.25,
           grabbedBy: null,
           thrown: false,
-          dmgTimer: 1.8,
+          dmgTimer: 2.2,
           wobble: Math.random() * 10
         });
       }
@@ -1791,12 +1791,13 @@
       const hScr = projectToScreen(h.pos);
       let best = null, bestScore = Infinity;
 
+      // 只抓取黃金市民小人（障礙物改為靠近直接彈開）
       for (const e of entities) {
-        if (e.action === 'grab' && !e.thrown && !e.grabbedBy) {
+        if (e.type === 'citizen' && !e.thrown && !e.grabbedBy) {
           const eScr = projectToScreen(e.pos);
           const d2 = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
           const d3 = h.pos.distanceTo(e.pos);
-          if ((d2 < 105 || d3 < 3.8) && d2 < bestScore) {
+          if ((d2 < 145 || d3 < 5.0) && d2 < bestScore) {
             bestScore = d2;
             best = e;
           }
@@ -1823,7 +1824,7 @@
 
       if (e.type === 'citizen') {
         const dSafe = Math.hypot(e.pos.x - SAFE_ZONE_POS.x, e.pos.z - SAFE_ZONE_POS.z);
-        if (dSafe < SAFE_ZONE_RADIUS + 2.2) {
+        if (dSafe < SAFE_ZONE_RADIUS + 3.2) {
           sfx.playRescue();
           game.citizensSaved++;
           game.hp = Math.min(100, game.hp + 12);
@@ -3244,17 +3245,17 @@
       }
       if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - 2.6 * dt);
 
-      // Spawning Logic
+      // Spawning Logic (calmer cadence for wide overview)
       game.spawnTimer -= dt;
       if (game.spawnTimer <= 0) {
         spawnDisaster();
         const prog = (90 - game.timeLeft) / 90;
-        game.spawnTimer = Math.max(0.85, 2.2 - prog * 1.25);
+        game.spawnTimer = Math.max(1.15, 2.5 - prog * 1.15);
       }
       game.citizenTimer -= dt;
       if (game.citizenTimer <= 0) {
         spawnCitizen();
-        game.citizenTimer = 8.5 + Math.random() * 3.5;
+        game.citizenTimer = 6.5 + Math.random() * 2.5;
       }
 
       // Animate Buildings Damage Squash & Repair Glow
@@ -3268,14 +3269,53 @@
         b.bodyMat.emissiveIntensity = b.healGlow * 0.65;
       }
 
-      // Magnetic Lock-On Search for Each Active Hand
+      // 1) 巨手接近任何障礙物立即自動彈開（免精細抓取/捏合！）
+      for (const h of hands) {
+        if (!h.active) continue;
+        const hScr = projectToScreen(h.pos);
+        for (const e of entities) {
+          if (e.type === 'citizen' || e.thrown || e.blown || e.repelled) continue;
+          const eScr = projectToScreen(e.pos);
+          const d3 = h.pos.distanceTo(e.pos);
+          const d2 = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
+          if (d3 < 3.4 || d2 < 88) {
+            e.repelled = true;
+            const away = e.pos.clone().sub(h.pos);
+            if (away.lengthSq() < 0.01) away.set(e.pos.x >= 0 ? 1 : -1, 0.5, -0.5);
+            away.y = 0;
+            away.normalize();
+            game.disastersCleared++;
+            game.screenShake = Math.max(game.screenShake, 0.22);
+
+            if (e.body) {
+              // 滾動怪獸／起司：物理彈飛出島外
+              e.thrown = true;
+              e.body.type = CANNON.Body.DYNAMIC;
+              e.body.velocity.set(away.x * 20, 12, away.z * 20);
+              e.body.angularVelocity.set(10, 14, 10);
+              sfx.playThrow();
+              spawnPhysicsDebris(e.pos, 0xfb923c, 5, 9);
+              addScore(180, '手掌彈飛！', e.pos, '#fb923c');
+            } else {
+              // 隕石 / 飛碟 / 毒雲 / 熱氣球：彈開飛離畫面
+              e.blown = true;
+              e.vel.set(away.x * 24, 10 + Math.random() * 4, away.z * 18);
+              sfx.playPinchCrush();
+              spawnPhysicsDebris(e.pos, e.action === 'pinch' ? 0xf97316 : 0x22d3ee, 6, 10);
+              addScore(150, e.action === 'pinch' ? '彈飛隕石！' : '彈開毒雲！', e.pos, '#38bdf8');
+            }
+          }
+        }
+      }
+
+      // 2) Magnetic Lock-On Search for Citizens ONLY (只鎖定可抓取的黃金市民小人)
       for (const h of hands) {
         h.lockedTarget = null;
         if (!h.active) continue;
         const hScr = projectToScreen(h.pos);
-        let minD = 110;
+        let minD = 145;
         for (const e of entities) {
-          if (!e.thrown && !e.blown && !e.grabbedBy) {
+          if (e.type === 'citizen' && !e.thrown && !e.blown && !e.grabbedBy) {
             const eScr = projectToScreen(e.pos);
             const d = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
             if (d < minD) {
@@ -3328,7 +3368,7 @@
           e.pos.addScaledVector(e.vel, dt);
           e.mesh.position.copy(e.pos);
           e.mesh.rotation.z += dt * 6;
-          if (Math.abs(e.pos.x) > 19) removeEntityAt(i);
+          if (Math.hypot(e.pos.x, e.pos.z) > 24 || e.pos.y > 24) removeEntityAt(i);
           continue;
         }
 
@@ -3421,7 +3461,7 @@
         octx.restore();
       }
 
-      // 2. Entity Action Icon Badges & Magnetic Lock-on Rings
+      // 2. Entity Action Icon Badges & Citizen Magnetic Lock-on Rings
       for (const e of entities) {
         if (e.thrown || e.blown) continue;
         const scr = projectToScreen(e.pos.clone().add(new THREE.Vector3(0, 1.4, 0)));
@@ -3430,9 +3470,8 @@
         const isLocked = hands.some(h => h.active && h.lockedTarget === e);
         if (isLocked) {
           const cScr = projectToScreen(e.pos);
-          const col = e.action === 'pinch' ? '#e879f9' : e.action === 'swipe' ? '#22d3ee' : '#fb923c';
           octx.save();
-          octx.strokeStyle = col;
+          octx.strokeStyle = '#34d399';
           octx.lineWidth = 3;
           octx.setLineDash([7, 5]);
           octx.beginPath();
@@ -3444,7 +3483,7 @@
         octx.save();
         octx.font = '18px sans-serif';
         octx.textAlign = 'center';
-        const badge = e.action === 'pinch' ? '🤏' : e.action === 'swipe' ? '💨' : e.type === 'citizen' ? '🆘' : '✊';
+        const badge = e.type === 'citizen' ? '🆘✊' : '🖐️💥';
         octx.fillText(badge, scr.x, scr.y);
         octx.restore();
       }

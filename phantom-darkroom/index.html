@@ -514,11 +514,40 @@
       </div>
     </div>
 
-    <!-- 底部校準與角色切換 -->
+    <!-- 底部校準與方向微調 -->
     <div class="mt-3 flex gap-2">
       <button id="btn-mobile-calibrate" class="flex-1 py-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-bold text-sm active:scale-95 transition">
         🎯 一鍵置中校準 (重置零點)
       </button>
+      <button id="btn-mobile-invert" class="px-3.5 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 border border-stone-700 text-amber-300 font-bold text-xs active:scale-95 transition" title="若手機轉向與畫面方向不符可點此切換">
+        🔄 反轉方向
+      </button>
+    </div>
+
+    <!-- 手機端結算暗房相簿覆蓋層 (接收大螢幕傳來的靈異照片與紀念照) -->
+    <div id="mobile-result-modal" class="hidden fixed inset-0 z-50 bg-[#080505]/95 backdrop-blur-md flex flex-col p-4 overflow-y-auto">
+      <div class="max-w-md w-full mx-auto flex flex-col items-center my-auto">
+        <p class="text-[10px] font-mono-tech tracking-[0.25em] text-amber-500 mb-1">DARKROOM PHOTOS DELIVERED</p>
+        <h3 class="text-2xl font-black text-stone-100 mb-1">📸 你的靈異暗房相簿</h3>
+        <p id="mobile-result-summary" class="text-xs text-amber-300 font-bold mb-4">總分：0｜顯影 0 張</p>
+
+        <!-- 專屬紀念照預覽 -->
+        <div class="w-full bg-stone-900/80 border border-amber-700/50 rounded-2xl p-3 mb-4 text-center">
+          <p class="text-xs text-stone-300 font-bold mb-2">✨ 專屬靈異檔案紀念照</p>
+          <img id="mobile-souvenir-img" src="" alt="靈異紀念照" class="w-56 mx-auto rounded-lg shadow-xl border border-stone-700" />
+          <button id="btn-mobile-save-souvenir" class="mt-3 w-full py-3 rounded-xl bg-gradient-to-r from-amber-700 to-amber-600 text-white font-bold text-sm shadow-lg active:scale-95 transition">
+            💾 儲存專屬紀念照到手機
+          </button>
+        </div>
+
+        <!-- 本局拍到的各張幽靈照 -->
+        <div id="mobile-photos-grid" class="w-full grid grid-cols-2 gap-3 mb-4"></div>
+        <p id="mobile-photos-empty" class="hidden text-xs text-stone-500 py-4">本局沒有成功拍到幽靈，下次再接再厲！</p>
+
+        <button id="btn-mobile-close-result" class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-sm">
+          返回控制器（準備下一局）
+        </button>
+      </div>
     </div>
   </section>
 
@@ -970,6 +999,8 @@
 
       // 感測器校準
       usingGyro: false,
+      invertX: false,
+      invertY: false,
       baseBeta: 45, baseGamma: 0,
       rawBeta: 45, rawGamma: 0,
       shakeTriggered: false,
@@ -1102,13 +1133,15 @@
         }
         state.rawBeta = e.beta;
         state.rawGamma = e.gamma;
-        // 動態死區 (Deadzone 1.5度)
+        // 動態死區 (Deadzone 1.5度) + 修正手機體感對映方向（預設與直覺轉向一致）
         let dg = e.gamma - state.baseGamma;
         let db = e.beta - state.baseBeta;
         if (Math.abs(dg) < 1.5) dg = 0;
         if (Math.abs(db) < 1.5) db = 0;
-        state.targetX = Math.max(0.06, Math.min(0.94, 0.5 + dg / 36));
-        state.targetY = Math.max(0.08, Math.min(0.92, 0.5 + db / 30));
+        const xSign = state.invertX ? 1 : -1;
+        const ySign = state.invertY ? 1 : -1;
+        state.targetX = Math.max(0.06, Math.min(0.94, 0.5 + (xSign * dg) / 36));
+        state.targetY = Math.max(0.08, Math.min(0.92, 0.5 + (ySign * db) / 30));
       });
     }
 
@@ -1262,6 +1295,10 @@
         }
       }
 
+      if (d.phase === 'HUNT') {
+        document.getElementById('mobile-result-modal').classList.add('hidden');
+      }
+
       const shakeWrap = document.getElementById('mobile-shake-bar-wrap');
       if (d.phase === 'DEVELOP') {
         shakeWrap.classList.remove('hidden');
@@ -1274,6 +1311,42 @@
         document.getElementById('mobile-pad-icon').textContent = d.phase === 'HUNT' ? '📸' : '⏳';
         document.getElementById('mobile-pad-title').textContent = d.phase === 'HUNT' ? '盲按快門' : '等待大螢幕開始遊戲';
       }
+    }
+
+    function showMobileResultModal(pkt) {
+      if (!pkt) return;
+      document.getElementById('mobile-result-summary').textContent =
+        `${pkt.rank || '攝影師'}｜總分 ${pkt.score || 0}｜顯影 ${(pkt.photos || []).length} 張`;
+
+      const sImg = document.getElementById('mobile-souvenir-img');
+      if (pkt.souvenirUrl) {
+        sImg.src = pkt.souvenirUrl;
+        document.getElementById('btn-mobile-save-souvenir').onclick = () => {
+          const a = document.createElement('a');
+          a.href = pkt.souvenirUrl;
+          a.download = `phantom-darkroom-${Date.now()}.png`;
+          a.click();
+          showToast('🖼️ 已下載靈異紀念照到手機！');
+        };
+      }
+
+      const grid = document.getElementById('mobile-photos-grid');
+      const photos = pkt.photos || [];
+      document.getElementById('mobile-photos-empty').classList.toggle('hidden', photos.length > 0);
+      grid.innerHTML = photos.map((p, idx) => `
+        <div class="polaroid-card p-2 pb-3 rounded-sm relative text-left">
+          <img src="${p.imgUrl}" class="w-full aspect-square object-cover bg-black border border-stone-400/40" />
+          <span class="absolute top-3 right-3 w-6 h-6 rounded-full border border-red-700 bg-red-950/85 text-red-400 font-cinzel font-black text-xs flex items-center justify-center -rotate-12">${p.grade}</span>
+          <div class="mt-1.5 text-stone-900 font-bold text-xs truncate">${p.name}</div>
+          <div class="flex items-center justify-between mt-1">
+            <span class="text-[10px] font-mono-tech text-emerald-800">+${p.score}</span>
+            <a href="${p.imgUrl}" download="ghost-${idx + 1}.png" class="text-[10px] font-bold text-red-800 underline">儲存</a>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('mobile-result-modal').classList.remove('hidden');
+      showToast('📸 靈異照片已傳送至手機！');
     }
 
     function setMobileConnBadge(text, ok = false) {
@@ -1404,9 +1477,12 @@
       if (typeof BroadcastChannel !== 'undefined') {
         bcChannel = new BroadcastChannel(`phantom-darkroom-${state.roomCode}`);
         bcChannel.onmessage = (ev) => {
-          if (ev.data && ev.data.type === 'host-state') {
+          if (!ev.data) return;
+          if (ev.data.type === 'host-state') {
             setMobileConnBadge('本機雙分頁已連線', true);
             applyMobileHostState(ev.data);
+          } else if (ev.data.type === 'game-result') {
+            showMobileResultModal(ev.data);
           }
         };
         bcChannel.postMessage({ type: 'join', role: state.mobileRole, ts: Date.now() });
@@ -1433,9 +1509,12 @@
           });
 
           conn.on('data', (pkt) => {
-            if (pkt && pkt.type === 'host-state') {
+            if (!pkt) return;
+            if (pkt.type === 'host-state') {
               applyMobileHostState(pkt);
-            } else if (pkt && pkt.type === 'haptic') {
+            } else if (pkt.type === 'game-result') {
+              showMobileResultModal(pkt);
+            } else if (pkt.type === 'haptic') {
               if (supportsVibrate) navigator.vibrate(pkt.pattern || 40);
             }
           });
@@ -1760,13 +1839,37 @@
       });
 
       document.getElementById('result-overlay').classList.remove('hidden');
+
+      // 將靈異拍立得照片與合成紀念照傳送至手機端
+      const souvenirUrl = buildSouvenirPolaroidDataUrl();
+      const resultPacket = {
+        type: 'game-result',
+        score: state.score,
+        rank,
+        souvenirUrl,
+        photos: state.photos.map(p => ({
+          name: p.ghost.name,
+          grade: p.grade,
+          score: p.score,
+          imgUrl: p.imgUrl
+        }))
+      };
+      hostConnections.forEach((_, conn) => {
+        if (conn && conn.open) {
+          try { conn.send(resultPacket); } catch (e) {}
+        }
+      });
+      if (bcChannel) {
+        try { bcChannel.postMessage(resultPacket); } catch (e) {}
+      }
+
       await saveScoreToCloud(rank);
     }
 
     /*************************************************************************
      * 8. 離屏高解析拍立得紀念照合成與下載 (Feature 5)
      *************************************************************************/
-    function downloadSouvenirPolaroid() {
+    function buildSouvenirPolaroidDataUrl() {
       const off = document.createElement('canvas');
       off.width = 720;
       off.height = 920;
@@ -1819,7 +1922,11 @@
       c.font = 'bold 26px "JetBrains Mono", monospace';
       c.fillText(`SCORE: ${state.score}  |  PHOTOS: ${state.photos.length}`, 60, 835);
 
-      const url = off.toDataURL('image/png');
+      return off.toDataURL('image/png');
+    }
+
+    function downloadSouvenirPolaroid() {
+      const url = buildSouvenirPolaroidDataUrl();
       const a = document.createElement('a');
       a.href = url;
       a.download = `phantom-darkroom-${Date.now()}.png`;
@@ -2271,6 +2378,14 @@
     document.getElementById('btn-manual-shake').onclick = () => triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
     document.getElementById('btn-vphone-calibrate').onclick = calibrateZero;
     document.getElementById('btn-mobile-calibrate').onclick = calibrateZero;
+    document.getElementById('btn-mobile-invert').onclick = () => {
+      state.invertX = !state.invertX;
+      state.invertY = !state.invertY;
+      showToast(state.invertX ? '🔄 已切換為反轉軸向' : '🔄 已切換為標準直覺方向');
+    };
+    document.getElementById('btn-mobile-close-result').onclick = () => {
+      document.getElementById('mobile-result-modal').classList.add('hidden');
+    };
     document.getElementById('btn-sim-toggle-coop').onclick = () => {
       state.coopMode = !state.coopMode;
       document.getElementById('coop-banner').classList.toggle('hidden', !state.coopMode);

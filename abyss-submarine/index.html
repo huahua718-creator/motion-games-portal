@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>深淵特遣隊：失控潛艇 - 互動預覽版</title>
+  <title>深淵特遣隊：失控潛艇 - 雙屏 QR 體感版</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -432,6 +434,82 @@
       transition: width 0.08s linear;
     }
 
+    /* 手機獨立遙控器介面 */
+    #mobileControllerView {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at top, #08203a 0%, #030a14 100%);
+      display: none;
+      flex-direction: column;
+      padding: 14px;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    #mobileControllerView.active { display: flex; }
+    .m-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0c1d33;
+      border: 1px solid #1e3a5f;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .m-role-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .m-tab {
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid #1e3a5f;
+      background: #0b1b30;
+      color: #94a3b8;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .m-tab.active {
+      background: #0284c7;
+      color: #fff;
+      border-color: #38bdf8;
+    }
+    .m-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+      font-size: 0.78rem;
+    }
+    .m-stat-box {
+      background: #091729;
+      border: 1px solid #1e3a5f;
+      border-radius: 10px;
+      padding: 8px 6px;
+    }
+    .m-pad {
+      flex: 1;
+      min-height: 180px;
+      border-radius: 16px;
+      border: 2px dashed #0284c7;
+      background: rgba(12, 29, 51, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      gap: 8px;
+      touch-action: none;
+    }
+    .m-pad.grabbing {
+      border-color: #22c55e;
+      background: rgba(20, 83, 45, 0.35);
+    }
+
     /* 響應式：小螢幕改為上下排列 */
     @media (max-width: 960px) {
       body {
@@ -454,13 +532,69 @@
   <header>
     <div class="brand">
       <span>🌊 深淵特遣隊：失控潛艇</span>
-      <span class="tag">單檔互動預覽版</span>
+      <span class="tag">QR 跨屏連線＋體感遙控版</span>
     </div>
     <div class="header-actions">
       <button id="soundToggle" class="btn-sm">🔊 音效：開</button>
       <button id="lobbyReturnBtn" class="btn-sm">返回大廳</button>
     </div>
   </header>
+
+  <!-- 手機端專用遙控器視圖 (掃描 QR Code 自動進入) -->
+  <div id="mobileControllerView">
+    <div class="m-topbar">
+      <div>
+        <strong style="color:#38bdf8;">🌊 潛艇遙控器</strong>
+        <span id="mRoomTag" style="margin-left:6px; color:#facc15; font-family:monospace; font-weight:800;">----</span>
+      </div>
+      <span id="mConnStatus" style="font-size:0.75rem; color:#fbbf24;">連線中...</span>
+    </div>
+
+    <div class="m-stats">
+      <div class="m-stat-box">船體 <strong id="mHull" style="color:#4ade80;">100%</strong></div>
+      <div class="m-stat-box">熱度 <strong id="mHeat" style="color:#fb923c;">15%</strong></div>
+      <div class="m-stat-box">深度 <strong id="mDepth" style="color:#38bdf8;">3000m</strong></div>
+    </div>
+
+    <div class="m-role-tabs">
+      <button class="m-tab active" data-mrole="all">🎮 全能</button>
+      <button class="m-tab" data-mrole="helm">🧭 舵手</button>
+      <button class="m-tab" data-mrole="claw">🦾 機械臂</button>
+      <button class="m-tab" data-mrole="engineer">⚙️ 輪機長</button>
+    </div>
+
+    <button id="mSensorBtn" class="btn-sm" style="width:100%; padding:10px; background:#0c4a6e; border-color:#38bdf8; color:#e0f2fe; font-weight:700;">
+      🧭 點擊啟用手機陀螺儀＋搖晃感測（iOS 必按）
+    </button>
+
+    <!-- 舵手傾斜微調區 -->
+    <div id="mHelmPanel" class="phone-card">
+      <div class="phone-header">
+        <span>🧭 舵手：傾斜手機控制潛艇深度</span>
+        <span id="mTiltReadout" class="tilt-readout">0°</span>
+      </div>
+      <div class="tilt-row">
+        <input id="mTiltSlider" type="range" min="-40" max="40" value="0" />
+        <button id="mCenterBtn" class="ctrl-btn" style="flex:0 0 auto; padding:6px 10px;">🎯 置中</button>
+      </div>
+    </div>
+
+    <!-- 機械臂觸控區 -->
+    <div id="mClawPad" class="m-pad">
+      <div style="font-size:2rem; pointer-events:none;">🦾</div>
+      <div style="font-weight:700; pointer-events:none;">機械臂觸控區（滑動瞄準＋按住抓取）</div>
+      <div id="mClawState" style="font-size:0.78rem; color:#7dd3fc; pointer-events:none;">等待操作</div>
+    </div>
+
+    <!-- 輪機長降溫＋聲納區 -->
+    <div id="mEngineerPanel" style="display:flex; flex-direction:column; gap:8px;">
+      <button id="mShakeBtn" class="btn-shake">📳 狂搖手機或連點降溫 (-14%)</button>
+      <button id="mSonarBtn" class="btn-sonar">
+        <span id="mSonarText">📡 發射全螢幕聲納脈衝</span>
+        <div id="mSonarBar" class="cooldown-bar"></div>
+      </button>
+    </div>
+  </div>
 
   <div class="workspace">
     <!-- 左側大螢幕遊戲主畫面 -->
@@ -473,57 +607,38 @@
           <h1>深淵特遣隊：失控潛艇</h1>
 
           <div class="lobby-top">
-            <!-- 模擬 QR Code 圖示 -->
-            <div class="qr-mock" title="正式版將自動產生連線 QR Code">
-              <svg viewBox="0 0 100 100" width="100%" height="100%">
-                <rect width="100" height="100" fill="#ffffff" />
-                <rect x="6" y="6" width="26" height="26" fill="#0f172a" />
-                <rect x="11" y="11" width="16" height="16" fill="#ffffff" />
-                <rect x="15" y="15" width="8" height="8" fill="#0f172a" />
-                <rect x="68" y="6" width="26" height="26" fill="#0f172a" />
-                <rect x="73" y="11" width="16" height="16" fill="#ffffff" />
-                <rect x="77" y="15" width="8" height="8" fill="#0f172a" />
-                <rect x="6" y="68" width="26" height="26" fill="#0f172a" />
-                <rect x="11" y="73" width="16" height="16" fill="#ffffff" />
-                <rect x="15" y="77" width="8" height="8" fill="#0f172a" />
-                <rect x="40" y="10" width="8" height="8" fill="#0f172a" />
-                <rect x="52" y="18" width="8" height="8" fill="#0f172a" />
-                <rect x="40" y="34" width="18" height="10" fill="#0f172a" />
-                <rect x="12" y="42" width="14" height="14" fill="#0f172a" />
-                <rect x="36" y="54" width="12" height="12" fill="#0f172a" />
-                <rect x="56" y="48" width="14" height="14" fill="#0f172a" />
-                <rect x="76" y="42" width="16" height="10" fill="#0f172a" />
-                <rect x="42" y="74" width="16" height="16" fill="#0f172a" />
-                <rect x="68" y="68" width="12" height="12" fill="#0f172a" />
-                <rect x="82" y="80" width="12" height="12" fill="#0f172a" />
-              </svg>
-            </div>
+            <!-- 即時連線 QR Code -->
+            <div id="qrBox" class="qr-mock" style="width:128px; height:128px; display:flex; align-items:center; justify-content:center;" title="手機掃碼即可加入潛艇遙控"></div>
             <div class="room-meta">
-              <div style="font-size:0.85rem; color:#94a3b8;">模擬房間代碼</div>
-              <div id="roomCode" class="room-code">ABY7</div>
-              <div class="room-hint">預覽模式已自動模擬 3 位船員連線，請直接透過滑鼠、鍵盤或右側虛擬手機進行測試。</div>
+              <div style="font-size:0.85rem; color:#94a3b8;">PeerJS 跨屏房間代碼</div>
+              <div id="roomCode" class="room-code">----</div>
+              <div id="roomHint" class="room-hint">手機掃描左側 QR Code 即可擔任船員（支援 1~3 支手機同時加入，未連線角色可由電腦端同時操控）。</div>
+              <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="copyRoomLinkBtn" class="btn-sm">📋 複製手機連線網址</button>
+                <span id="peerHostStatus" style="font-size:0.76rem; color:#7dd3fc; align-self:center;">⏳ 初始化連線通道...</span>
+              </div>
             </div>
           </div>
 
           <div class="roles-row">
             <div class="role-card">
               <h3>1. 舵手 (陀螺儀)</h3>
-              <p>上下移動潛艇<br />閃避深海漂浮水雷</p>
-              <div class="role-status">● 模擬就緒 (↑ / ↓)</div>
+              <p>上下傾斜手機移動潛艇<br />閃避深海漂浮水雷</p>
+              <div id="roleStatusHelm" class="role-status">● 電腦待命 (↑ / ↓)</div>
             </div>
             <div class="role-card">
-              <h3>2. 機械臂 (相機手勢)</h3>
-              <p>移動游標＋按住左鍵<br />扯斷觸手與吸收水晶</p>
-              <div class="role-status">● 模擬就緒 (滑鼠)</div>
+              <h3>2. 機械臂 (觸控/手勢)</h3>
+              <p>手機觸控板或滑鼠移動<br />扯斷觸手與吸收水晶</p>
+              <div id="roleStatusClaw" class="role-status">● 電腦待命 (滑鼠)</div>
             </div>
             <div class="role-card">
               <h3>3. 輪機長 (搖晃＋盲按)</h3>
-              <p>狂搖降溫避免過熱<br />發射聲納震碎威脅</p>
-              <div class="role-status">● 模擬就緒 (R / Space)</div>
+              <p>搖晃手機降溫避免過熱<br />盲按發射聲納震碎威脅</p>
+              <div id="roleStatusEngineer" class="role-status">● 電腦待命 (R / Space)</div>
             </div>
           </div>
 
-          <button id="startBtn" class="btn-start">潛艇出航（開始預覽）</button>
+          <button id="startBtn" class="btn-start">潛艇出航（開始任務）</button>
         </div>
 
         <!-- 結算畫面 -->
@@ -687,7 +802,7 @@
       }))
     };
 
-    // 模擬手機震動視覺回饋
+    // 模擬手機震動視覺回饋 + 跨屏實際震動推送
     function triggerHaptic(role) {
       const ids = role ? [`phone-${role}`] : ['phone-helm', 'phone-claw', 'phone-engineer'];
       ids.forEach((id) => {
@@ -697,6 +812,9 @@
         void el.offsetWidth;
         el.classList.add('haptic-pulse');
       });
+      if (typeof broadcastToPhones === 'function') {
+        broadcastToPhones({ type: 'haptic', role: role || 'all', pattern: role === 'claw' ? 35 : [55, 30, 55] });
+      }
     }
 
     function spawnParticles(x, y, color, count = 14) {
@@ -1289,12 +1407,353 @@
       ctx.restore();
     }
 
+    let lastHudBroadcast = 0;
     function loop(now) {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
-      update(dt);
-      draw();
+      if (!isMobileController) {
+        update(dt);
+        draw();
+        if (now - lastHudBroadcast >= 80) {
+          lastHudBroadcast = now;
+          broadcastToPhones({
+            type: 'state',
+            hull: Math.max(0, Math.round(state.hull)),
+            heat: Math.round(state.heat),
+            depth: Math.round(state.depth),
+            score: state.score,
+            sonarCooldown: Number(state.sonarCooldown.toFixed(1)),
+            locked: Boolean(state.claw.lockedTarget),
+            running: gameRunning
+          });
+        }
+      }
       requestAnimationFrame(loop);
+    }
+
+    // ==========================================
+    // 7. PeerJS + BroadcastChannel QR 跨屏手機控制系統
+    // ==========================================
+    const ABYSS_PEER_PREFIX = 'abysssub-room-';
+    const ABYSS_PEER_CFG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let abyssPeer = null;
+    let hostPeerConns = new Map();
+    let mobileConn = null;
+    let abyssBc = null;
+    let isMobileController = false;
+    let currentRoomCode = '';
+
+    function genAbyssRoom() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function broadcastToPhones(pkt) {
+      if (isMobileController) return;
+      hostPeerConns.forEach((_, conn) => {
+        if (conn && conn.open) {
+          try { conn.send(pkt); } catch (e) {}
+        }
+      });
+      if (abyssBc) {
+        try { abyssBc.postMessage(pkt); } catch (e) {}
+      }
+    }
+
+    function updateLobbyRoleBadge(role) {
+      const map = {
+        helm: 'roleStatusHelm',
+        claw: 'roleStatusClaw',
+        engineer: 'roleStatusEngineer'
+      };
+      if (role === 'all') {
+        Object.values(map).forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = '🌐 手機全能連線中';
+        });
+      } else if (map[role]) {
+        const el = document.getElementById(map[role]);
+        if (el) el.textContent = '🌐 手機已連線';
+      }
+    }
+
+    function handlePhonePacket(pkt) {
+      if (!pkt || !pkt.type) return;
+      if (pkt.type === 'join') {
+        updateLobbyRoleBadge(pkt.role || 'all');
+        const st = document.getElementById('peerHostStatus');
+        if (st) st.textContent = '🌐 手機已連線！隨時可出航';
+        return;
+      }
+      if (pkt.type === 'helm') {
+        setTilt(pkt.angle || 0);
+      } else if (pkt.type === 'claw') {
+        const nx = Math.max(0, Math.min(1, pkt.nx ?? 0.5));
+        const ny = Math.max(0, Math.min(1, pkt.ny ?? 0.5));
+        state.claw.targetX = nx * W;
+        state.claw.targetY = ny * H;
+        clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
+        if (typeof pkt.grabbing === 'boolean') state.claw.isGrabbing = pkt.grabbing;
+      } else if (pkt.type === 'engineer') {
+        if (pkt.action === 'SHAKE') triggerShakeCool();
+        if (pkt.action === 'SONAR') triggerSonarBlast();
+      }
+    }
+
+    function initHostQR() {
+      currentRoomCode = genAbyssRoom();
+      document.getElementById('roomCode').textContent = currentRoomCode;
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
+
+      const qrBox = document.getElementById('qrBox');
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, { text: joinUrl, width: 116, height: 116, colorDark: '#0f172a', colorLight: '#ffffff' });
+      } else {
+        qrBox.textContent = currentRoomCode;
+      }
+
+      document.getElementById('copyRoomLinkBtn').onclick = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(joinUrl).catch(() => {});
+        }
+        document.getElementById('peerHostStatus').textContent = '📋 已複製手機連結';
+      };
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        abyssBc = new BroadcastChannel(`abyss-sub-${currentRoomCode}`);
+        abyssBc.onmessage = (ev) => handlePhonePacket(ev.data);
+      }
+
+      if (typeof window.Peer !== 'undefined') {
+        const peer = new window.Peer(`${ABYSS_PEER_PREFIX}${currentRoomCode}`, ABYSS_PEER_CFG);
+        abyssPeer = peer;
+        peer.on('open', () => {
+          document.getElementById('peerHostStatus').textContent = '🌐 PeerJS 已就緒，等待手機掃碼';
+        });
+        peer.on('connection', (conn) => {
+          hostPeerConns.set(conn, true);
+          conn.on('data', (pkt) => handlePhonePacket(pkt));
+          conn.on('close', () => hostPeerConns.delete(conn));
+        });
+        peer.on('error', (err) => {
+          if (err.type === 'unavailable-id') initHostQR();
+        });
+      } else {
+        document.getElementById('peerHostStatus').textContent = '⚡ 單機預覽模式就緒';
+      }
+    }
+
+    function initMobileController(roomCode) {
+      isMobileController = true;
+      currentRoomCode = roomCode.toUpperCase();
+      document.getElementById('mobileControllerView').classList.add('active');
+      document.getElementById('mRoomTag').textContent = currentRoomCode;
+
+      let activeRole = 'all';
+      let baseBeta = null;
+      let sensorBound = false;
+      let lastShakeAt = 0;
+
+      const mConnStatus = document.getElementById('mConnStatus');
+      const mClawPad = document.getElementById('mClawPad');
+      const mClawState = document.getElementById('mClawState');
+      const mTiltSlider = document.getElementById('mTiltSlider');
+      const mTiltReadout = document.getElementById('mTiltReadout');
+      const mSonarBtn = document.getElementById('mSonarBtn');
+      const mSonarText = document.getElementById('mSonarText');
+      const mSonarBar = document.getElementById('mSonarBar');
+
+      function sendToSubHost(pkt) {
+        if (mobileConn && mobileConn.open) {
+          try { mobileConn.send(pkt); } catch (e) {}
+        }
+        if (abyssBc) {
+          try { abyssBc.postMessage(pkt); } catch (e) {}
+        }
+      }
+
+      function applyHostState(s) {
+        if (!s || s.type !== 'state') return;
+        document.getElementById('mHull').textContent = `${s.hull}%`;
+        document.getElementById('mHeat').textContent = `${s.heat}%`;
+        document.getElementById('mDepth').textContent = `${s.depth}m`;
+        if (s.sonarCooldown > 0) {
+          mSonarBtn.disabled = true;
+          mSonarText.textContent = `聲納充能中 (${s.sonarCooldown.toFixed(1)}s)`;
+          mSonarBar.style.width = `${((5 - s.sonarCooldown) / 5) * 100}%`;
+        } else {
+          mSonarBtn.disabled = false;
+          mSonarText.textContent = '📡 發射全螢幕聲納脈衝';
+          mSonarBar.style.width = '100%';
+        }
+        if (s.locked) {
+          mClawState.textContent = '🧲 磁吸鎖定目標！按住即可抓取';
+          mClawState.style.color = '#facc15';
+        } else {
+          mClawState.textContent = '滑動瞄準水晶／觸手';
+          mClawState.style.color = '#7dd3fc';
+        }
+      }
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        abyssBc = new BroadcastChannel(`abyss-sub-${currentRoomCode}`);
+        abyssBc.onmessage = (ev) => {
+          if (ev.data && ev.data.type === 'state') {
+            mConnStatus.textContent = '本機雙分頁已連線';
+            mConnStatus.style.color = '#4ade80';
+            applyHostState(ev.data);
+          }
+        };
+        abyssBc.postMessage({ type: 'join', role: activeRole });
+      }
+
+      if (typeof window.Peer !== 'undefined') {
+        const peer = new window.Peer(undefined, ABYSS_PEER_CFG);
+        abyssPeer = peer;
+        let retry = 0;
+        const connectHost = () => {
+          const conn = peer.connect(`${ABYSS_PEER_PREFIX}${currentRoomCode}`, { serialization: 'json' });
+          mobileConn = conn;
+          conn.on('open', () => {
+            retry = 0;
+            mConnStatus.textContent = '🌐 已連線大螢幕';
+            mConnStatus.style.color = '#4ade80';
+            conn.send({ type: 'join', role: activeRole });
+          });
+          conn.on('data', (pkt) => {
+            if (pkt && pkt.type === 'state') applyHostState(pkt);
+            else if (pkt && pkt.type === 'haptic' && navigator.vibrate) {
+              if (pkt.role === 'all' || activeRole === 'all' || pkt.role === activeRole) {
+                navigator.vibrate(pkt.pattern || 40);
+              }
+            }
+          });
+          conn.on('close', () => {
+            mConnStatus.textContent = '重連中...';
+            mConnStatus.style.color = '#fbbf24';
+            setTimeout(connectHost, 1800);
+          });
+        };
+        peer.on('open', connectHost);
+        peer.on('error', () => {
+          if (retry < 15) { retry++; setTimeout(connectHost, 1800); }
+        });
+      }
+
+      // 切換控制角色視圖
+      document.querySelectorAll('.m-tab').forEach(btn => {
+        btn.onclick = () => {
+          document.querySelectorAll('.m-tab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeRole = btn.dataset.mrole;
+          document.getElementById('mHelmPanel').style.display = (activeRole === 'all' || activeRole === 'helm') ? 'flex' : 'none';
+          document.getElementById('mClawPad').style.display = (activeRole === 'all' || activeRole === 'claw') ? 'flex' : 'none';
+          document.getElementById('mEngineerPanel').style.display = (activeRole === 'all' || activeRole === 'engineer') ? 'flex' : 'none';
+          sendToSubHost({ type: 'join', role: activeRole });
+        };
+      });
+
+      // 啟動陀螺儀＋加速度計
+      async function enableMobileSensors() {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            await DeviceOrientationEvent.requestPermission();
+          }
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            await DeviceMotionEvent.requestPermission();
+          }
+        } catch (e) {}
+
+        if (!sensorBound) {
+          sensorBound = true;
+          window.addEventListener('deviceorientation', (e) => {
+            if (e.beta === null) return;
+            if (baseBeta === null) baseBeta = e.beta;
+            // 上傾(beta變大)讓潛艇往上(-angle)，下傾讓潛艇往下(+angle)
+            const angle = Math.max(-40, Math.min(40, -(e.beta - baseBeta) * 1.1));
+            mTiltSlider.value = Math.round(angle);
+            mTiltReadout.textContent = `${Math.round(angle)}°`;
+            sendToSubHost({ type: 'helm', angle });
+          });
+
+          window.addEventListener('devicemotion', (e) => {
+            const acc = e.acceleration || e.accelerationIncludingGravity;
+            if (!acc) return;
+            const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+            const now = Date.now();
+            if (mag > 14 && now - lastShakeAt > 260) {
+              lastShakeAt = now;
+              sendToSubHost({ type: 'engineer', action: 'SHAKE' });
+              if (navigator.vibrate) navigator.vibrate(25);
+            }
+          });
+        }
+        document.getElementById('mSensorBtn').textContent = '✅ 手機陀螺儀＋搖晃降溫已啟動';
+      }
+
+      document.getElementById('mSensorBtn').onclick = enableMobileSensors;
+      document.getElementById('mCenterBtn').onclick = () => {
+        baseBeta = null;
+        mTiltSlider.value = 0;
+        mTiltReadout.textContent = '0°';
+        sendToSubHost({ type: 'helm', angle: 0 });
+      };
+      mTiltSlider.oninput = (e) => {
+        const a = Number(e.target.value);
+        mTiltReadout.textContent = `${a}°`;
+        sendToSubHost({ type: 'helm', angle: a });
+      };
+
+      // 機械臂觸控瞄準＋按住抓取
+      function sendClawTouch(e, grabbing) {
+        const rect = mClawPad.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        sendToSubHost({ type: 'claw', nx, ny, grabbing });
+      }
+      mClawPad.addEventListener('pointerdown', (e) => {
+        initAudio();
+        mClawPad.classList.add('grabbing');
+        sendClawTouch(e, true);
+      });
+      mClawPad.addEventListener('pointermove', (e) => {
+        if (e.buttons === 0 && e.pointerType === 'mouse') return;
+        sendClawTouch(e, mClawPad.classList.contains('grabbing'));
+      });
+      window.addEventListener('pointerup', () => {
+        if (mClawPad.classList.contains('grabbing')) {
+          mClawPad.classList.remove('grabbing');
+          sendToSubHost({ type: 'claw', grabbing: false });
+        }
+      });
+
+      document.getElementById('mShakeBtn').onclick = () => {
+        sendToSubHost({ type: 'engineer', action: 'SHAKE' });
+        if (navigator.vibrate) navigator.vibrate(25);
+      };
+      mSonarBtn.onclick = () => {
+        sendToSubHost({ type: 'engineer', action: 'SONAR' });
+        if (navigator.vibrate) navigator.vibrate([40, 20, 60]);
+      };
+    }
+
+    const urlRoomParam = new URLSearchParams(window.location.search).get('room');
+    if (urlRoomParam && urlRoomParam.trim().length === 4) {
+      initMobileController(urlRoomParam.trim());
+    } else {
+      initHostQR();
     }
     requestAnimationFrame(loop);
   </script>
