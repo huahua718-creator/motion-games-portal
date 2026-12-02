@@ -9,6 +9,9 @@
   <!-- Three.js r128 & Cannon.js 0.6.2 for 3D Miniature World & Rigid-Body Physics -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+  <!-- QRCode.js & PeerJS (WebRTC P2P Cross-Device Gesture Offloading) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -361,13 +364,26 @@
       </div>
 
       <!-- Action Buttons -->
-      <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto justify-center">
-        <button id="btnStartCamera" class="game-btn px-6 py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-teal-600 text-slate-950 font-black text-sm sm:text-base shadow-xl shadow-emerald-900/40 border-b-4 border-teal-800 flex items-center justify-center gap-2">
-          <span>📷</span> 啟動雙手相機 AI 遊玩
+      <div class="flex flex-col gap-3 w-full max-w-2xl items-center">
+        <button id="btnStartRemoteHost" class="game-btn w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-slate-950 font-black text-sm sm:text-base shadow-xl shadow-amber-900/40 border-b-4 border-orange-700 flex items-center justify-center gap-2">
+          <span>📱🖥️</span> 手機處理手勢 → 傳座標給 3D 電腦畫面（分流不卡頓推薦）
         </button>
-        <button id="btnStartMouse" class="game-btn px-6 py-3.5 rounded-2xl bg-gradient-to-b from-indigo-500 to-blue-700 text-white font-black text-sm sm:text-base shadow-xl shadow-indigo-900/40 border-b-4 border-blue-900 flex items-center justify-center gap-2">
-          <span>🖱️</span> 使用滑鼠／觸控直接試玩 3D 版
-        </button>
+
+        <div class="flex flex-col sm:flex-row gap-3 w-full justify-center">
+          <button id="btnStartCamera" class="game-btn flex-1 px-5 py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-teal-600 text-slate-950 font-black text-xs sm:text-sm shadow-xl shadow-emerald-900/40 border-b-4 border-teal-800 flex items-center justify-center gap-2">
+            <span>📷</span> 單機電腦相機 AI 遊玩
+          </button>
+          <button id="btnStartMouse" class="game-btn flex-1 px-5 py-3 rounded-2xl bg-gradient-to-b from-indigo-500 to-blue-700 text-white font-black text-xs sm:text-sm shadow-xl shadow-indigo-900/40 border-b-4 border-blue-900 flex items-center justify-center gap-2">
+            <span>🖱️</span> 滑鼠／觸控試玩 3D 版
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 w-full max-w-sm mt-1">
+          <input id="inputRemoteRoom" type="text" maxlength="4" placeholder="手機端輸入 4 碼房號" class="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono uppercase text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+          <button id="btnJoinRemoteMobile" class="game-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-200 text-xs font-bold">
+            📱 作為手機手勢端加入
+          </button>
+        </div>
       </div>
 
       <!-- Loading Indicator -->
@@ -419,6 +435,84 @@
       <button id="btnReplay" class="game-btn w-full py-3.5 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-600 text-slate-950 font-black text-base shadow-xl border-b-4 border-orange-800">
         🔄 再守護一次
       </button>
+    </div>
+  </div>
+
+  <!-- Remote Host Pairing Modal (PC 3D Receiver) -->
+  <div id="remoteHostModal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-md w-full glass-panel rounded-3xl p-6 shadow-2xl border border-amber-400/40 text-center">
+      <p class="text-xs font-mono tracking-widest text-amber-300 mb-1">SPLIT COMPUTE MODE</p>
+      <h2 class="text-2xl font-black text-white mb-2">手機掃碼・分離運算連線</h2>
+      <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+        手機端負責攝影機手勢 AI 與路人過濾，電腦端專注 3D 移軸城市與 Cannon.js 物理渲染，雙端分離不卡頓！
+      </p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-5 mb-5">
+        <div id="remoteQrBox" class="p-3 bg-white rounded-2xl shadow-lg flex items-center justify-center min-w-[148px] min-h-[148px]"></div>
+        <div class="text-left space-y-2">
+          <div class="text-[11px] text-slate-400">房間代碼 (ROOM)</div>
+          <div id="remoteRoomCodeLabel" class="text-4xl font-black tracking-[0.2em] text-amber-300 font-mono">----</div>
+          <div id="remoteHostConnStatus" class="text-xs font-bold text-amber-200">⏳ 等待手機掃碼連線...</div>
+        </div>
+      </div>
+      <div class="flex gap-2.5">
+        <button id="btnRemoteStartNow" class="game-btn flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm">
+          🚀 開始 3D 舞台
+        </button>
+        <button id="btnRemoteCopyLink" class="game-btn px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-bold text-white">
+          📋 複製連結
+        </button>
+        <button id="btnRemoteCancel" class="game-btn px-3 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-xs font-bold text-slate-300">
+          返回
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Dedicated Gesture Sender View (No 3D WebGL overhead on Phone!) -->
+  <div id="mobileSenderView" class="hidden fixed inset-0 z-50 bg-slate-950 text-white flex flex-col p-3 sm:p-4 overflow-y-auto">
+    <div class="flex items-center justify-between glass-panel rounded-2xl px-3.5 py-2.5 mb-3 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-black text-amber-300">📱 巨神手勢端</span>
+        <span id="mRoomBadge" class="px-2 py-0.5 rounded bg-slate-800 font-mono text-sky-300 font-bold">----</span>
+        <span id="mConnBadge" class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 font-bold">連線中...</span>
+      </div>
+      <div class="flex items-center gap-2 font-mono text-[11px]">
+        <span class="text-emerald-300">HP <strong id="mHudHp">100%</strong></span>
+        <span class="text-amber-300">★ <strong id="mHudScore">0</strong></span>
+      </div>
+    </div>
+
+    <button id="btnMobileStartCam" class="game-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm shadow-lg mb-3">
+      📷 啟動手機相機雙手 AI（傳送座標給電腦）
+    </button>
+
+    <div class="glass-panel rounded-2xl p-2.5 mb-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between text-[11px] text-slate-300 px-1">
+        <span id="mGestureStatus" class="font-bold text-sky-300">等待啟動相機或使用下方觸控板</span>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1 cursor-pointer text-[10px]">
+            <input id="mRoiCheck" type="checkbox" checked class="accent-emerald-400" />
+            <span>路人過濾</span>
+          </label>
+          <button id="btnMobileVideoToggle" class="px-2 py-0.5 rounded bg-slate-800 text-[10px]">顯示影像</button>
+        </div>
+      </div>
+      <div class="relative w-full max-w-[340px] mx-auto aspect-[4/3] bg-slate-900 rounded-xl overflow-hidden border border-white/10">
+        <canvas id="mSkelCanvas" width="240" height="180" class="w-full h-full block"></canvas>
+      </div>
+    </div>
+
+    <!-- Touch Pad Fallback + Instant Skill Triggers -->
+    <div id="mTouchPad" class="flex-1 min-h-[150px] rounded-2xl border-2 border-sky-500/40 bg-slate-900/80 flex flex-col items-center justify-center p-4 text-center mb-3 active:border-amber-400 transition">
+      <div class="text-3xl mb-1 pointer-events-none">🖐️</div>
+      <div class="text-sm font-bold text-slate-200 pointer-events-none">觸控備援瞄準板</div>
+      <div class="text-[11px] text-slate-400 mt-0.5 pointer-events-none">手指在這裡滑動即可即時移動 3D 巨手（按住＝握拳抓取）</div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2">
+      <button id="mBtnPinch" class="game-btn py-3 rounded-xl bg-fuchsia-700 hover:bg-fuchsia-600 text-xs font-black">🤏 捏爆</button>
+      <button id="mBtnSwipe" class="game-btn py-3 rounded-xl bg-cyan-700 hover:bg-cyan-600 text-xs font-black">💨 造風</button>
+      <button id="mBtnClap" class="game-btn py-3 rounded-xl bg-amber-400 text-slate-950 text-xs font-black">🙏 合十絕招</button>
     </div>
   </div>
 
@@ -1235,7 +1329,7 @@
 
         // Smooth Lerp position
         const prev = this.pos.clone();
-        const smooth = game.mode === 'camera' ? 0.30 : 0.36;
+        const smooth = (game.mode === 'camera' || game.mode === 'remote') ? 0.34 : 0.36;
         this.pos.lerp(this.targetPos, smooth);
         this.vel.copy(this.pos).sub(prev).divideScalar(Math.max(0.001, dt));
 
@@ -2299,6 +2393,10 @@
         toggleModeBtn.textContent = '📷 雙手 AI';
         cameraPreviewBox.classList.remove('hidden');
         simControls.classList.add('hidden');
+      } else if (mode === 'remote') {
+        toggleModeBtn.textContent = '📱 手機手勢';
+        cameraPreviewBox.classList.add('hidden');
+        simControls.classList.add('hidden');
       } else {
         toggleModeBtn.textContent = '🖱️ 模擬';
         cameraPreviewBox.classList.add('hidden');
@@ -2422,6 +2520,7 @@
       buildInteractiveProps();
 
       startOverlay.classList.add('hidden');
+      document.getElementById('remoteHostModal').classList.add('hidden');
       gameOverOverlay.classList.add('hidden');
       hud.classList.remove('hidden');
       telemetryWrapper.classList.remove('hidden');
@@ -2452,7 +2551,534 @@
       document.getElementById('statUlts').textContent = game.ultUsedCount;
     }
 
+    // =========================================================================
+    // 10B. SPLIT-COMPUTE REMOTE GESTURE ENGINE (手機處理手勢 → 傳座標給 3D 網頁)
+    // =========================================================================
+    const TITAN_PEER_PREFIX = 'titanshand3d-room-';
+    const TITAN_PEER_CFG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let splitPeer = null;
+    let splitConn = null;
+    let splitBc = null;
+    let splitRoomCode = '';
+    let splitRetryTimer = null;
+    let isMobileSenderMode = false;
+
+    function cleanupSplitPeer() {
+      if (splitRetryTimer) { clearTimeout(splitRetryTimer); splitRetryTimer = null; }
+      if (splitConn) { try { splitConn.close(); } catch (e) {} splitConn = null; }
+      if (splitPeer) { try { splitPeer.destroy(); } catch (e) {} splitPeer = null; }
+      if (splitBc) { try { splitBc.close(); } catch (e) {} splitBc = null; }
+    }
+    window.addEventListener('beforeunload', cleanupSplitPeer);
+
+    function genRoom4() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function sendHudToPhone() {
+      if (game.mode !== 'remote') return;
+      const pkt = {
+        type: 'hud',
+        hp: Math.round(game.hp),
+        score: game.score,
+        ult: Math.round(game.ultimateCharge)
+      };
+      if (splitConn && splitConn.open) {
+        try { splitConn.send(pkt); } catch (e) {}
+      }
+      if (splitBc) {
+        try { splitBc.postMessage(pkt); } catch (e) {}
+      }
+    }
+
+    function applyRemotePacket(pkt) {
+      if (!pkt || pkt.type !== 'hands') return;
+      if (typeof pkt.filtered === 'number') {
+        game.filteredPassersby = pkt.filtered;
+      }
+      const list = Array.isArray(pkt.hands) ? pkt.hands : [];
+      const seen = new Set();
+
+      for (const rh of list) {
+        const idx = rh.id === 1 ? 1 : 0;
+        seen.add(idx);
+        const h = hands[idx];
+        h.active = true;
+        h.rawLandmarks = null;
+        h.updateTargetFromNorm(rh.nx, rh.ny);
+        if (typeof rh.pinchRatio === 'number') h.pinchRatio = rh.pinchRatio;
+        if (typeof rh.palmScale === 'number') h.palmScale = rh.palmScale;
+
+        if (rh.gesture === 'Air_Pinch') {
+          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
+          triggerPinchAction(h);
+        } else if (rh.gesture === 'Air_Swipe' || rh.swipeDir) {
+          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
+          triggerSwipeAction(h, rh.swipeDir || 1);
+        } else if (rh.gesture === 'Closed_Fist') {
+          h.gesture = 'Closed_Fist';
+          if (!h.isGrabbing) {
+            h.isGrabbing = true;
+            handleGrabStart(h);
+          }
+        } else {
+          if (h.isGrabbing) {
+            h.isGrabbing = false;
+            handleGrabRelease(h);
+          }
+          if (h.visualGestureTimer <= 0) {
+            h.gesture = 'Open_Palm';
+          }
+        }
+      }
+
+      [0, 1].forEach(idx => {
+        if (!seen.has(idx)) {
+          const h = hands[idx];
+          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
+          h.active = false;
+        }
+      });
+
+      if (pkt.clap && game.ultimateCharge >= 100) {
+        const mid = (hands[0].active && hands[1].active)
+          ? hands[0].pos.clone().add(hands[1].pos).multiplyScalar(0.5)
+          : new THREE.Vector3(0, 3.2, 0);
+        triggerClapUltimate(mid);
+      }
+    }
+
+    function launchRemoteHost() {
+      sfx.init();
+      cleanupSplitPeer();
+      stopCamera();
+      setInputMode('remote');
+      splitRoomCode = genRoom4();
+
+      const modal = document.getElementById('remoteHostModal');
+      modal.classList.remove('hidden');
+      document.getElementById('remoteRoomCodeLabel').textContent = splitRoomCode;
+      document.getElementById('remoteHostConnStatus').textContent = '⏳ 等待手機掃碼連線...';
+
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${splitRoomCode}`;
+      const qrBox = document.getElementById('remoteQrBox');
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, { text: joinUrl, width: 140, height: 140, colorDark: '#0f172a', colorLight: '#ffffff' });
+      } else {
+        qrBox.innerHTML = `<div class="text-slate-900 font-mono text-xs p-2">${splitRoomCode}</div>`;
+      }
+
+      document.getElementById('btnRemoteCopyLink').onclick = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(joinUrl).catch(() => {});
+        }
+        showToast('📋 已複製手機手勢端連結');
+      };
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        splitBc = new BroadcastChannel(`titans-hand-${splitRoomCode}`);
+        splitBc.onmessage = (ev) => {
+          if (ev.data && ev.data.type === 'hello') {
+            document.getElementById('remoteHostConnStatus').textContent = '✅ 同機分頁手勢端已連線！';
+            if (!game.running) startGame();
+          } else {
+            applyRemotePacket(ev.data);
+          }
+        };
+      }
+
+      if (typeof window.Peer !== 'undefined') {
+        const peer = new window.Peer(`${TITAN_PEER_PREFIX}${splitRoomCode}`, TITAN_PEER_CFG);
+        splitPeer = peer;
+        peer.on('connection', (conn) => {
+          if (splitPeer !== peer) return;
+          if (splitConn && splitConn !== conn) { try { splitConn.close(); } catch (e) {} }
+          splitConn = conn;
+          conn.on('open', () => {
+            document.getElementById('remoteHostConnStatus').textContent = '🌐 手機手勢端已連線！自動啟動 3D 舞台';
+            showToast('📱 手機手勢端已連線！電腦專注 3D 渲染不卡頓', 3200);
+            if (!game.running) startGame();
+          });
+          conn.on('data', (pkt) => {
+            if (pkt && pkt.type === 'hello') {
+              document.getElementById('remoteHostConnStatus').textContent = '🌐 手機手勢端已連線！';
+              if (!game.running) startGame();
+            } else {
+              applyRemotePacket(pkt);
+            }
+          });
+          conn.on('close', () => {
+            if (splitConn === conn) {
+              splitConn = null;
+              showToast('⚠️ 手機手勢端已中斷連線', 2500);
+            }
+          });
+        });
+        peer.on('error', (err) => {
+          console.warn('Remote Host Peer error:', err);
+          if (err.type === 'unavailable-id') launchRemoteHost();
+        });
+      }
+    }
+
+    // Mobile-Only Lightweight Gesture Tracking & Coordinate Sender (No Three.js!)
+    async function startMobileSender(roomCode) {
+      isMobileSenderMode = true;
+      cleanupSplitPeer();
+      splitRoomCode = roomCode.toUpperCase();
+
+      // Hide PC 3D UI so phone uses zero 3D GPU overhead
+      startOverlay.classList.add('hidden');
+      webglContainer.classList.add('hidden');
+      overlayCanvas.classList.add('hidden');
+      document.getElementById('tiltShiftTop').classList.add('hidden');
+      document.getElementById('tiltShiftBottom').classList.add('hidden');
+      document.getElementById('mobileSenderView').classList.remove('hidden');
+      document.getElementById('mRoomBadge').textContent = splitRoomCode;
+
+      const mConnBadge = document.getElementById('mConnBadge');
+      const mSkel = document.getElementById('mSkelCanvas');
+      const mCtx = mSkel.getContext('2d');
+      let mShowVideo = false;
+      let mRoiEnabled = true;
+      let mPrevPalmDist = 1.0;
+      let mCamRunning = false;
+      let mLastSend = 0;
+
+      // Local lightweight gesture state on phone
+      const mHands = [
+        { id: 0, active: false, nx: 0.4, ny: 0.5, gesture: 'Open_Palm', rawCandidate: 'Open_Palm', debounce: 0, isGrabbing: false, pinchRatio: 0.8, palmScale: 0.18, wristHist: [], swipeDir: 0 },
+        { id: 1, active: false, nx: 0.6, ny: 0.5, gesture: 'Open_Palm', rawCandidate: 'Open_Palm', debounce: 0, isGrabbing: false, pinchRatio: 0.8, palmScale: 0.18, wristHist: [], swipeDir: 0 }
+      ];
+
+      function sendToPC(payload) {
+        if (splitConn && splitConn.open) {
+          try { splitConn.send(payload); } catch (e) {}
+        }
+        if (splitBc) {
+          try { splitBc.postMessage(payload); } catch (e) {}
+        }
+      }
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        splitBc = new BroadcastChannel(`titans-hand-${splitRoomCode}`);
+        splitBc.onmessage = (ev) => {
+          if (ev.data && ev.data.type === 'hud') {
+            document.getElementById('mHudHp').textContent = `${ev.data.hp}%`;
+            document.getElementById('mHudScore').textContent = ev.data.score;
+          }
+        };
+        splitBc.postMessage({ type: 'hello' });
+      }
+
+      if (typeof window.Peer !== 'undefined') {
+        const peer = new window.Peer(undefined, TITAN_PEER_CFG);
+        splitPeer = peer;
+        let retries = 0;
+
+        const connectPC = () => {
+          if (splitPeer !== peer || peer.destroyed) return;
+          mConnBadge.textContent = retries > 0 ? `重試 (${retries})...` : '連線中...';
+          const conn = peer.connect(`${TITAN_PEER_PREFIX}${splitRoomCode}`, { serialization: 'json' });
+          splitConn = conn;
+          conn.on('open', () => {
+            if (splitConn !== conn) return;
+            retries = 0;
+            mConnBadge.textContent = '🌐 已連線電腦';
+            mConnBadge.className = 'px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 font-bold';
+            try { conn.send({ type: 'hello' }); } catch (e) {}
+          });
+          conn.on('data', (pkt) => {
+            if (pkt && pkt.type === 'hud') {
+              document.getElementById('mHudHp').textContent = `${pkt.hp}%`;
+              document.getElementById('mHudScore').textContent = pkt.score;
+            }
+          });
+          conn.on('close', () => {
+            if (splitConn === conn) {
+              splitConn = null;
+              mConnBadge.textContent = '重連中...';
+              mConnBadge.className = 'px-2 py-0.5 rounded bg-amber-950 text-amber-300 font-bold';
+              splitRetryTimer = setTimeout(connectPC, 1800);
+            }
+          });
+        };
+        peer.on('open', connectPC);
+        peer.on('error', (err) => {
+          if (err.type === 'peer-unavailable' && retries < 15) {
+            retries++;
+            splitRetryTimer = setTimeout(connectPC, 1800);
+          } else {
+            mConnBadge.textContent = '找不到房號';
+          }
+        });
+      }
+
+      document.getElementById('mRoiCheck').onchange = (e) => { mRoiEnabled = e.target.checked; };
+      document.getElementById('btnMobileVideoToggle').onclick = (e) => {
+        mShowVideo = !mShowVideo;
+        e.target.textContent = mShowVideo ? '僅顯示骨架' : '顯示影像';
+      };
+
+      // Touch-pad fallback on phone
+      const mTouchPad = document.getElementById('mTouchPad');
+      const sendTouchState = (clientX, clientY, gestureOverride = null) => {
+        const rect = mTouchPad.getBoundingClientRect();
+        const nx = Math.max(0.02, Math.min(0.98, (clientX - rect.left) / rect.width));
+        const ny = Math.max(0.02, Math.min(0.98, (clientY - rect.top) / rect.height));
+        mHands[0].nx = nx; mHands[0].ny = ny;
+        sendToPC({
+          type: 'hands',
+          hands: [{ id: 0, nx: Number(nx.toFixed(3)), ny: Number(ny.toFixed(3)), gesture: gestureOverride || (mHands[0].isGrabbing ? 'Closed_Fist' : 'Open_Palm') }],
+          clap: false,
+          filtered: 0,
+          ts: Date.now()
+        });
+      };
+      mTouchPad.addEventListener('pointerdown', (e) => {
+        mHands[0].isGrabbing = true;
+        sendTouchState(e.clientX, e.clientY, 'Closed_Fist');
+      });
+      mTouchPad.addEventListener('pointermove', (e) => {
+        if (e.buttons === 0 && e.pointerType === 'mouse') return;
+        sendTouchState(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointerup', () => {
+        if (!isMobileSenderMode) return;
+        if (mHands[0].isGrabbing) {
+          mHands[0].isGrabbing = false;
+          sendToPC({ type: 'hands', hands: [{ id: 0, nx: mHands[0].nx, ny: mHands[0].ny, gesture: 'Open_Palm' }], clap: false, ts: Date.now() });
+        }
+      });
+
+      document.getElementById('mBtnPinch').onclick = () => {
+        sendToPC({ type: 'hands', hands: [{ id: 0, nx: mHands[0].nx, ny: mHands[0].ny, gesture: 'Air_Pinch' }], clap: false, ts: Date.now() });
+      };
+      document.getElementById('mBtnSwipe').onclick = () => {
+        sendToPC({ type: 'hands', hands: [{ id: 0, nx: mHands[0].nx, ny: mHands[0].ny, gesture: 'Air_Swipe', swipeDir: 1 }], clap: false, ts: Date.now() });
+      };
+      document.getElementById('mBtnClap').onclick = () => {
+        sendToPC({ type: 'hands', hands: [{ id: 0, nx: 0.5, ny: 0.5, gesture: 'Clap_Ultimate' }], clap: true, ts: Date.now() });
+      };
+
+      // Mobile Camera Hand Tracking Loop
+      function drawMobileSkel(lm, strokeCol, dotCol, dashed = false) {
+        mCtx.save();
+        mCtx.strokeStyle = strokeCol;
+        mCtx.lineWidth = dashed ? 1.2 : 2.2;
+        if (dashed) mCtx.setLineDash([3, 3]);
+        for (const [a, b] of HAND_CONNECTIONS) {
+          mCtx.beginPath();
+          mCtx.moveTo((1 - lm[a].x) * mSkel.width, lm[a].y * mSkel.height);
+          mCtx.lineTo((1 - lm[b].x) * mSkel.width, lm[b].y * mSkel.height);
+          mCtx.stroke();
+        }
+        mCtx.setLineDash([]);
+        mCtx.fillStyle = dotCol;
+        for (const pt of lm) {
+          mCtx.beginPath();
+          mCtx.arc((1 - pt.x) * mSkel.width, pt.y * mSkel.height, dashed ? 1.5 : 2.2, 0, Math.PI * 2);
+          mCtx.fill();
+        }
+        mCtx.restore();
+      }
+
+      function classifyMobileHand(mh, lm, nowMs) {
+        mh.nx = Math.max(0, Math.min(1, 1 - lm[9].x));
+        mh.ny = Math.max(0, Math.min(1, lm[9].y));
+        const palmLen = Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y);
+        const palmWid = Math.hypot(lm[5].x - lm[17].x, lm[5].y - lm[17].y);
+        const palmScale = Math.max(0.05, (palmLen + palmWid) * 0.5);
+        mh.palmScale = palmScale;
+        mh.pinchRatio = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmScale;
+
+        let curled = 0, avgCurl = 0;
+        for (const tIdx of [8, 12, 16, 20]) {
+          const r = Math.hypot(lm[tIdx].x - lm[0].x, lm[tIdx].y - lm[0].y) / palmScale;
+          avgCurl += r;
+          if (r < 1.32) curled++;
+        }
+        avgCurl /= 4;
+
+        mh.swipeDir = 0;
+        const wristX = 1 - lm[0].x;
+        mh.wristHist.push({ x: wristX, t: nowMs });
+        if (mh.wristHist.length > 6) mh.wristHist.shift();
+        if (mh.wristHist.length >= 4) {
+          const old = mh.wristHist[0];
+          const dtSec = (nowMs - old.t) / 1000;
+          if (dtSec > 0.04) {
+            const vx = (wristX - old.x) / dtSec;
+            if (Math.abs(vx) > 1.7) {
+              mh.swipeDir = vx > 0 ? 1 : -1;
+              mh.wristHist = [];
+            }
+          }
+        }
+
+        const isFist = mh.isGrabbing ? (curled >= 2 && avgCurl < 1.52) : (curled >= 3 && avgCurl < 1.32);
+        const isPinch = !isFist && (mh.gesture === 'Air_Pinch' ? mh.pinchRatio < 0.48 : mh.pinchRatio < 0.36);
+        const cand = mh.swipeDir !== 0 ? 'Air_Swipe' : isPinch ? 'Air_Pinch' : isFist ? 'Closed_Fist' : 'Open_Palm';
+
+        if (cand === mh.rawCandidate) mh.debounce++;
+        else { mh.rawCandidate = cand; mh.debounce = 1; }
+
+        if (mh.debounce >= (mRoiEnabled && cand !== 'Air_Swipe' ? 2 : 1)) {
+          mh.gesture = cand;
+          mh.isGrabbing = (cand === 'Closed_Fist');
+        }
+      }
+
+      function mobileLoop(nowMs) {
+        if (!mCamRunning) return;
+        if (handLandmarker && videoEl.readyState >= 2 && videoEl.currentTime !== lastVideoTime) {
+          lastVideoTime = videoEl.currentTime;
+          const res = handLandmarker.detectForVideo(videoEl, nowMs);
+
+          mCtx.clearRect(0, 0, mSkel.width, mSkel.height);
+          if (mShowVideo) {
+            mCtx.save();
+            mCtx.scale(-1, 1);
+            mCtx.drawImage(videoEl, -mSkel.width, 0, mSkel.width, mSkel.height);
+            mCtx.restore();
+          } else {
+            mCtx.fillStyle = '#020617';
+            mCtx.fillRect(0, 0, mSkel.width, mSkel.height);
+          }
+
+          if (mRoiEnabled) {
+            mCtx.save();
+            mCtx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+            mCtx.setLineDash([4, 3]);
+            mCtx.strokeRect(
+              ROI_BOX.xMin * mSkel.width, ROI_BOX.yMin * mSkel.height,
+              (ROI_BOX.xMax - ROI_BOX.xMin) * mSkel.width, (ROI_BOX.yMax - ROI_BOX.yMin) * mSkel.height
+            );
+            mCtx.restore();
+          }
+
+          const detected = res.landmarks || [];
+          const valid = [];
+          let rejected = 0;
+          for (const lm of detected) {
+            let minX = 1, maxX = 0, minY = 1, maxY = 0;
+            for (const p of lm) {
+              const mx = 1 - p.x;
+              if (mx < minX) minX = mx; if (mx > maxX) maxX = mx;
+              if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y;
+            }
+            const area = (maxX - minX) * (maxY - minY);
+            const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
+            if (!mRoiEnabled || (cx >= ROI_BOX.xMin && cx <= ROI_BOX.xMax && cy >= ROI_BOX.yMin && cy <= ROI_BOX.yMax && area >= ROI_BOX.minArea)) {
+              valid.push({ lm, area, cx });
+            } else {
+              rejected++;
+              drawMobileSkel(lm, 'rgba(244, 63, 94, 0.65)', '#fb7185', true);
+            }
+          }
+
+          valid.sort((a, b) => b.area - a.area);
+          const chosen = valid.slice(0, 2).sort((a, b) => a.cx - b.cx);
+          const outHands = [];
+
+          for (let i = 0; i < 2; i++) {
+            const mh = mHands[i];
+            if (chosen[i]) {
+              mh.active = true;
+              classifyMobileHand(mh, chosen[i].lm, nowMs);
+              drawMobileSkel(chosen[i].lm, i === 0 ? '#38bdf8' : '#fbbf24', i === 0 ? '#bae6fd' : '#fef08a', false);
+              outHands.push({
+                id: i,
+                nx: Number(mh.nx.toFixed(3)),
+                ny: Number(mh.ny.toFixed(3)),
+                gesture: mh.gesture,
+                pinchRatio: Number(mh.pinchRatio.toFixed(2)),
+                palmScale: Number(mh.palmScale.toFixed(2)),
+                swipeDir: mh.swipeDir
+              });
+            } else {
+              mh.active = false;
+              mh.isGrabbing = false;
+            }
+          }
+
+          let clap = false;
+          if (mHands[0].active && mHands[1].active) {
+            const d = Math.hypot(mHands[0].nx - mHands[1].nx, mHands[0].ny - mHands[1].ny);
+            if (d < 0.14 && (mPrevPalmDist - d) > 0.03) clap = true;
+            mPrevPalmDist = d;
+          } else {
+            mPrevPalmDist = 1.0;
+          }
+
+          document.getElementById('mGestureStatus').textContent = outHands.length
+            ? `追蹤中：${outHands.map(h => (h.id === 0 ? '左手' : '右手') + ':' + h.gesture).join(' | ')}`
+            : '請將手掌置於綠框內';
+
+          if (nowMs - mLastSend >= 30 || clap || outHands.some(h => h.gesture === 'Air_Pinch' || h.gesture === 'Air_Swipe')) {
+            mLastSend = nowMs;
+            sendToPC({ type: 'hands', hands: outHands, clap, filtered: rejected, ts: Date.now() });
+          }
+        }
+        requestAnimationFrame(mobileLoop);
+      }
+
+      document.getElementById('btnMobileStartCam').onclick = async () => {
+        const btn = document.getElementById('btnMobileStartCam');
+        btn.textContent = '⏳ 正在載入 MediaPipe 雙手 AI...';
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
+            audio: false
+          });
+          videoEl.srcObject = cameraStream;
+          await videoEl.play();
+          if (!handLandmarker) {
+            const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+            handLandmarker = await HandLandmarker.createFromOptions(vision, {
+              baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: "GPU" },
+              runningMode: "VIDEO",
+              numHands: 2,
+              minHandDetectionConfidence: 0.52,
+              minHandPresenceConfidence: 0.52,
+              minTrackingConfidence: 0.52
+            });
+          }
+          btn.textContent = '✅ 手機手勢追蹤運作中（傳送座標給電腦）';
+          mCamRunning = true;
+          requestAnimationFrame(mobileLoop);
+        } catch (err) {
+          btn.textContent = '⚠️ 無法開啟相機，請使用下方觸控板';
+        }
+      };
+    }
+
     // UI Button Listeners
+    document.getElementById('btnStartRemoteHost').addEventListener('click', launchRemoteHost);
+    document.getElementById('btnRemoteStartNow').addEventListener('click', () => startGame());
+    document.getElementById('btnRemoteCancel').addEventListener('click', () => {
+      cleanupSplitPeer();
+      document.getElementById('remoteHostModal').classList.add('hidden');
+      setInputMode('mouse');
+    });
+    document.getElementById('btnJoinRemoteMobile').addEventListener('click', () => {
+      const code = document.getElementById('inputRemoteRoom').value.trim().toUpperCase();
+      if (code.length !== 4) { showToast('請輸入 4 碼房號', 2000); return; }
+      startMobileSender(code);
+    });
     document.getElementById('btnStartCamera').addEventListener('click', async () => {
       sfx.init();
       await initCameraAI();
@@ -2471,8 +3097,11 @@
     toggleModeBtn.addEventListener('click', async () => {
       if (game.mode === 'mouse') {
         await initCameraAI();
-      } else {
+      } else if (game.mode === 'camera') {
         stopCamera();
+        launchRemoteHost();
+      } else {
+        cleanupSplitPeer();
         setInputMode('mouse');
         showToast('已切換至 3D 滑鼠／觸控模擬模式', 2000);
       }
@@ -2901,25 +3530,28 @@
       }
       renderOverlay2D();
 
-      // 4. Update Telemetry JSON (10Hz)
+      // 4. Update Telemetry JSON & Remote Phone HUD (10Hz)
       telemetryTimer += dt;
-      if (telemetryTimer >= 0.1 && game.telemetryOpen) {
+      if (telemetryTimer >= 0.1) {
         telemetryTimer = 0;
-        const packet = {
-          engine: 'ThreeJS_3D + CannonJS',
-          input: game.mode === 'camera' ? 'DualHand_CV_ROI' : 'Mouse_3D_Sim',
-          activeHands: hands.filter(h => h.active).length,
-          filteredPassersby: game.filteredPassersby,
-          ultCharge: `${Math.round(game.ultimateCharge)}%`,
-          hands: hands.filter(h => h.active).map(h => ({
-            id: h.id === 0 ? 'L_Cyan' : 'R_Gold',
-            gesture: h.gesture,
-            pinchRatio: Number(h.pinchRatio.toFixed(2)),
-            palmScale: Number(h.palmScale.toFixed(2))
-          })),
-          fps: game.fps
-        };
-        telemetryJson.textContent = JSON.stringify(packet, null, 2);
+        if (game.mode === 'remote') sendHudToPhone();
+        if (game.telemetryOpen) {
+          const packet = {
+            engine: 'ThreeJS_3D + CannonJS',
+            input: game.mode === 'remote' ? 'RemotePhone_Gesture_Offload' : game.mode === 'camera' ? 'DualHand_CV_ROI' : 'Mouse_3D_Sim',
+            activeHands: hands.filter(h => h.active).length,
+            filteredPassersby: game.filteredPassersby,
+            ultCharge: `${Math.round(game.ultimateCharge)}%`,
+            hands: hands.filter(h => h.active).map(h => ({
+              id: h.id === 0 ? 'L_Cyan' : 'R_Gold',
+              gesture: h.gesture,
+              pinchRatio: Number(h.pinchRatio.toFixed(2)),
+              palmScale: Number(h.palmScale.toFixed(2))
+            })),
+            fps: game.fps
+          };
+          telemetryJson.textContent = JSON.stringify(packet, null, 2);
+        }
       }
 
       requestAnimationFrame(animate);
@@ -2928,6 +3560,11 @@
     window.addEventListener('resize', handleResize);
 
     function bootstrapApp() {
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      if (urlRoom && urlRoom.trim().length === 4) {
+        startMobileSender(urlRoom.trim());
+        return;
+      }
       try {
         handleResize();
         initThreeAndCannon();

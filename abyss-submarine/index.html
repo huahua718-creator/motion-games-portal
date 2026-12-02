@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>深淵特遣隊：失控潛艇 - 互動預覽版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: #030a14;
+      color: #e2f1ff;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部預覽工具列 */
+    header {
+      height: 48px;
+      background: #071324;
+      border-bottom: 1px solid #1e3a5f;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 1px;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-sm {
+      background: #132844;
+      color: #cbd5e1;
+      border: 1px solid #2b4c77;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-sm:hover {
+      background: #1d3c63;
+      color: #fff;
+    }
+
+    /* 主內容區：左大螢幕 + 右模擬手機控制器 */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 左側大螢幕區 */
+    .stage-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, #081c34 0%, #020812 100%);
+      position: relative;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      max-width: calc((100vh - 80px) * 16 / 9);
+      aspect-ratio: 16 / 9;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #1e3a5f;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 30px rgba(14, 165, 233, 0.15);
+      background: #020812;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* 大廳與結算覆蓋層 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(3, 12, 24, 0.88);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      z-index: 10;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: clamp(1.6rem, 3vw, 2.5rem);
+      letter-spacing: 3px;
+      color: #38bdf8;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+    }
+
+    .lobby-top {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      background: rgba(11, 28, 48, 0.85);
+      border: 1px solid #1e3a5f;
+      padding: 14px 22px;
+      border-radius: 14px;
+    }
+
+    .qr-mock {
+      width: 96px;
+      height: 96px;
+      background: #fff;
+      padding: 6px;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .room-meta {
+      text-align: left;
+    }
+
+    .room-code {
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: 6px;
+      color: #facc15;
+    }
+
+    .room-hint {
+      font-size: 0.82rem;
+      color: #94a3b8;
+      margin-top: 4px;
+      max-width: 260px;
+      line-height: 1.4;
+    }
+
+    .roles-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .role-card {
+      width: 195px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 2px solid #22c55e;
+      background: #0d2b22;
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.22);
+      text-align: center;
+    }
+
+    .role-card h3 {
+      font-size: 0.98rem;
+      margin-bottom: 4px;
+      color: #f8fafc;
+    }
+
+    .role-card p {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+
+    .role-status {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #4ade80;
+    }
+
+    .btn-start {
+      padding: 13px 34px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(14, 165, 233, 0.5);
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .btn-start:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+    .btn-start:active {
+      transform: scale(0.97);
+    }
+
+    /* 右側模擬手機控制器面板 */
+    .controller-dock {
+      width: 330px;
+      flex-shrink: 0;
+      background: #071324;
+      border-left: 1px solid #1e3a5f;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .dock-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #1e3a5f;
+    }
+
+    .phone-card {
+      background: #0c1d33;
+      border: 1px solid #1e3a5f;
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      position: relative;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .phone-card.haptic-pulse {
+      animation: phoneVibrate 0.25s linear;
+      border-color: #facc15;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.35);
+    }
+
+    @keyframes phoneVibrate {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 1px); }
+      40% { transform: translate(4px, -1px); }
+      60% { transform: translate(-3px, -1px); }
+      80% { transform: translate(3px, 1px); }
+    }
+
+    .phone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .kbd {
+      font-size: 0.7rem;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: monospace;
+    }
+
+    .phone-desc {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    /* 舵手模擬 */
+    .tilt-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .tilt-readout {
+      font-size: 0.78rem;
+      width: 44px;
+      text-align: right;
+      color: #38bdf8;
+      font-family: monospace;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .ctrl-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #162a45;
+      color: #e2f1ff;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.12s;
+    }
+    .ctrl-btn:hover {
+      background: #1f3b61;
+    }
+    .ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* 機械臂狀態燈 */
+    .claw-status-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #06101e;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+
+    .badge-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #1e293b;
+      color: #38bdf8;
+    }
+    .badge-pill.grabbing {
+      background: #16a34a;
+      color: #fff;
+    }
+    .badge-pill.locked {
+      background: #ca8a04;
+      color: #fff;
+    }
+
+    /* 輪機長按鈕 */
+    .btn-shake {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+      transition: 0.1s;
+    }
+    .btn-shake:active {
+      transform: scale(0.95) rotate(-1.5deg);
+    }
+
+    .btn-sonar {
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: none;
+      background: radial-gradient(circle, #0284c7, #0c4a6e);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: 0.15s;
+    }
+    .btn-sonar:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-sonar:not(:disabled):active {
+      transform: scale(0.97);
+      background: #22d3ee;
+      color: #020617;
+    }
+
+    .cooldown-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 4px;
+      background: #38bdf8;
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+
+    /* 響應式：小螢幕改為上下排列 */
+    @media (max-width: 960px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+      .workspace {
+        flex-direction: column;
+      }
+      .controller-dock {
+        width: 100%;
+        border-left: none;
+        border-top: 1px solid #1e3a5f;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🌊 深淵特遣隊：失控潛艇</span>
+      <span class="tag">單檔互動預覽版</span>
+    </div>
+    <div class="header-actions">
+      <button id="soundToggle" class="btn-sm">🔊 音效：開</button>
+      <button id="lobbyReturnBtn" class="btn-sm">返回大廳</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 左側大螢幕遊戲主畫面 -->
+    <div class="stage-wrapper">
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+        <!-- 大廳畫面 -->
+        <div id="lobbyOverlay" class="overlay">
+          <h1>深淵特遣隊：失控潛艇</h1>
+
+          <div class="lobby-top">
+            <!-- 模擬 QR Code 圖示 -->
+            <div class="qr-mock" title="正式版將自動產生連線 QR Code">
+              <svg viewBox="0 0 100 100" width="100%" height="100%">
+                <rect width="100" height="100" fill="#ffffff" />
+                <rect x="6" y="6" width="26" height="26" fill="#0f172a" />
+                <rect x="11" y="11" width="16" height="16" fill="#ffffff" />
+                <rect x="15" y="15" width="8" height="8" fill="#0f172a" />
+                <rect x="68" y="6" width="26" height="26" fill="#0f172a" />
+                <rect x="73" y="11" width="16" height="16" fill="#ffffff" />
+                <rect x="77" y="15" width="8" height="8" fill="#0f172a" />
+                <rect x="6" y="68" width="26" height="26" fill="#0f172a" />
+                <rect x="11" y="73" width="16" height="16" fill="#ffffff" />
+                <rect x="15" y="77" width="8" height="8" fill="#0f172a" />
+                <rect x="40" y="10" width="8" height="8" fill="#0f172a" />
+                <rect x="52" y="18" width="8" height="8" fill="#0f172a" />
+                <rect x="40" y="34" width="18" height="10" fill="#0f172a" />
+                <rect x="12" y="42" width="14" height="14" fill="#0f172a" />
+                <rect x="36" y="54" width="12" height="12" fill="#0f172a" />
+                <rect x="56" y="48" width="14" height="14" fill="#0f172a" />
+                <rect x="76" y="42" width="16" height="10" fill="#0f172a" />
+                <rect x="42" y="74" width="16" height="16" fill="#0f172a" />
+                <rect x="68" y="68" width="12" height="12" fill="#0f172a" />
+                <rect x="82" y="80" width="12" height="12" fill="#0f172a" />
+              </svg>
+            </div>
+            <div class="room-meta">
+              <div style="font-size:0.85rem; color:#94a3b8;">模擬房間代碼</div>
+              <div id="roomCode" class="room-code">ABY7</div>
+              <div class="room-hint">預覽模式已自動模擬 3 位船員連線，請直接透過滑鼠、鍵盤或右側虛擬手機進行測試。</div>
+            </div>
+          </div>
+
+          <div class="roles-row">
+            <div class="role-card">
+              <h3>1. 舵手 (陀螺儀)</h3>
+              <p>上下移動潛艇<br />閃避深海漂浮水雷</p>
+              <div class="role-status">● 模擬就緒 (↑ / ↓)</div>
+            </div>
+            <div class="role-card">
+              <h3>2. 機械臂 (相機手勢)</h3>
+              <p>移動游標＋按住左鍵<br />扯斷觸手與吸收水晶</p>
+              <div class="role-status">● 模擬就緒 (滑鼠)</div>
+            </div>
+            <div class="role-card">
+              <h3>3. 輪機長 (搖晃＋盲按)</h3>
+              <p>狂搖降溫避免過熱<br />發射聲納震碎威脅</p>
+              <div class="role-status">● 模擬就緒 (R / Space)</div>
+            </div>
+          </div>
+
+          <button id="startBtn" class="btn-start">潛艇出航（開始預覽）</button>
+        </div>
+
+        <!-- 結算畫面 -->
+        <div id="endOverlay" class="overlay hidden">
+          <h1 id="endTitle">任務結束</h1>
+          <p id="endStats" style="font-size: 1.2rem; color: #e2f1ff;"></p>
+          <p id="endSummary" style="font-size: 0.95rem; color: #94a3b8;"></p>
+          <button id="restartBtn" class="btn-start">再挑戰一次</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側模擬手機控制器面板 -->
+    <aside class="controller-dock">
+      <div class="dock-title">
+        <span>📱 模擬手機控制器</span>
+        <span style="font-size:0.72rem; color:#94a3b8;">含震動視覺回饋</span>
+      </div>
+
+      <!-- 職位 1：舵手 -->
+      <div id="phone-helm" class="phone-card">
+        <div class="phone-header">
+          <span>🧭 1. 舵手 (Helm)</span>
+          <span class="kbd">W / S 或 ↑ / ↓</span>
+        </div>
+        <p class="phone-desc">拖曳滑桿模擬手機傾斜角度，或使用鍵盤上下控制潛艇深度。</p>
+        <div class="tilt-row">
+          <input id="tiltSlider" type="range" min="-40" max="40" value="0" />
+          <span id="tiltVal" class="tilt-readout">0°</span>
+        </div>
+        <div class="btn-row">
+          <button id="centerTiltBtn" class="ctrl-btn">一鍵置中校正 (0°)</button>
+        </div>
+      </div>
+
+      <!-- 職位 2：機械臂 -->
+      <div id="phone-claw" class="phone-card">
+        <div class="phone-header">
+          <span>🦾 2. 機械臂 (Claw)</span>
+          <span class="kbd">滑鼠移動＋左鍵</span>
+        </div>
+        <p class="phone-desc">在左側遊戲畫面移動滑鼠模擬隔空手掌；靠近水晶或紫色觸手時會觸發「金色磁吸鎖定」，按下滑鼠左鍵即模擬握拳抓取。</p>
+        <div class="claw-status-box">
+          <span id="clawCoord" style="font-family:monospace; color:#94a3b8;">X:0.41 Y:0.50</span>
+          <span id="clawBadge" class="badge-pill">🖐 移動機械爪</span>
+        </div>
+      </div>
+
+      <!-- 職位 3：輪機長 -->
+      <div id="phone-engineer" class="phone-card">
+        <div class="phone-header">
+          <span>⚙️ 3. 輪機長 (Engineer)</span>
+          <span class="kbd">R 降溫 / Space 聲納</span>
+        </div>
+        <p class="phone-desc">引擎超過 75% 會亮紅燈警報，滿 95% 開始扣血，請連點搖晃降溫！</p>
+        <button id="shakeBtn" class="btn-shake">📳 狂搖手機降溫 (-14% 熱度)</button>
+        <button id="sonarBtn" class="btn-sonar">
+          <span id="sonarBtnText">📡 發射全螢幕聲納脈衝</span>
+          <div id="sonarBar" class="cooldown-bar"></div>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. Web Audio API 簡易程序化音效引擎
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type, duration, vol = 0.12, endFreq = null) {
+      if (!soundEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    const sfx = {
+      sonar: () => {
+        playTone(620, 'sine', 0.45, 0.16, 280);
+        setTimeout(() => playTone(920, 'sine', 0.35, 0.08, 420), 60);
+      },
+      crystal: () => {
+        playTone(580, 'triangle', 0.12, 0.12, 880);
+        setTimeout(() => playTone(880, 'sine', 0.18, 0.1, 1320), 80);
+      },
+      tentacleRip: () => playTone(260, 'sawtooth', 0.2, 0.12, 90),
+      hit: () => playTone(120, 'sawtooth', 0.32, 0.2, 42),
+      cool: () => playTone(380, 'sine', 0.09, 0.07, 520),
+      warn: () => playTone(440, 'square', 0.12, 0.05, 440)
+    };
+
+    document.getElementById('soundToggle').addEventListener('click', (e) => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊 音效：開' : '🔇 音效：關';
+    });
+
+    // ==========================================
+    // 2. 遊戲核心狀態與模擬觸覺震動
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+
+    let gameRunning = false;
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let spawnMineTimer = 0;
+    let spawnCrystalTimer = 0;
+    let spawnTentacleTimer = 0;
+    let heatDamageTimer = 0;
+    let tentacleDamageTimer = 0;
+    let screenShake = 0;
+
+    const keys = { up: false, down: false };
+
+    const state = {
+      hull: 100,
+      heat: 15,
+      depth: 3000,
+      score: 0,
+      crystalsCollected: 0,
+      tentaclesCleared: 0,
+      sonarCooldown: 0,
+      sonarMaxCooldown: 5.0,
+      sonarWave: 0,
+      tiltAngle: 0,
+      sub: { x: 240, y: H / 2, targetY: H / 2, r: 38 },
+      claw: { x: 520, y: H / 2, targetX: 520, targetY: H / 2, isGrabbing: false, lockedTarget: null },
+      obstacles: [],
+      crystals: [],
+      tentacles: [],
+      particles: [],
+      popups: [],
+      bubbles: Array.from({ length: 40 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 2 + Math.random() * 5,
+        s: 45 + Math.random() * 90
+      }))
+    };
+
+    // 模擬手機震動視覺回饋
+    function triggerHaptic(role) {
+      const ids = role ? [`phone-${role}`] : ['phone-helm', 'phone-claw', 'phone-engineer'];
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('haptic-pulse');
+        void el.offsetWidth;
+        el.classList.add('haptic-pulse');
+      });
+    }
+
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 200;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 2 + Math.random() * 4,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          color
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color) {
+      state.popups.push({ x, y, text, color, life: 1.0 });
+    }
+
+    // ==========================================
+    // 3. 控制器互動綁定（模擬 3 支手機）
+    // ==========================================
+    const tiltSlider = document.getElementById('tiltSlider');
+    const tiltVal = document.getElementById('tiltVal');
+    const clawCoord = document.getElementById('clawCoord');
+    const clawBadge = document.getElementById('clawBadge');
+    const sonarBtn = document.getElementById('sonarBtn');
+    const sonarBtnText = document.getElementById('sonarBtnText');
+    const sonarBar = document.getElementById('sonarBar');
+
+    function setTilt(angle) {
+      state.tiltAngle = Math.max(-40, Math.min(40, angle));
+      tiltSlider.value = Math.round(state.tiltAngle);
+      tiltVal.textContent = `${Math.round(state.tiltAngle)}°`;
+      state.sub.targetY = ((state.tiltAngle + 40) / 80) * (H - 180) + 100;
+    }
+
+    tiltSlider.addEventListener('input', (e) => setTilt(Number(e.target.value)));
+    document.getElementById('centerTiltBtn').addEventListener('click', () => {
+      setTilt(0);
+      triggerHaptic('helm');
+    });
+
+    // 滑鼠控制機械臂
+    function updateClawFromPointer(e) {
+      const rect = canvas.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      state.claw.targetX = nx * W;
+      state.claw.targetY = ny * H;
+      clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
+    }
+
+    canvas.addEventListener('pointermove', updateClawFromPointer);
+    canvas.addEventListener('pointerdown', (e) => {
+      updateClawFromPointer(e);
+      state.claw.isGrabbing = true;
+    });
+    window.addEventListener('pointerup', () => {
+      state.claw.isGrabbing = false;
+    });
+
+    // 輪機長：搖晃降溫
+    function triggerShakeCool() {
+      if (!gameRunning) return;
+      state.heat = Math.max(0, state.heat - 14);
+      sfx.cool();
+      triggerHaptic('engineer');
+      addPopup(state.sub.x, state.sub.y - 45, '降溫 -14%', '#38bdf8');
+    }
+    document.getElementById('shakeBtn').addEventListener('click', triggerShakeCool);
+
+    // 輪機長：聲納脈衝
+    function triggerSonarBlast() {
+      if (!gameRunning || state.sonarCooldown > 0) return;
+      state.sonarCooldown = state.sonarMaxCooldown;
+      state.sonarWave = 15;
+      sfx.sonar();
+      triggerHaptic(null);
+
+      let cleared = 0;
+      state.obstacles = state.obstacles.filter((o) => {
+        if (Math.hypot(o.x - state.sub.x, o.y - state.sub.y) <= 480) {
+          spawnParticles(o.x, o.y, '#ef4444', 12);
+          cleared++;
+          return false;
+        }
+        return true;
+      });
+      if (state.tentacles.length > 0) {
+        state.tentaclesCleared += state.tentacles.length;
+        spawnParticles(state.sub.x - 10, state.sub.y, '#e879f9', 18);
+        state.tentacles = [];
+      }
+      state.score += 50 + cleared * 25;
+      addPopup(state.sub.x + 40, state.sub.y - 50, '📡 聲納震波！', '#22d3ee');
+    }
+    sonarBtn.addEventListener('click', triggerSonarBlast);
+
+    // 鍵盤快捷控制
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+      if (e.key === ' ' && !e.repeat) triggerSonarBlast();
+      if ((e.key === 'r' || e.key === 'R') && !e.repeat) triggerShakeCool();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+    });
+
+    // ==========================================
+    // 4. 開始與重置流程
+    // ==========================================
+    function startGame() {
+      initAudio();
+      document.getElementById('lobbyOverlay').classList.add('hidden');
+      document.getElementById('endOverlay').classList.add('hidden');
+      Object.assign(state, {
+        hull: 100,
+        heat: 15,
+        depth: 3000,
+        score: 0,
+        crystalsCollected: 0,
+        tentaclesCleared: 0,
+        sonarCooldown: 0,
+        sonarWave: 0,
+        obstacles: [],
+        crystals: [],
+        tentacles: [],
+        particles: [],
+        popups: []
+      });
+      setTilt(0);
+      state.sub.y = state.sub.targetY;
+      spawnMineTimer = 0.8;
+      spawnCrystalTimer = 1.8;
+      spawnTentacleTimer = 4.5;
+      screenShake = 0;
+      gameRunning = true;
+    }
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('restartBtn').addEventListener('click', startGame);
+    document.getElementById('lobbyReturnBtn').addEventListener('click', () => {
+      gameRunning = false;
+      document.getElementById('endOverlay').classList.add('hidden');
+      document.getElementById('lobbyOverlay').classList.remove('hidden');
+    });
+
+    // ==========================================
+    // 5. 遊戲更新迴圈（固定 dt 物理）
+    // ==========================================
+    function update(dt) {
+      elapsed += dt;
+
+      // 背景氣泡持續流動（即使在大廳也有動態感）
+      state.bubbles.forEach((b) => {
+        b.x -= b.s * dt;
+        if (b.x < -10) {
+          b.x = W + 10;
+          b.y = Math.random() * H;
+        }
+      });
+
+      if (!gameRunning) return;
+
+      // 鍵盤平滑調整舵手傾角
+      if (keys.up) setTilt(state.tiltAngle - 95 * dt);
+      if (keys.down) setTilt(state.tiltAngle + 95 * dt);
+
+      // 推進深度（觸手纏繞時減速）
+      const speedPenalty = state.tentacles.length > 0 ? 0.35 : 1;
+      state.depth = Math.max(0, state.depth - 52 * speedPenalty * dt);
+
+      // 引擎持續升溫
+      state.heat = Math.min(100, state.heat + 4.1 * dt);
+
+      if (state.heat >= 95) {
+        heatDamageTimer += dt;
+        if (heatDamageTimer >= 0.55) {
+          heatDamageTimer = 0;
+          state.hull -= 3;
+          screenShake = 6;
+          sfx.warn();
+          triggerHaptic('engineer');
+          addPopup(state.sub.x, state.sub.y - 35, '🔥 過熱扣血 -3', '#f87171');
+        }
+      } else {
+        heatDamageTimer = 0;
+      }
+
+      // 聲納冷卻與擴散波
+      if (state.sonarCooldown > 0) {
+        state.sonarCooldown = Math.max(0, state.sonarCooldown - dt);
+        sonarBtn.disabled = true;
+        sonarBtnText.textContent = `聲納充能中 (${state.sonarCooldown.toFixed(1)}s)`;
+        sonarBar.style.width = `${((state.sonarMaxCooldown - state.sonarCooldown) / state.sonarMaxCooldown) * 100}%`;
+      } else {
+        sonarBtn.disabled = false;
+        sonarBtnText.textContent = '📡 發射全螢幕聲納脈衝';
+        sonarBar.style.width = '100%';
+      }
+
+      if (state.sonarWave > 0) {
+        state.sonarWave += 980 * dt;
+        if (state.sonarWave > 560) state.sonarWave = 0;
+      }
+
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - 28 * dt);
+
+      // Lerp 平滑移動潛艇與機械爪
+      const subLerp = 1 - Math.exp(-8 * dt);
+      const clawLerp = 1 - Math.exp(-15 * dt);
+      state.sub.y += (state.sub.targetY - state.sub.y) * subLerp;
+      state.claw.x += (state.claw.targetX - state.claw.x) * clawLerp;
+      state.claw.y += (state.claw.targetY - state.claw.y) * clawLerp;
+
+      // 生成水雷、能量水晶與觸手
+      spawnMineTimer -= dt;
+      if (spawnMineTimer <= 0) {
+        spawnMineTimer = 1.05 + Math.random() * 0.45;
+        state.obstacles.push({
+          x: W + 45,
+          y: 100 + Math.random() * (H - 180),
+          r: 25 + Math.random() * 14,
+          vx: 250 + Math.random() * 150,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      spawnCrystalTimer -= dt;
+      if (spawnCrystalTimer <= 0) {
+        spawnCrystalTimer = 2.4 + Math.random() * 0.8;
+        state.crystals.push({
+          x: W + 35,
+          y: 110 + Math.random() * (H - 200),
+          r: 22,
+          vx: 195
+        });
+      }
+
+      spawnTentacleTimer -= dt;
+      if (spawnTentacleTimer <= 0 && state.tentacles.length < 2) {
+        spawnTentacleTimer = 5.2 + Math.random() * 2.0;
+        state.tentacles.push({
+          offsetY: (Math.random() - 0.5) * 84,
+          wobble: Math.random() * Math.PI * 2
+        });
+        triggerHaptic('claw');
+        addPopup(state.sub.x - 10, state.sub.y - 60, '🦑 觸手纏繞！快抓掉！', '#e879f9');
+      }
+
+      // 障礙物更新與碰撞
+      state.obstacles = state.obstacles.filter((o) => {
+        o.x -= o.vx * dt;
+        if (Math.hypot(o.x - state.sub.x, o.y - state.sub.y) < o.r + state.sub.r) {
+          state.hull -= 15;
+          screenShake = 14;
+          sfx.hit();
+          triggerHaptic(null);
+          spawnParticles(o.x, o.y, '#ef4444', 20);
+          addPopup(state.sub.x + 20, state.sub.y - 40, '💥 撞擊水雷 -15%', '#f87171');
+          return false;
+        }
+        return o.x > -60;
+      });
+
+      // 磁吸機械爪（85px 自動鎖定）
+      state.claw.lockedTarget = null;
+      const magnetRadius = 88;
+
+      state.crystals = state.crystals.filter((c) => {
+        c.x -= c.vx * dt;
+        const dist = Math.hypot(c.x - state.claw.x, c.y - state.claw.y);
+        if (dist < magnetRadius) {
+          state.claw.lockedTarget = { x: c.x, y: c.y, type: 'crystal' };
+          if (state.claw.isGrabbing) {
+            state.hull = Math.min(100, state.hull + 12);
+            state.score += 120;
+            state.crystalsCollected++;
+            sfx.crystal();
+            triggerHaptic('claw');
+            spawnParticles(c.x, c.y, '#22d3ee', 16);
+            addPopup(c.x, c.y - 20, '+120 水晶修復!', '#22d3ee');
+            return false;
+          }
+        }
+        return c.x > -40;
+      });
+
+      tentacleDamageTimer += dt;
+      const dealTentacleDmg = tentacleDamageTimer >= 1.0;
+      if (dealTentacleDmg) tentacleDamageTimer = 0;
+
+      state.tentacles = state.tentacles.filter((t) => {
+        const tx = state.sub.x - 12;
+        const ty = state.sub.y + t.offsetY;
+        if (dealTentacleDmg) state.hull -= 2;
+        const dist = Math.hypot(tx - state.claw.x, ty - state.claw.y);
+        if (dist < magnetRadius) {
+          state.claw.lockedTarget = { x: tx, y: ty, type: 'tentacle' };
+          if (state.claw.isGrabbing) {
+            state.score += 150;
+            state.tentaclesCleared++;
+            sfx.tentacleRip();
+            triggerHaptic('claw');
+            spawnParticles(tx, ty, '#e879f9', 18);
+            addPopup(tx, ty - 25, '+150 扯斷觸手!', '#e879f9');
+            return false;
+          }
+        }
+        return true;
+      });
+
+      // 更新右側機械臂狀態標籤
+      if (state.claw.isGrabbing) {
+        clawBadge.textContent = '✊ 抓取中！';
+        clawBadge.className = 'badge-pill grabbing';
+      } else if (state.claw.lockedTarget) {
+        clawBadge.textContent = '🧲 磁吸鎖定！點擊抓取';
+        clawBadge.className = 'badge-pill locked';
+      } else {
+        clawBadge.textContent = '🖐 移動機械爪';
+        clawBadge.className = 'badge-pill';
+      }
+
+      // 粒子與飄浮文字更新
+      state.particles = state.particles.filter((p) => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        return p.life > 0;
+      });
+
+      state.popups = state.popups.filter((p) => {
+        p.y -= 42 * dt;
+        p.life -= dt;
+        return p.life > 0;
+      });
+
+      // 勝敗判斷
+      if (state.hull <= 0 || state.depth <= 0) {
+        gameRunning = false;
+        const win = state.depth <= 0 && state.hull > 0;
+        document.getElementById('endTitle').textContent = win ? '🎉 成功浮出水面！任務達成' : '💀 潛艇解體... 深淵吞噬了一切';
+        document.getElementById('endStats').textContent = `總分：${state.score} ｜ 剩餘船體：${Math.max(0, Math.round(state.hull))}%`;
+        document.getElementById('endSummary').textContent = `吸收水晶：${state.crystalsCollected} 顆 ｜ 清除觸手：${state.tentaclesCleared} 條`;
+        document.getElementById('endOverlay').classList.remove('hidden');
+      }
+    }
+
+    // ==========================================
+    // 6. Canvas 畫面繪製
+    // ==========================================
+    function draw() {
+      ctx.save();
+      if (screenShake > 0) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+      }
+
+      // 深海漸層背景（越接近水面越明亮）
+      const progress = 1 - state.depth / 3000;
+      const topBlue = Math.round(24 + progress * 48);
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, `rgb(6, ${topBlue}, ${Math.round(44 + progress * 70)})`);
+      grad.addColorStop(1, '#020812');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 背景氣泡
+      ctx.fillStyle = 'rgba(148, 210, 255, 0.16)';
+      state.bubbles.forEach((b) => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 過熱警示紅光
+      if (state.heat > 75 && gameRunning) {
+        const alpha = (Math.sin(elapsed * 12) * 0.5 + 0.5) * 0.24;
+        ctx.fillStyle = `rgba(239, 68, 68, ${alpha})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // 聲納擴散波
+      if (state.sonarWave > 0) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0.1, 1 - state.sonarWave / 560)})`;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(state.sub.x, state.sub.y, state.sonarWave, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 潛艇探照燈光錐
+      ctx.save();
+      ctx.translate(state.sub.x + 48, state.sub.y);
+      const lightGrad = ctx.createLinearGradient(0, 0, 320, 0);
+      lightGrad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+      lightGrad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = lightGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(320, -95);
+      ctx.lineTo(320, 95);
+      ctx.lineTo(0, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 繪製潛艇
+      ctx.save();
+      ctx.translate(state.sub.x, state.sub.y);
+      const pitchRad = ((state.sub.targetY - state.sub.y) / 300) * 0.45;
+      ctx.rotate(pitchRad);
+
+      // 螺旋槳尾翼
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-68, -14 + Math.sin(elapsed * 30) * 4, 12, 28);
+      // 指揮塔
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(-14, -42, 26, 20);
+      // 船體
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 58, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 觀景窗
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(24, -3, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath();
+      ctx.arc(28, -7, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 纏繞觸手
+      state.tentacles.forEach((t) => {
+        const tx = state.sub.x - 12;
+        const ty = state.sub.y + t.offsetY;
+        const wave = Math.sin(elapsed * 6 + t.wobble) * 18;
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 15;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-20, ty + 110);
+        ctx.quadraticCurveTo(tx - 65, ty + 30 + wave, tx, ty);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f0abfc';
+        ctx.beginPath();
+        ctx.arc(tx, ty, 16, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 深海水雷
+      state.obstacles.forEach((o) => {
+        ctx.save();
+        ctx.translate(o.x, o.y);
+        // 水雷尖刺
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + elapsed * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (o.r - 2), Math.sin(a) * (o.r - 2));
+          ctx.lineTo(Math.cos(a) * (o.r + 9), Math.sin(a) * (o.r + 9));
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, 0, o.r, 0, Math.PI * 2);
+        ctx.fill();
+        // 閃爍紅核心
+        const blink = Math.sin(elapsed * 8 + o.phase) > 0 ? '#fca5a5' : '#7f1d1d';
+        ctx.fillStyle = blink;
+        ctx.beginPath();
+        ctx.arc(0, 0, o.r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 能源水晶
+      state.crystals.forEach((c) => {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        ctx.moveTo(0, -c.r);
+        ctx.lineTo(c.r * 0.72, 0);
+        ctx.lineTo(0, c.r);
+        ctx.lineTo(-c.r * 0.72, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#cffafe';
+        ctx.beginPath();
+        ctx.moveTo(0, -c.r * 0.5);
+        ctx.lineTo(c.r * 0.35, 0);
+        ctx.lineTo(0, c.r * 0.5);
+        ctx.lineTo(-c.r * 0.35, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // 機械爪與磁吸鎖定效果
+      const drawClawX = state.claw.lockedTarget ? state.claw.lockedTarget.x : state.claw.x;
+      const drawClawY = state.claw.lockedTarget ? state.claw.lockedTarget.y : state.claw.y;
+
+      // 機械臂連桿
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(state.sub.x + 18, state.sub.y + 18);
+      ctx.lineTo(drawClawX, drawClawY);
+      ctx.stroke();
+
+      // 爪環
+      const clawColor = state.claw.isGrabbing ? '#4ade80' : (state.claw.lockedTarget ? '#facc15' : '#38bdf8');
+      ctx.strokeStyle = clawColor;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(drawClawX, drawClawY, state.claw.isGrabbing ? 17 : 29, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 鎖定準星動畫
+      if (state.claw.lockedTarget) {
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(drawClawX, drawClawY, 38, elapsed * 3, elapsed * 3 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 粒子特效
+      state.particles.forEach((p) => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // 飄浮得分與提示文字
+      ctx.font = 'bold 20px system-ui';
+      ctx.textAlign = 'center';
+      state.popups.forEach((p) => {
+        ctx.globalAlpha = Math.min(1, p.life * 1.4);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+      });
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+
+      // HUD 儀表板
+      ctx.fillStyle = 'rgba(10, 20, 38, 0.84)';
+      ctx.fillRect(18, 16, W - 36, 56);
+      ctx.strokeStyle = '#1e3a5f';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(18, 16, W - 36, 56);
+
+      ctx.font = 'bold 20px system-ui';
+      ctx.fillStyle = state.hull < 30 ? '#f87171' : '#4ade80';
+      ctx.fillText(`船體血量：${Math.max(0, Math.round(state.hull))}%`, 36, 51);
+
+      ctx.fillStyle = state.heat > 75 ? '#f87171' : '#fb923c';
+      ctx.fillText(`引擎熱度：${Math.round(state.heat)}% ${state.heat > 75 ? '[快搖晃降溫!]' : ''}`, 240, 51);
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`剩餘深度：${Math.round(state.depth)} m`, 595, 51);
+
+      ctx.fillStyle = '#facc15';
+      ctx.fillText(`分數：${state.score}`, 845, 51);
+
+      ctx.fillStyle = state.sonarCooldown > 0 ? '#94a3b8' : '#22d3ee';
+      ctx.fillText(state.sonarCooldown > 0 ? `聲納充能 ${state.sonarCooldown.toFixed(1)}s` : '聲納就緒 [Space]', 1030, 51);
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

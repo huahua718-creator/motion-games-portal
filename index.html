@@ -54,7 +54,7 @@
 
       <div class="flex items-center gap-2 text-xs">
         <span class="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-slate-300">
-          共 <strong class="text-sky-400">3</strong> 款體感互動作品
+          共 <strong class="text-sky-400">4</strong> 款體感互動作品
         </span>
       </div>
     </div>
@@ -78,7 +78,7 @@
       <!-- Filter Pills -->
       <div class="flex flex-wrap justify-center gap-2" id="filter-bar">
         <button data-filter="all" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-sky-500 text-slate-950 transition">
-          全部遊戲 (3)
+          全部遊戲 (4)
         </button>
         <button data-filter="dual-screen" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
           📱 雙屏手機連動
@@ -93,7 +93,7 @@
     </section>
 
     <!-- Game Cards Grid -->
-    <section id="games-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <section id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
       <!-- Game 1: AERO SOL 3D -->
       <article data-tags="dual-screen camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-sky-500/30 hover:border-sky-400 hover:shadow-[0_18px_45px_rgba(14,165,233,0.18)] overflow-hidden flex flex-col">
@@ -162,12 +162,12 @@
       </article>
 
       <!-- Game 3: Titan's Hand 3D -->
-      <article data-tags="camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-amber-500/30 hover:border-emerald-400 hover:shadow-[0_18px_45px_rgba(245,158,11,0.18)] overflow-hidden flex flex-col">
+      <article data-tags="dual-screen camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-amber-500/30 hover:border-emerald-400 hover:shadow-[0_18px_45px_rgba(245,158,11,0.18)] overflow-hidden flex flex-col">
         <div class="h-44 bg-gradient-to-br from-emerald-600 via-teal-700 to-amber-600 p-6 flex flex-col justify-between relative overflow-hidden">
           <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">🖐️</div>
           <div class="flex items-center justify-between">
             <span class="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold text-white">Three.js + Cannon.js</span>
-            <span class="text-xs font-display text-amber-100/90">DUAL-HAND AI</span>
+            <span class="text-xs font-display text-amber-100/90">SPLIT COMPUTE</span>
           </div>
           <div>
             <p class="text-xs font-display tracking-widest text-amber-200 uppercase">Titan's Hand 3D</p>
@@ -179,16 +179,49 @@
           <div>
             <h4 class="font-bold text-slate-100 mb-2">微型城市大暴走 3D 旗艦版</h4>
             <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
-              移軸微縮玩具城市搭配剛體物理破壞！透過雙手 21 關節 AI（支援路人過濾）或滑鼠觸控，抓取怪獸、捏碎隕石、揮手造風，雙手合十釋放全場衝擊波！
+              移軸微縮玩具城市搭配剛體物理破壞！新增「手機處理手勢＋電腦 3D 渲染」分離模式（PeerJS 傳座標不卡頓），也支援單機雙手 AI 與滑鼠試玩。
             </p>
             <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-700/70">📱🖥️ 手機手勢分流</span>
               <span class="px-2 py-0.5 rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-800/70">🙏 雙手合十絕招</span>
               <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🧱 物理破壞</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🖱️ 滑鼠試玩</span>
             </div>
           </div>
 
           <a href="./titans-hand-3d/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-amber-500 hover:from-emerald-400 hover:to-amber-400 text-slate-950 font-black text-sm text-center shadow-lg shadow-emerald-900/30 transition">
+            進入遊戲 →
+          </a>
+        </div>
+      </article>
+
+      <!-- Game 4: Abyss Submarine -->
+      <article data-tags="dual-screen" class="game-card rounded-3xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_18px_45px_rgba(6,182,212,0.18)] overflow-hidden flex flex-col">
+        <div class="h-44 bg-gradient-to-br from-slate-900 via-cyan-950 to-blue-900 p-6 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">🌊</div>
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[11px] font-bold text-cyan-200">3人協作預覽</span>
+            <span class="text-xs font-display text-cyan-200/90">CO-OP SIMULATOR</span>
+          </div>
+          <div>
+            <p class="text-xs font-display tracking-widest text-cyan-300 uppercase">Abyss Task Force</p>
+            <h3 class="text-2xl font-black text-white">深淵特遣隊：失控潛艇</h3>
+          </div>
+        </div>
+
+        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
+          <div>
+            <h4 class="font-bold text-slate-100 mb-2">深海三人協作潛艇生存</h4>
+            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
+              整合大螢幕潛艇航道與右側 3 支模擬手機（舵手傾角、機械臂磁吸抓取、輪機長搖晃降溫與聲納震波），含手機震動視覺回饋與音效引擎。
+            </p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded-md bg-cyan-950/80 text-cyan-300 border border-cyan-800/70">🧭 舵手／🦾 機械臂</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">📡 聲納震波</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">⌨️ 鍵盤＋滑鼠</span>
+            </div>
+          </div>
+
+          <a href="./abyss-submarine/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm text-center shadow-lg shadow-cyan-900/30 transition">
             進入遊戲 →
           </a>
         </div>
@@ -201,18 +234,22 @@
       <h3 class="text-sm font-black text-slate-200 mb-3 flex items-center gap-2">
         <span>💡</span> 遊玩小提示
       </h3>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-400 leading-relaxed">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-slate-400 leading-relaxed">
         <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
           <strong class="text-sky-300 block mb-1">1. AERO SOL 3D</strong>
           手機掃碼需在 HTTPS 網址下（例如部署後的 Vercel 網址）才能完整啟用手機陀螺儀與 WebCam。
         </div>
         <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
           <strong class="text-amber-300 block mb-1">2. 靈異顯影室</strong>
-          單人電腦遊玩推薦點擊「進入雙屏模擬」，右側虛擬手機可直接移動滑鼠瞄準、空白鍵拍照與晃動顯影。
+          手機掃碼已升級 PeerJS 跨網連線；iOS 請點擊上方「啟用體感陀螺儀」按鈕，或直接滑動螢幕瞄準。
         </div>
         <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
           <strong class="text-emerald-300 block mb-1">3. 巨神之手 3D</strong>
-          沒接攝影機可選「滑鼠／觸控試玩」，左鍵抓取、右鍵或空白鍵捏爆、快速甩動或按 W 造風、按 E 放絕招。
+          推薦使用「手機處理手勢 → 傳座標給 3D 電腦畫面」分流模式，讓手機跑手勢 AI、電腦專注 3D 渲染最流暢！
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
+          <strong class="text-cyan-300 block mb-1">4. 深淵特遣隊</strong>
+          鍵盤 ↑/↓（或 W/S）控制潛艇深度、滑鼠移動＋左鍵抓取水晶與觸手、R 降溫、Space 發射聲納。
         </div>
       </div>
     </section>
