@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>體感互動遊戲入口網站｜Motion &amp; Dual-Screen Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #060913;
+      color: #f8fafc;
+    }
+    .font-display {
+      font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+    }
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    .game-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-6px);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-grid relative overflow-x-hidden flex flex-col">
+  <!-- Ambient Glow -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+    <div class="absolute -top-32 left-1/4 w-96 h-96 bg-sky-500/15 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/3 right-1/5 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center text-xl shadow-lg shadow-sky-500/20">
+          🎮
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-wide text-white">體感互動遊戲合輯</h1>
+          <p class="text-[11px] font-display tracking-widest text-slate-400 uppercase">Motion &amp; Dual-Screen Interactive Hub</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-slate-300">
+          共 <strong class="text-sky-400">3</strong> 款體感互動作品
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <!-- Hero Section -->
+    <section class="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-300 text-xs font-bold mb-4">
+        <span>✨</span>
+        <span>支援手機跨屏連動・WebCam 手勢追蹤・單機鍵盤／滑鼠試玩</span>
+      </div>
+      <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-4 leading-tight">
+        選擇你的<span class="bg-gradient-to-r from-sky-400 via-amber-300 to-rose-400 bg-clip-text text-transparent">體感互動舞台</span>
+      </h2>
+      <p class="text-sm sm:text-base text-slate-400 leading-relaxed mb-6">
+        所有遊戲皆為純前端零安裝設計，開啟即玩。無第二支手機或攝影機時，也可直接使用內建的雙屏模擬器或滑鼠／鍵盤模式體驗完整玩法。
+      </p>
+
+      <!-- Filter Pills -->
+      <div class="flex flex-wrap justify-center gap-2" id="filter-bar">
+        <button data-filter="all" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-sky-500 text-slate-950 transition">
+          全部遊戲 (3)
+        </button>
+        <button data-filter="dual-screen" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
+          📱 雙屏手機連動
+        </button>
+        <button data-filter="camera-ai" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
+          📷 相機手勢 AI
+        </button>
+        <button data-filter="3d" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
+          🧊 3D 互動世界
+        </button>
+      </div>
+    </section>
+
+    <!-- Game Cards Grid -->
+    <section id="games-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+      <!-- Game 1: AERO SOL 3D -->
+      <article data-tags="dual-screen camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-sky-500/30 hover:border-sky-400 hover:shadow-[0_18px_45px_rgba(14,165,233,0.18)] overflow-hidden flex flex-col">
+        <div class="h-44 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 p-6 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -right-6 -bottom-6 text-8xl opacity-20 select-none">✈️</div>
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold text-white">Three.js 3D</span>
+            <span class="text-xs font-display text-sky-100/90">v1.0</span>
+          </div>
+          <div>
+            <p class="text-xs font-display tracking-widest text-sky-100 uppercase">Dual-Screen Flight</p>
+            <h3 class="text-2xl font-black text-white">AERO SOL 3D</h3>
+          </div>
+        </div>
+
+        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
+          <div>
+            <h4 class="font-bold text-slate-100 mb-2">晴空跨屏體感飛行系統</h4>
+            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
+              大螢幕 3D 晴空飛行渲染，支援手機掃描 QR Code 以 PeerJS 低延遲同步。可切換陀螺儀傾斜、MediaPipe 相機手勢飛行，或鍵盤（WASD + Space）單機試玩。
+            </p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded-md bg-sky-950/80 text-sky-300 border border-sky-800/70">📱 QR 跨屏遙控</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🖐️ 21節點手勢</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">⌨️ 單機鍵盤</span>
+            </div>
+          </div>
+
+          <a href="./aero-sol-3d/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-sm text-center shadow-lg shadow-sky-900/30 transition">
+            進入遊戲 →
+          </a>
+        </div>
+      </article>
+
+      <!-- Game 2: Phantom Darkroom -->
+      <article data-tags="dual-screen" class="game-card rounded-3xl bg-slate-900/80 border border-rose-500/30 hover:border-amber-400 hover:shadow-[0_18px_45px_rgba(244,63,94,0.18)] overflow-hidden flex flex-col">
+        <div class="h-44 bg-gradient-to-br from-stone-900 via-red-950 to-amber-900 p-6 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">📸</div>
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-200">旗艦版</span>
+            <span class="text-xs font-display text-rose-200/90">1P / 2P CO-OP</span>
+          </div>
+          <div>
+            <p class="text-xs font-display tracking-widest text-amber-400 uppercase">Phantom Darkroom</p>
+            <h3 class="text-2xl font-black text-stone-100">靈異顯影室</h3>
+          </div>
+        </div>
+
+        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
+          <div>
+            <h4 class="font-bold text-slate-100 mb-2">維多利亞暗房雙屏抓鬼攝影</h4>
+            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
+              依循 EMF 震動與脈衝雷達盲抓 4 種 AI 幽靈，拍下後快速甩動手機完成拍立得化學顯影！內建「雙屏模擬器」、2P 紫光協作模式與專屬紀念照 PNG 下載。
+            </p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded-md bg-rose-950/80 text-rose-300 border border-rose-800/70">🖥️📱 內建雙屏模擬</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">📳 EMF 雷達</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🖼️ 紀念照下載</span>
+            </div>
+          </div>
+
+          <a href="./phantom-darkroom/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-800 to-amber-600 hover:from-red-700 hover:to-amber-500 text-white font-black text-sm text-center shadow-lg shadow-red-950/40 transition">
+            進入遊戲 →
+          </a>
+        </div>
+      </article>
+
+      <!-- Game 3: Titan's Hand 3D -->
+      <article data-tags="camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-amber-500/30 hover:border-emerald-400 hover:shadow-[0_18px_45px_rgba(245,158,11,0.18)] overflow-hidden flex flex-col">
+        <div class="h-44 bg-gradient-to-br from-emerald-600 via-teal-700 to-amber-600 p-6 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">🖐️</div>
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold text-white">Three.js + Cannon.js</span>
+            <span class="text-xs font-display text-amber-100/90">DUAL-HAND AI</span>
+          </div>
+          <div>
+            <p class="text-xs font-display tracking-widest text-amber-200 uppercase">Titan's Hand 3D</p>
+            <h3 class="text-2xl font-black text-white">巨神之手 3D</h3>
+          </div>
+        </div>
+
+        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
+          <div>
+            <h4 class="font-bold text-slate-100 mb-2">微型城市大暴走 3D 旗艦版</h4>
+            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
+              移軸微縮玩具城市搭配剛體物理破壞！透過雙手 21 關節 AI（支援路人過濾）或滑鼠觸控，抓取怪獸、捏碎隕石、揮手造風，雙手合十釋放全場衝擊波！
+            </p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-800/70">🙏 雙手合十絕招</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🧱 物理破壞</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🖱️ 滑鼠試玩</span>
+            </div>
+          </div>
+
+          <a href="./titans-hand-3d/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-amber-500 hover:from-emerald-400 hover:to-amber-400 text-slate-950 font-black text-sm text-center shadow-lg shadow-emerald-900/30 transition">
+            進入遊戲 →
+          </a>
+        </div>
+      </article>
+
+    </section>
+
+    <!-- Quick Tips -->
+    <section class="mt-10 rounded-2xl bg-slate-900/60 border border-slate-800 p-5 sm:p-6">
+      <h3 class="text-sm font-black text-slate-200 mb-3 flex items-center gap-2">
+        <span>💡</span> 遊玩小提示
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-400 leading-relaxed">
+        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
+          <strong class="text-sky-300 block mb-1">1. AERO SOL 3D</strong>
+          手機掃碼需在 HTTPS 網址下（例如部署後的 Vercel 網址）才能完整啟用手機陀螺儀與 WebCam。
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
+          <strong class="text-amber-300 block mb-1">2. 靈異顯影室</strong>
+          單人電腦遊玩推薦點擊「進入雙屏模擬」，右側虛擬手機可直接移動滑鼠瞄準、空白鍵拍照與晃動顯影。
+        </div>
+        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
+          <strong class="text-emerald-300 block mb-1">3. 巨神之手 3D</strong>
+          沒接攝影機可選「滑鼠／觸控試玩」，左鍵抓取、右鍵或空白鍵捏爆、快速甩動或按 W 造風、按 E 放絕招。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
+    體感互動遊戲入口網站 · Pure Frontend Static Portal
+  </footer>
+
+  <script>
+    const buttons = document.querySelectorAll('.filter-btn');
+    const cards = document.querySelectorAll('#games-grid article');
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        buttons.forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-sky-500 text-slate-950 transition'
+            : 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition';
+        });
+
+        cards.forEach(card => {
+          const tags = (card.dataset.tags || '').split(' ');
+          const show = filter === 'all' || tags.includes(filter);
+          card.classList.toggle('hidden', !show);
+        });
+      });
+    });
+  </script>
+</body>
+</html>

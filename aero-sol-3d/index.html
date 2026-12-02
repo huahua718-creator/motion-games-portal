@@ -1,0 +1,2793 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AERO SOL 3D｜晴空跨屏體感飛行系統 v1.0</title>
+
+  <!-- Fonts: Orbitron (Aero Display) + Inter + Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- PeerJS (WebRTC P2P Cross-Device Sync) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <style>
+    :root {
+      --sky-primary: #0284c7;
+      --sky-light: #e0f2fe;
+      --sun-amber: #f59e0b;
+      --coral-accent: #ea580c;
+      --text-ink: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #38bdf8 0%, #e0f2fe 100%);
+      color: var(--text-ink);
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+    }
+
+    /* Daylight Glassmorphism Panels */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 10px 30px rgba(2, 132, 199, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    .glass-warm {
+      background: rgba(255, 251, 235, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(253, 230, 138, 0.9);
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    .sky-glow-text {
+      text-shadow: 0 2px 12px rgba(2, 132, 199, 0.18);
+    }
+
+    .coral-glow-text {
+      text-shadow: 0 2px 12px rgba(234, 88, 12, 0.22);
+    }
+
+    .btn-aero {
+      transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease;
+      touch-action: manipulation;
+    }
+    .btn-aero:active {
+      transform: scale(0.95);
+    }
+
+    /* Joystick & Touch areas */
+    .touch-zone {
+      touch-action: none;
+      user-select: none;
+    }
+
+    /* Haptic ripple animation on mobile controller */
+    @keyframes hapticPulse {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .haptic-ring {
+      animation: hapticPulse 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Storm cloud bump flash overlay */
+    @keyframes damageFlash {
+      0% { opacity: 0.55; }
+      100% { opacity: 0; }
+    }
+    .flash-storm {
+      animation: damageFlash 0.42s ease-out forwards;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(224, 242, 254, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(2, 132, 199, 0.35);
+      border-radius: 999px;
+    }
+
+    /* Three.js canvas container */
+    #game-canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Reticle subtle spin */
+    @keyframes spinSlow {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .reticle-spin {
+      animation: spinSlow 10s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-sky-100 text-slate-900 overflow-hidden">
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-md"></div>
+
+  <!-- ==================== STORM CLOUD BUMP OVERLAY ==================== -->
+  <div id="screen-flash" class="fixed inset-0 pointer-events-none z-40 opacity-0 bg-amber-500/45"></div>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 1: BIG SCREEN 3D SUNLIT SKY FLIGHT GAME                           -->
+  <!-- ====================================================================== -->
+  <div id="bigscreen-view" class="relative w-full h-full overflow-hidden">
+    <!-- 3D Three.js Canvas -->
+    <div id="game-canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Magnetic Target Lock-on / Crosshair HUD Overlay -->
+    <div id="crosshair-hud" class="pointer-events-none fixed z-10 w-16 h-16 transition-transform duration-75" style="left:50%; top:50%; transform:translate(-50%,-50%);">
+      <div class="w-full h-full rounded-full border-2 border-sky-600/60 bg-white/10 relative flex items-center justify-center shadow-[0_0_15px_rgba(255,255,255,0.6)]">
+        <div class="w-2 h-2 rounded-full bg-orange-600 shadow-[0_0_8px_#ea580c]"></div>
+        <div class="absolute -top-1.5 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-sky-700"></div>
+        <div class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0.5 h-2.5 bg-sky-700"></div>
+        <div class="absolute -left-1.5 top-1/2 -translate-y-1/2 h-0.5 w-2.5 bg-sky-700"></div>
+        <div class="absolute -right-1.5 top-1/2 -translate-y-1/2 h-0.5 w-2.5 bg-sky-700"></div>
+      </div>
+      <div id="magnetic-badge" class="hidden absolute -bottom-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-400/95 text-slate-950 font-black text-[10px] font-display tracking-widest whitespace-nowrap shadow-sm">
+        MAGNETIC LOCK
+      </div>
+    </div>
+
+    <!-- TOP HUD BAR -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+      <!-- Left: Score & Combo -->
+      <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 min-w-[130px] sm:min-w-[165px]">
+          <div class="text-[10px] uppercase tracking-widest text-sky-700 font-bold font-display">SCORE 分數</div>
+          <div id="hud-score" class="text-2xl sm:text-3xl font-black font-display text-slate-900 sky-glow-text leading-tight">0</div>
+        </div>
+        <div class="glass-warm rounded-2xl px-3.5 py-2.5 text-center min-w-[84px]">
+          <div class="text-[10px] uppercase tracking-widest text-amber-700 font-bold font-display">COMBO</div>
+          <div id="hud-combo" class="text-xl sm:text-2xl font-black font-display text-orange-600 coral-glow-text leading-tight">x1</div>
+        </div>
+        <div class="hidden md:block glass-panel rounded-2xl px-3.5 py-2.5">
+          <div class="text-[10px] uppercase tracking-widest text-sky-700 font-bold font-display">AIRSPEED 航速</div>
+          <div class="flex items-baseline gap-1">
+            <span id="hud-speed" class="text-xl font-black font-display text-sky-600">420</span>
+            <span class="text-[10px] text-slate-500 font-bold font-display">KM/H</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Active Mode & Sync Status -->
+      <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+        <div class="flex items-center gap-2">
+          <span id="bs-conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <div>
+            <div id="bs-conn-text" class="text-xs font-bold text-slate-900 leading-tight">等待手機連線</div>
+            <div class="text-[10px] text-slate-600 font-mono flex items-center gap-2">
+              <span>ROOM: <strong id="hud-room-id" class="text-sky-700">----</strong></span>
+              <span>PING: <strong id="hud-latency" class="text-emerald-600">-- ms</strong></span>
+            </div>
+          </div>
+        </div>
+        <div class="h-6 w-px bg-sky-900/15"></div>
+        <div class="text-right">
+          <div class="text-[10px] text-slate-500 font-medium">操作模式</div>
+          <div id="hud-mode-badge" class="text-xs font-bold text-sky-700">模式 C：觸控 / 鍵盤</div>
+        </div>
+      </div>
+
+      <!-- Right: Action Buttons -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-toggle-qr" class="btn-aero glass-panel hover:bg-white text-sky-700 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5">
+          <span>📱</span><span class="hidden sm:inline">配對 QR</span>
+        </button>
+        <button id="btn-toggle-local-test" class="btn-aero glass-panel hover:bg-white text-orange-600 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5">
+          <span>🎮</span><span class="hidden sm:inline">單機測試面板</span>
+        </button>
+        <button id="btn-switch-to-controller" class="btn-aero glass-panel hover:bg-white text-amber-700 rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-1.5" title="切換為手機控制器介面">
+          <span>🕹️</span><span class="hidden lg:inline">切至控制器</span>
+        </button>
+        <button id="btn-toggle-mute" class="btn-aero glass-panel hover:bg-white text-slate-800 rounded-xl p-2 text-sm" title="切換音效">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- FLOATING EVENT FEEDBACK BANNER -->
+    <div id="flight-banner" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-20 text-center opacity-0 transition-all duration-300">
+      <div id="flight-banner-text" class="px-5 py-1.5 rounded-full bg-white/90 backdrop-blur-md shadow-lg font-display font-black text-xl sm:text-2xl tracking-wider text-sky-700"></div>
+    </div>
+
+    <!-- PAIRING QR CODE MODAL (BIG SCREEN) -->
+    <div id="pairing-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm transition-opacity duration-200">
+      <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-7 relative">
+        <button id="btn-close-qr" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-sky-100 hover:bg-sky-200 text-slate-700 font-bold flex items-center justify-center text-base">✕</button>
+
+        <div class="flex items-center gap-2 mb-1">
+          <span class="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 text-[10px] font-bold font-display tracking-widest border border-sky-400/40">SPEC v1.0</span>
+          <span class="text-xs text-slate-500 font-medium">Bright Sunlit Dual-Screen Flight</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black font-display text-slate-900 sky-glow-text mb-1">AERO SOL 3D</h1>
+        <p class="text-xs sm:text-sm text-slate-600 mb-4">晴空跨屏體感飛行｜手機掃描 QR Code 立即連線，免安裝 App 即可進行體感傾斜或 AI 隔空手勢操控。</p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center mb-4">
+          <!-- QR Code Box -->
+          <div class="flex flex-col items-center justify-center bg-white rounded-2xl p-3.5 border-2 border-sky-200 shadow-[0_8px_24px_rgba(2,132,199,0.16)] mx-auto">
+            <div id="qrcode-box" class="w-[164px] h-[164px] flex items-center justify-center"></div>
+          </div>
+
+          <!-- Session Details -->
+          <div class="space-y-2.5">
+            <div class="bg-sky-50/90 rounded-2xl p-3 border border-sky-200">
+              <div class="text-[11px] text-sky-700 font-bold mb-0.5">房間代碼 (Session ID)</div>
+              <div id="modal-room-id" class="text-3xl font-black font-display tracking-[0.2em] text-slate-900">----</div>
+            </div>
+
+            <div class="text-xs text-slate-700 space-y-1.5 bg-white/80 rounded-2xl p-3 border border-slate-200/80">
+              <div class="flex items-center gap-2"><span class="text-sky-600 font-bold">✦</span> 模式 A：陀螺儀體感 + 甩動加速</div>
+              <div class="flex items-center gap-2"><span class="text-orange-600 font-bold">✦</span> 模式 B：MediaPipe 隔空手勢</div>
+              <div class="flex items-center gap-2"><span class="text-amber-500 font-bold">✦</span> 模式 C：虛擬觸控搖桿測試</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick New-Tab Controller Simulation Link -->
+        <div class="mb-3">
+          <a id="btn-open-ctrl-tab" href="?role=controller" target="_blank" rel="noopener" class="btn-aero w-full py-2.5 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs flex items-center justify-center gap-2 shadow-sm">
+            <span>📲</span> 開啟手機控制器（新分頁模擬） ↗
+          </a>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="btn-copy-link" class="btn-aero py-3 px-4 rounded-2xl bg-sky-100 hover:bg-sky-200/80 border border-sky-300 text-sky-800 font-bold text-sm flex items-center justify-center gap-2">
+            <span>🔗</span> 複製控制器連結
+          </button>
+          <button id="btn-start-solo" class="btn-aero py-3 px-4 rounded-2xl bg-gradient-to-r from-sky-500 to-orange-500 hover:brightness-105 text-white font-bold text-sm shadow-[0_8px_20px_rgba(2,132,199,0.3)] flex items-center justify-center gap-2">
+            <span>☀️</span> 直接單機測試
+          </button>
+        </div>
+
+        <div id="sync-engine-note" class="mt-3 text-center text-[11px] text-slate-500 font-medium"></div>
+      </div>
+    </div>
+
+    <!-- LOCAL TEST PANEL (COLLAPSIBLE ON BIG SCREEN) -->
+    <div id="local-test-panel" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-[400px] z-25 glass-panel rounded-3xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-orange-600 text-sm">🎮</span>
+          <span class="text-xs font-bold tracking-wide text-slate-900">本機單機測試控制台</span>
+        </div>
+        <button id="btn-close-local-test" class="text-xs text-slate-600 hover:text-slate-900 font-bold px-2.5 py-1 rounded-lg bg-sky-100">收合 ▾</button>
+      </div>
+
+      <!-- Mode Tabs inside Local Test Panel -->
+      <div class="grid grid-cols-3 gap-1.5 mb-3 bg-sky-100/90 p-1 rounded-xl border border-sky-200">
+        <button data-local-mode="C" class="local-mode-tab py-1.5 rounded-lg text-[11px] font-bold bg-white text-sky-700 shadow-sm">模式 C 觸控</button>
+        <button data-local-mode="B" class="local-mode-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900">模式 B 相機</button>
+        <button data-local-mode="A" class="local-mode-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900">模式 A 體感</button>
+      </div>
+
+      <!-- Local Mode C: Virtual Joystick + Keyboard Hint -->
+      <div id="local-mode-C-ui" class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <!-- Virtual Joystick -->
+          <div id="local-joystick-base" class="touch-zone relative w-32 h-32 rounded-full bg-sky-50 border-2 border-sky-300 flex items-center justify-center shrink-0 shadow-inner">
+            <div class="w-12 h-12 rounded-full border border-sky-300/70 pointer-events-none"></div>
+            <div id="local-joystick-knob" class="w-12 h-12 rounded-full bg-gradient-to-br from-sky-400 to-sky-600 shadow-[0_6px_14px_rgba(2,132,199,0.45)] border-2 border-white absolute pointer-events-none"></div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex-1 flex flex-col gap-2">
+            <button id="local-btn-fire" class="touch-zone btn-aero py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-display font-bold text-xs tracking-wider shadow-[0_6px_15px_rgba(234,88,12,0.3)]">
+              ☀️ 發射光脈衝 (FIRE)
+            </button>
+            <button id="local-btn-boost" class="touch-zone btn-aero py-2.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-display font-bold text-xs tracking-wider shadow-sm">
+              💨 晴空渦輪加速 (BOOST)
+            </button>
+            <button id="local-btn-shake" class="btn-aero py-2 rounded-xl bg-white hover:bg-sky-50 border border-sky-300 text-sky-800 font-bold text-[11px]">
+              🌀 模擬甩動翻滾 (SHAKE)
+            </button>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-600 bg-sky-50/90 border border-sky-200/80 rounded-xl px-3 py-2 flex flex-wrap justify-between gap-1">
+          <span>⌨️ <strong class="text-slate-900">WASD / 方向鍵</strong> 飛行</span>
+          <span><strong class="text-slate-900">空白鍵</strong> 發射</span>
+          <span><strong class="text-slate-900">Shift</strong> 加速</span>
+        </div>
+      </div>
+
+      <!-- Local Mode B: Desktop Webcam MediaPipe -->
+      <div id="local-mode-B-ui" class="hidden space-y-2.5">
+        <div class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-300 rounded-xl p-2.5">
+          🔒 <strong>隱私承諾：</strong>影像僅於本地端進行手勢運算，絕不錄影或上傳。畫面僅顯示 21 個手部骨架節點。
+        </div>
+        <div class="relative w-full h-40 rounded-2xl overflow-hidden bg-white border-2 border-sky-200 flex items-center justify-center shadow-inner">
+          <video id="local-cam-video" class="hidden" playsinline muted></video>
+          <canvas id="local-cam-canvas" class="w-full h-full object-contain"></canvas>
+          <div id="local-cam-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-4 bg-white/95">
+            <div class="text-2xl mb-1">🖐️</div>
+            <div class="text-xs text-slate-700 font-medium mb-2">張掌操控飛行・握拳發射・雙指捏合加速</div>
+            <button id="btn-local-start-cam" class="btn-aero px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-sm">
+              啟用本地 AI 手勢辨識
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-700">
+          <span>手勢：<strong id="local-gesture-label" class="text-sky-700">尚未啟用</strong></span>
+          <button id="btn-local-stop-cam" class="hidden text-orange-600 hover:text-orange-700 font-bold">關閉鏡頭</button>
+        </div>
+      </div>
+
+      <!-- Local Mode A: Device Motion / Orientation -->
+      <div id="local-mode-A-ui" class="hidden space-y-2.5">
+        <p class="text-[11px] text-slate-600">適用於具備陀螺儀之行動裝置或平板。請點擊下方按鈕授權感測器，左右傾斜控制轉向，前後傾斜控制升降。</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-local-enable-motion" class="btn-aero py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs shadow-sm">啟用體感感測器</button>
+          <button id="btn-local-recenter" class="btn-aero py-2.5 rounded-xl bg-white border border-sky-300 text-sky-800 font-bold text-xs">🎯 一鍵置中校正</button>
+        </div>
+        <div id="local-motion-readout" class="text-[11px] font-mono font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl p-2 text-center">
+          Beta: 0° | Gamma: 0°
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM LEFT MINI HINT -->
+    <div class="fixed bottom-4 left-4 z-10 hidden sm:flex items-center gap-2 pointer-events-none">
+      <div class="glass-panel rounded-xl px-3.5 py-2 text-[11px] font-bold text-slate-700 flex items-center gap-3.5">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-200"></span> 穿過晴空環 +100</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500 ring-2 ring-orange-200"></span> 擊破浮空氣球 +150</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-600 ring-2 ring-slate-300"></span> 閃避雷雨烏雲</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- VIEW 2: MOBILE CONTROLLER (BRIGHT DAYLIGHT EYES-UP DESIGN)             -->
+  <!-- ====================================================================== -->
+  <div id="controller-view" class="hidden relative w-full h-full flex flex-col bg-gradient-to-b from-sky-100 via-sky-50 to-white text-slate-900 overflow-hidden">
+    <!-- Haptic Visual Ripple Layer -->
+    <div id="haptic-ripple-layer" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center overflow-hidden"></div>
+
+    <!-- CONTROLLER TOP BAR -->
+    <header class="shrink-0 px-3 pt-3 pb-2.5 bg-white/90 backdrop-blur-md border-b border-sky-200 flex items-center justify-between gap-2 z-20 shadow-sm">
+      <div class="flex items-center gap-2">
+        <span id="ctrl-conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-black font-display text-sky-700">AERO SOL CTRL</span>
+            <span id="ctrl-room-badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-300">----</span>
+          </div>
+          <div class="text-[10px] text-slate-600 flex items-center gap-2">
+            <span id="ctrl-conn-text" class="font-medium">連線中...</span>
+            <span id="ctrl-latency" class="font-mono font-bold text-emerald-600">-- ms</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btn-ctrl-join-manual" class="btn-aero px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] font-bold text-slate-700">換房</button>
+        <button id="btn-ctrl-debug-toggle" class="btn-aero px-2.5 py-1.5 rounded-lg bg-sky-100 border border-sky-300 text-[11px] font-bold text-sky-800">JSON</button>
+        <button id="btn-switch-to-bigscreen" class="btn-aero px-2.5 py-1.5 rounded-lg bg-orange-50 border border-orange-300 text-[11px] font-bold text-orange-700">大螢幕</button>
+      </div>
+    </header>
+
+    <!-- MANUAL ROOM ENTRY DRAWER -->
+    <div id="ctrl-room-modal" class="hidden fixed inset-0 z-40 bg-sky-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel rounded-3xl p-6 w-full max-w-sm space-y-4">
+        <h2 class="text-lg font-black font-display text-slate-900">連線至大螢幕房間</h2>
+        <p class="text-xs text-slate-600">請輸入大螢幕上顯示的 4 碼房間代碼（Session ID）：</p>
+        <input id="input-room-code" type="text" maxlength="4" placeholder="例如：A7K9" class="w-full text-center text-2xl font-display font-black tracking-[0.3em] uppercase py-3 rounded-2xl bg-sky-50 border-2 border-sky-400 text-slate-900 focus:outline-none focus:border-orange-500" />
+        <div class="flex gap-2">
+          <button id="btn-cancel-room" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">取消</button>
+          <button id="btn-confirm-room" class="flex-1 py-3 rounded-xl bg-sky-600 text-white font-bold text-xs shadow-md">加入房間</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLLAPSIBLE JSON PACKET DEBUGGER -->
+    <div id="ctrl-json-drawer" class="hidden shrink-0 bg-white border-b border-sky-200 px-3 py-2 z-20 shadow-inner">
+      <div class="flex items-center justify-between text-[10px] text-sky-700 font-bold font-mono mb-1">
+        <span>📡 規格書即時封包檢視器 (35Hz Throttled)</span>
+        <span id="ctrl-hz-label" class="text-emerald-600">0 Hz</span>
+      </div>
+      <pre id="ctrl-json-output" class="text-[10px] leading-snug font-mono text-slate-800 bg-sky-50 border border-sky-200 rounded-xl p-2 overflow-x-auto max-h-28">{}</pre>
+    </div>
+
+    <!-- MODE SWITCHER TABS (A / B / C) -->
+    <nav class="shrink-0 px-3 pt-2.5 pb-1.5 z-10">
+      <div class="grid grid-cols-3 gap-1.5 bg-sky-200/70 p-1 rounded-2xl border border-sky-300/70">
+        <button data-ctrl-mode="A" class="ctrl-mode-tab py-2.5 rounded-xl text-xs font-bold transition-all text-slate-600">
+          📱 模式 A<div class="text-[10px] font-normal opacity-85">動作感測</div>
+        </button>
+        <button data-ctrl-mode="B" class="ctrl-mode-tab py-2.5 rounded-xl text-xs font-bold transition-all text-slate-600">
+          🖐️ 模式 B<div class="text-[10px] font-normal opacity-85">AI 手勢</div>
+        </button>
+        <button data-ctrl-mode="C" class="ctrl-mode-tab py-2.5 rounded-xl text-xs font-bold transition-all bg-white text-sky-700 shadow-sm">
+          🕹️ 模式 C<div class="text-[10px] font-normal opacity-85">觸控測試</div>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MAIN CONTROLLER WORKSPACE -->
+    <main class="flex-1 relative overflow-hidden p-3 flex flex-col">
+
+      <!-- ==================== MODE A: MOTION & ORIENTATION ==================== -->
+      <section id="ctrl-panel-A" class="hidden flex-1 flex flex-col gap-3 h-full">
+        <!-- Top Status & Calibration -->
+        <div class="glass-panel rounded-2xl p-3 flex flex-col gap-2.5 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-black text-sky-800">晴空體感姿態控制 (Eyes-Up)</div>
+              <div class="text-[11px] text-slate-600">左右傾斜轉向・前後傾斜升降・甩動渦輪翻滾</div>
+            </div>
+            <button id="btn-ctrl-recenter" class="btn-aero shrink-0 px-3.5 py-2 rounded-xl bg-sky-100 border border-sky-300 text-sky-800 font-bold text-xs">
+              🎯 一鍵置中校正
+            </button>
+          </div>
+
+          <!-- iOS 13+ Explicit Permission Button -->
+          <button id="btn-ctrl-enable-motion" class="btn-aero w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-black text-sm shadow-[0_6px_18px_rgba(2,132,199,0.3)]">
+            🔓 啟用體感感測器（iOS / Android 授權）
+          </button>
+
+          <!-- Artificial Horizon Indicator -->
+          <div class="relative h-14 rounded-xl bg-gradient-to-b from-sky-200 to-amber-100 border border-sky-300 overflow-hidden flex items-center justify-center shadow-inner">
+            <div id="ctrl-horizon-bar" class="w-4/5 h-1 rounded-full bg-orange-600 shadow-[0_0_8px_rgba(234,88,12,0.5)] transition-transform duration-75"></div>
+            <div class="absolute inset-x-3 bottom-1 flex justify-between text-[10px] font-mono font-bold text-slate-800">
+              <span id="ctrl-beta-val">PITCH: 0°</span>
+              <span id="ctrl-shake-val" class="text-orange-700">ACC: 0 m/s²</span>
+              <span id="ctrl-gamma-val">ROLL: 0°</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Eyes-Up Massive Blind-Tap Fire Button (Lower 45%+ of screen) -->
+        <button id="ctrl-motion-fire-btn" class="touch-zone flex-1 min-h-[45%] rounded-3xl bg-gradient-to-b from-amber-400 to-orange-500 border-2 border-white active:brightness-95 active:scale-[0.98] transition-all flex flex-col items-center justify-center gap-2 shadow-[0_12px_30px_rgba(234,88,12,0.32)]">
+          <div class="text-5xl">☀️</div>
+          <div class="text-2xl font-black font-display tracking-wider text-white drop-shadow">盲按發射光脈衝</div>
+          <div class="text-xs font-bold text-amber-50">點擊單發・長按連續射擊（無須低頭看螢幕）</div>
+        </button>
+      </section>
+
+      <!-- ==================== MODE B: CAMERA AI VISION (MEDIAPIPE) ==================== -->
+      <section id="ctrl-panel-B" class="hidden flex-1 flex flex-col gap-2.5 h-full">
+        <!-- Privacy Notice -->
+        <div class="shrink-0 bg-emerald-50 border border-emerald-300 rounded-2xl px-3 py-2 text-[11px] text-emerald-950 flex items-start gap-2">
+          <span class="text-base leading-none">🛡️</span>
+          <span><strong>隱私安全聲明：</strong>影像僅於本地端進行手勢運算，絕不錄影或上傳。為保護隱私與降低發熱，畫面僅於白底繪製 21 個手部骨架節點（解析度 320×240，已套用前鏡頭鏡像反轉）。</span>
+        </div>
+
+        <!-- Bright White Skeleton Canvas Viewport -->
+        <div class="relative flex-1 rounded-3xl overflow-hidden bg-white border-2 border-sky-300 flex items-center justify-center shadow-inner">
+          <video id="ctrl-cam-video" class="hidden" playsinline muted></video>
+          <canvas id="ctrl-cam-canvas" class="w-full h-full object-contain"></canvas>
+
+          <div id="ctrl-cam-overlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-5 bg-white/95">
+            <div class="text-4xl mb-2">🖐️</div>
+            <div class="text-sm font-black text-slate-900 mb-1">MediaPipe 隔空手勢感測</div>
+            <p class="text-xs text-slate-600 mb-4 max-w-xs">請將手機立於支架或桌面，於前鏡頭前操作：<br/>張掌移動＝飛行・握拳＝連射・雙指捏合＝渦輪加速</p>
+            <button id="btn-ctrl-start-cam" class="btn-aero px-6 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-emerald-500 text-white font-black text-sm shadow-[0_8px_20px_rgba(2,132,199,0.3)]">
+              📷 啟用本地 AI 相機手勢
+            </button>
+          </div>
+        </div>
+
+        <!-- Gesture Telemetry Strip -->
+        <div class="shrink-0 glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-3">
+            <div>
+              <div class="text-[10px] text-slate-500 font-bold">辨識手勢</div>
+              <div id="ctrl-gesture-name" class="font-display font-black text-sky-700">STANDBY</div>
+            </div>
+            <div class="h-6 w-px bg-slate-200"></div>
+            <div>
+              <div class="text-[10px] text-slate-500 font-bold">捏合距離</div>
+              <div id="ctrl-pinch-val" class="font-mono font-bold text-orange-600">0.00</div>
+            </div>
+          </div>
+          <button id="btn-ctrl-stop-cam" class="hidden btn-aero px-3 py-1.5 rounded-xl bg-orange-100 border border-orange-300 text-orange-700 text-xs font-bold">停止鏡頭</button>
+        </div>
+      </section>
+
+      <!-- ==================== MODE C: TOUCH / VIRTUAL PAD ==================== -->
+      <section id="ctrl-panel-C" class="flex-1 flex flex-col sm:flex-row items-center justify-between gap-4 h-full">
+        <!-- Left / Top: Virtual Flight Joystick -->
+        <div class="flex-1 w-full flex flex-col items-center justify-center">
+          <div class="text-[11px] text-sky-700 font-bold mb-2 font-display tracking-wider">FLIGHT STICK 晴空飛行搖桿</div>
+          <div id="ctrl-joystick-base" class="touch-zone relative w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white border-2 border-sky-300 shadow-[inset_0_4px_20px_rgba(2,132,199,0.12),0_10px_25px_rgba(2,132,199,0.12)] flex items-center justify-center">
+            <!-- Crosshair guides -->
+            <div class="absolute inset-x-4 h-px bg-sky-200 pointer-events-none"></div>
+            <div class="absolute inset-y-4 w-px bg-sky-200 pointer-events-none"></div>
+            <div class="w-20 h-20 rounded-full border border-sky-200 pointer-events-none"></div>
+            <!-- Draggable Knob -->
+            <div id="ctrl-joystick-knob" class="w-16 h-16 rounded-full bg-gradient-to-br from-sky-400 to-sky-600 border-4 border-white shadow-[0_8px_20px_rgba(2,132,199,0.45)] absolute pointer-events-none"></div>
+          </div>
+        </div>
+
+        <!-- Right / Bottom: Action Buttons -->
+        <div class="w-full sm:w-56 flex flex-col gap-2.5 shrink-0">
+          <button id="ctrl-btn-fire" class="touch-zone btn-aero py-5 sm:py-6 rounded-3xl bg-gradient-to-r from-orange-500 to-amber-500 border-2 border-white text-white font-display font-black text-lg tracking-wider shadow-[0_10px_25px_rgba(234,88,12,0.35)]">
+            ☀️ 發射光脈衝 (FIRE)
+          </button>
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-2.5">
+            <button id="ctrl-btn-boost" class="touch-zone btn-aero py-4 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 border border-sky-300 text-white font-display font-black text-sm tracking-wide shadow-[0_8px_18px_rgba(2,132,199,0.3)]">
+              💨 渦輪加速 (BOOST)
+            </button>
+            <button id="ctrl-btn-shake" class="btn-aero py-3.5 rounded-2xl bg-white border border-sky-300 text-sky-800 font-bold text-xs shadow-sm">
+              🌀 模擬甩動 (SHAKE TEST)
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- APPLICATION LOGIC (ES MODULE: FIREBASE + THREE.JS + MEDIAPIPE + AUDIO) -->
+  <!-- ====================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. GLOBAL CONFIGURATION & STATE
+    // =========================================================================
+    // 未來申請 Firebase 後，直接將 Firebase Console 的 Web App 設定貼入下方即可啟用
+    // （需於 Firebase Console 啟用 Authentication > Anonymous 與 Cloud Firestore）
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'aero-sol-dualscreen';
+    let firebaseConfig = null;
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        firebaseConfig = JSON.parse(__firebase_config);
+      } else if (MANUAL_FIREBASE_CONFIG.apiKey && MANUAL_FIREBASE_CONFIG.projectId) {
+        firebaseConfig = MANUAL_FIREBASE_CONFIG;
+      }
+    } catch (e) {
+      console.warn('Firebase config parse error, falling back to PeerJS / BroadcastChannel:', e);
+    }
+
+    // URL Parameters: ?role=controller&room=XXXX
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialRole = urlParams.get('role') === 'controller' ? 'controller' : 'bigscreen';
+    const urlRoom = (urlParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+
+    function generateRoomId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let id = '';
+      for (let i = 0; i < 4; i++) id += chars[Math.floor(Math.random() * chars.length)];
+      return id;
+    }
+
+    const state = {
+      role: initialRole, // 'bigscreen' | 'controller'
+      roomId: urlRoom || generateRoomId(),
+      activeMode: 'C', // 'A' (Motion), 'B' (Camera AI), 'C' (Touch)
+      connected: false,
+      latencyMs: 0,
+      muted: false,
+
+      // Firebase, PeerJS (WebRTC) & Local Sync handles
+      db: null,
+      auth: null,
+      user: null,
+      unsubCtrl: null,
+      unsubScreen: null,
+      bc: null,
+      peer: null,
+      peerConn: null,
+      peerRetryTimer: null,
+      peerReady: false,
+
+      // Control Inputs (Normalized -1 to +1)
+      input: {
+        x: 0,
+        y: 0,
+        fire: false,
+        boost: false,
+        shakeSeq: 0,
+        sourceMode: 'C'
+      },
+
+      // Keyboard state (Big Screen local testing)
+      keys: {
+        up: false, down: false, left: false, right: false, fire: false, boost: false
+      },
+
+      // Motion Calibration (Mode A)
+      motion: {
+        enabled: false,
+        zeroBeta: 35,
+        zeroGamma: 0,
+        lastBeta: 35,
+        lastGamma: 0,
+        lastShakeTime: 0,
+        fireHeld: false
+      },
+
+      // Game State (Big Screen)
+      game: {
+        score: 0,
+        combo: 1,
+        baseSpeed: 1.05,
+        currentSpeed: 1.05,
+        boostTimer: 0,
+        barrelRollTimer: 0,
+        lastFireTime: 0,
+        hapticSeq: 0,
+        lastReceivedHapticSeq: 0,
+        screenShake: 0
+      }
+    };
+
+    // =========================================================================
+    // 2. UI UTILITIES (DAYLIGHT GLASS TOASTS & CLIPBOARD)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'border-sky-300 text-slate-900 bg-white/95',
+        success: 'border-emerald-400 text-emerald-950 bg-emerald-50/95',
+        warn: 'border-amber-400 text-amber-950 bg-amber-50/95',
+        error: 'border-orange-500 text-orange-950 bg-orange-50/95'
+      };
+      el.className = `px-4 py-2.5 rounded-2xl border backdrop-blur-md text-xs sm:text-sm font-bold shadow-lg transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製控制器連結！請於手機瀏覽器開啟', 'success');
+      } catch (err) {
+        showToast('複製失敗，請手動分享網址', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API SYNTHESIZER (BRIGHT SUNLIT SKY SFX)
+    // =========================================================================
+    const SFX = {
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      playLaser() {
+        if (state.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      },
+      playRing(combo = 1) {
+        if (state.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const baseFreq = Math.min(523.25 + combo * 48, 1250);
+        [baseFreq, baseFreq * 1.25, baseFreq * 1.5].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+          gain.gain.setValueAtTime(0.11, now + idx * 0.045);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.045);
+          osc.stop(now + idx * 0.045 + 0.26);
+        });
+      },
+      playTargetHit() {
+        if (state.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(480, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      },
+      playBoost() {
+        if (state.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.34);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      },
+      playCrash() {
+        if (state.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.26;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(360, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+    };
+
+    // =========================================================================
+    // 4. REAL-TIME SYNC ENGINE (PEERJS WEBRTC + FIREBASE + BROADCASTCHANNEL)
+    // =========================================================================
+    const PEER_ID_PREFIX = 'aerosol3d-room-';
+    const PEER_CONFIG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+      }
+    };
+
+    function updateSyncEngineNote(customText = null) {
+      const noteEl = document.getElementById('sync-engine-note');
+      if (!noteEl) return;
+      if (customText) {
+        noteEl.textContent = customText;
+        return;
+      }
+      const hasFirebase = !!(state.db && state.user);
+      if (hasFirebase && state.peerReady) {
+        noteEl.textContent = '☁️ Firebase + PeerJS (WebRTC) 雙通道跨裝置同步已就緒';
+      } else if (state.peerReady) {
+        noteEl.textContent = '🌐 PeerJS (WebRTC) 跨裝置即時同步已就緒（手機掃碼即可跨網連線）';
+      } else if (hasFirebase) {
+        noteEl.textContent = '☁️ Firebase 跨裝置雲端同步已就緒（支援手機與電腦跨網配對）';
+      } else if (typeof window.Peer !== 'undefined') {
+        noteEl.textContent = '⏳ 正在連線 PeerJS 跨裝置伺服器（同時支援本機雙分頁與單機測試）';
+      } else {
+        noteEl.textContent = '⚡ 本機同步模式：支援同瀏覽器雙分頁配對或單機直接測試';
+      }
+    }
+
+    function cleanupPeer() {
+      if (state.peerRetryTimer) {
+        clearTimeout(state.peerRetryTimer);
+        state.peerRetryTimer = null;
+      }
+      if (state.peerConn) {
+        try { state.peerConn.close(); } catch (e) {}
+        state.peerConn = null;
+      }
+      if (state.peer) {
+        try { state.peer.destroy(); } catch (e) {}
+        state.peer = null;
+      }
+      state.peerReady = false;
+    }
+
+    window.addEventListener('beforeunload', cleanupPeer);
+
+    function initPeerSync(roomId) {
+      cleanupPeer();
+      if (typeof window.Peer === 'undefined') {
+        updateSyncEngineNote();
+        return;
+      }
+
+      const targetPeerId = `${PEER_ID_PREFIX}${roomId}`;
+      updateSyncEngineNote();
+
+      if (state.role === 'bigscreen') {
+        const peer = new window.Peer(targetPeerId, PEER_CONFIG);
+        state.peer = peer;
+
+        peer.on('open', () => {
+          if (state.peer !== peer) return;
+          state.peerReady = true;
+          updateSyncEngineNote();
+        });
+
+        peer.on('connection', (conn) => {
+          if (state.peer !== peer) return;
+          if (state.peerConn && state.peerConn !== conn) {
+            try { state.peerConn.close(); } catch (e) {}
+          }
+          state.peerConn = conn;
+
+          conn.on('open', () => {
+            if (state.peerConn !== conn) return;
+            try {
+              conn.send({
+                event: 'room-ready',
+                roomId,
+                hapticSeq: state.game.hapticSeq,
+                timestamp: Date.now()
+              });
+            } catch (e) {}
+          });
+
+          conn.on('data', (payload) => {
+            if (state.peerConn !== conn) return;
+            handleIncomingControllerPacket(payload);
+          });
+
+          conn.on('close', () => {
+            if (state.peerConn === conn) {
+              state.peerConn = null;
+              state.connected = false;
+              updateConnectionUI(false);
+              showToast('📱 手機控制器已中斷連線', 'warn');
+            }
+          });
+
+          conn.on('error', (err) => {
+            console.warn('PeerJS bigscreen conn error:', err);
+          });
+        });
+
+        peer.on('disconnected', () => {
+          if (state.peer === peer && !peer.destroyed) {
+            try { peer.reconnect(); } catch (e) {}
+          }
+        });
+
+        peer.on('error', (err) => {
+          if (state.peer !== peer) return;
+          console.warn('PeerJS bigscreen error:', err);
+          if (err.type === 'unavailable-id') {
+            const newRoom = generateRoomId();
+            showToast(`房間代碼 ${roomId} 使用中，已自動換號為 ${newRoom}`, 'info');
+            bindRoomSync(newRoom);
+            return;
+          }
+          state.peerReady = false;
+          updateSyncEngineNote('⚠️ PeerJS 連線暫時異常，仍可使用單機或同瀏覽器雙分頁測試');
+        });
+      } else {
+        const peer = new window.Peer(undefined, PEER_CONFIG);
+        state.peer = peer;
+        let retryCount = 0;
+
+        const connectToBigScreen = () => {
+          if (state.peer !== peer || peer.destroyed || state.role !== 'controller') return;
+          const ctrlText = document.getElementById('ctrl-conn-text');
+          if (ctrlText && !state.connected) {
+            ctrlText.textContent = retryCount > 0
+              ? `重試連線房間 ${roomId} (${retryCount})...`
+              : `正在連線房間 ${roomId}...`;
+          }
+
+          const conn = peer.connect(targetPeerId, { serialization: 'json' });
+          state.peerConn = conn;
+
+          conn.on('open', () => {
+            if (state.peerConn !== conn) return;
+            retryCount = 0;
+            if (state.peerRetryTimer) {
+              clearTimeout(state.peerRetryTimer);
+              state.peerRetryTimer = null;
+            }
+            state.peerReady = true;
+            state.connected = true;
+            updateConnectionUI(true);
+            showToast('🌐 已透過 PeerJS (WebRTC) 連線至大螢幕！', 'success');
+
+            sendControllerPacket({
+              event: 'join-room',
+              sessionId: roomId,
+              mode: state.activeMode,
+              timestamp: Date.now()
+            }, true);
+          });
+
+          conn.on('data', (payload) => {
+            if (state.peerConn !== conn) return;
+            handleIncomingScreenPacket(payload);
+          });
+
+          conn.on('close', () => {
+            if (state.peerConn === conn) {
+              state.peerConn = null;
+              state.connected = false;
+              updateConnectionUI(false);
+              if (state.role === 'controller' && state.peer === peer && !peer.destroyed) {
+                state.peerRetryTimer = setTimeout(connectToBigScreen, 2000);
+              }
+            }
+          });
+
+          conn.on('error', (err) => {
+            console.warn('PeerJS controller conn error:', err);
+          });
+        };
+
+        peer.on('open', () => {
+          if (state.peer !== peer) return;
+          connectToBigScreen();
+        });
+
+        peer.on('disconnected', () => {
+          if (state.peer === peer && !peer.destroyed) {
+            try { peer.reconnect(); } catch (e) {}
+          }
+        });
+
+        peer.on('error', (err) => {
+          if (state.peer !== peer) return;
+          console.warn('PeerJS controller error:', err);
+          if (err.type === 'peer-unavailable' && retryCount < 10) {
+            retryCount++;
+            const ctrlText = document.getElementById('ctrl-conn-text');
+            if (ctrlText) ctrlText.textContent = `等待大螢幕房間 ${roomId} (${retryCount})...`;
+            state.peerRetryTimer = setTimeout(connectToBigScreen, 2000);
+          } else {
+            const ctrlText = document.getElementById('ctrl-conn-text');
+            if (ctrlText && !state.connected) ctrlText.textContent = '請確認大螢幕已開啟並點「換房」重連';
+          }
+        });
+      }
+    }
+
+    async function initSyncEngine() {
+      if (firebaseConfig) {
+        try {
+          const app = initializeApp(firebaseConfig);
+          state.auth = getAuth(app);
+          state.db = getFirestore(app);
+
+          // MANDATORY RULE 3: Auth BEFORE any Firestore operations
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(state.auth, __initial_auth_token);
+            state.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(state.auth);
+            state.user = cred.user;
+          }
+        } catch (err) {
+          console.error('Firebase init/auth error:', err);
+        }
+      }
+
+      updateSyncEngineNote();
+      bindRoomSync(state.roomId);
+    }
+
+    function bindRoomSync(roomId) {
+      state.roomId = roomId;
+
+      // Cleanup old listeners
+      if (state.unsubCtrl) { state.unsubCtrl(); state.unsubCtrl = null; }
+      if (state.unsubScreen) { state.unsubScreen(); state.unsubScreen = null; }
+      if (state.bc) { state.bc.close(); state.bc = null; }
+      cleanupPeer();
+
+      // Update UI Room Labels & New-Tab Controller Link
+      document.getElementById('hud-room-id').textContent = roomId;
+      document.getElementById('modal-room-id').textContent = roomId;
+      document.getElementById('ctrl-room-badge').textContent = roomId;
+
+      const baseUrl = window.location.href.split('?')[0];
+      const openTabLink = document.getElementById('btn-open-ctrl-tab');
+      if (openTabLink) openTabLink.href = `${baseUrl}?role=controller&room=${roomId}`;
+
+      renderQRCode(roomId);
+
+      // 1) Local BroadcastChannel (zero-latency same-browser tab sync)
+      if (typeof BroadcastChannel !== 'undefined') {
+        state.bc = new BroadcastChannel(`neon_flight_${roomId}`);
+        state.bc.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg) return;
+          if (state.role === 'bigscreen' && msg.channel === 'ctrl') {
+            handleIncomingControllerPacket(msg.payload);
+          } else if (state.role === 'controller' && msg.channel === 'screen') {
+            handleIncomingScreenPacket(msg.payload);
+          }
+        };
+      }
+
+      // 2) PeerJS WebRTC P2P Cross-Device Sync (works out of the box across devices)
+      initPeerSync(roomId);
+
+      // 3) Firebase Firestore Real-Time Sync (activates automatically once MANUAL_FIREBASE_CONFIG is filled)
+      if (state.db && state.user) {
+        const ctrlDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${roomId}_ctrl`);
+        const screenDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${roomId}_screen`);
+
+        if (state.role === 'bigscreen') {
+          // Listen to controller updates
+          state.unsubCtrl = onSnapshot(ctrlDocRef, (snap) => {
+            if (snap.exists()) {
+              handleIncomingControllerPacket(snap.data());
+            }
+          }, (err) => {
+            console.error('Firestore ctrl listener error:', err);
+          });
+
+          // Announce room ready
+          setDoc(screenDocRef, {
+            event: 'room-ready',
+            roomId,
+            hapticSeq: 0,
+            timestamp: Date.now()
+          }, { merge: true }).catch((e) => console.warn('Screen announce error:', e));
+
+        } else {
+          // Controller listens to big screen (for haptic-feedback & ping)
+          state.unsubScreen = onSnapshot(screenDocRef, (snap) => {
+            if (snap.exists()) {
+              handleIncomingScreenPacket(snap.data());
+            }
+          }, (err) => {
+            console.error('Firestore screen listener error:', err);
+          });
+
+          // Send join-room event immediately
+          sendControllerPacket({
+            event: 'join-room',
+            sessionId: roomId,
+            mode: state.activeMode,
+            timestamp: Date.now()
+          }, true);
+        }
+      }
+    }
+
+    // Throttled sender on Controller (30-40Hz -> every 28ms)
+    let lastSendTime = 0;
+    let packetsSentCount = 0;
+    let lastHzCalcTime = performance.now();
+
+    function sendControllerPacket(payload, force = false) {
+      const now = performance.now();
+      if (!force && now - lastSendTime < 28) return;
+      lastSendTime = now;
+
+      // Update JSON Debugger UI
+      packetsSentCount++;
+      if (now - lastHzCalcTime >= 1000) {
+        const hzEl = document.getElementById('ctrl-hz-label');
+        if (hzEl) hzEl.textContent = `${packetsSentCount} Hz`;
+        packetsSentCount = 0;
+        lastHzCalcTime = now;
+      }
+
+      const jsonOut = document.getElementById('ctrl-json-output');
+      if (jsonOut && !document.getElementById('ctrl-json-drawer').classList.contains('hidden')) {
+        jsonOut.textContent = JSON.stringify(payload, null, 2);
+      }
+
+      // Send via BroadcastChannel (same browser)
+      if (state.bc) {
+        state.bc.postMessage({ channel: 'ctrl', payload });
+      }
+
+      // Send via PeerJS WebRTC DataChannel (cross-device P2P)
+      if (state.peerConn && state.peerConn.open) {
+        try { state.peerConn.send(payload); } catch (e) {}
+      }
+
+      // Send via Firestore (when Firebase config is provided)
+      if (state.db && state.user) {
+        const ctrlDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${state.roomId}_ctrl`);
+        setDoc(ctrlDocRef, payload).catch(() => {});
+      }
+    }
+
+    // Big Screen -> Mobile Controller Haptic Feedback
+    function sendHapticFeedback(pattern = [50], reason = 'ring') {
+      state.game.hapticSeq++;
+      const payload = {
+        event: 'haptic-feedback',
+        pattern,
+        reason,
+        seq: state.game.hapticSeq,
+        score: state.game.score,
+        timestamp: Date.now()
+      };
+
+      if (state.bc) {
+        state.bc.postMessage({ channel: 'screen', payload });
+      }
+      if (state.peerConn && state.peerConn.open) {
+        try { state.peerConn.send(payload); } catch (e) {}
+      }
+      if (state.db && state.user) {
+        const screenDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${state.roomId}_screen`);
+        setDoc(screenDocRef, payload, { merge: true }).catch(() => {});
+      }
+    }
+
+    // Big Screen receives controller data
+    let lastRemotePacketTime = 0;
+    function handleIncomingControllerPacket(data) {
+      if (!data) return;
+
+      // Mark connected
+      const now = Date.now();
+      lastRemotePacketTime = now;
+      if (!state.connected) {
+        state.connected = true;
+        updateConnectionUI(true);
+        showToast('📱 手機控制器已連線！', 'success');
+        // Auto-hide pairing modal when phone connects
+        document.getElementById('pairing-modal').classList.add('hidden');
+      }
+
+      if (data.timestamp) {
+        const diff = Math.max(4, Math.min(250, Math.abs(now - data.timestamp)));
+        state.latencyMs = Math.round(state.latencyMs * 0.7 + diff * 0.3);
+        document.getElementById('hud-latency').textContent = `${state.latencyMs} ms`;
+      }
+
+      if (data.event === 'join-room') {
+        updateModeBadge(data.mode || 'C');
+        return;
+      }
+
+      if (data.event === 'sensor-data') {
+        if (data.type === 'orientation') {
+          updateModeBadge('A');
+          // Map gamma (-35..35) -> x (-1..1), beta (-30..30) -> y (-1..1)
+          state.input.x = clamp((data.gamma || 0) / 32, -1, 1);
+          state.input.y = clamp(-(data.beta || 0) / 28, -1, 1);
+          state.input.fire = !!data.fire;
+          state.input.boost = !!data.boost;
+          if (data.shakeTriggered && data.shakeSeq !== state.input.shakeSeq) {
+            state.input.shakeSeq = data.shakeSeq;
+            triggerTurboBarrelRoll();
+          }
+        } else if (data.type === 'touch-pad') {
+          updateModeBadge('C');
+          state.input.x = clamp(data.x || 0, -1, 1);
+          state.input.y = clamp(data.y || 0, -1, 1);
+          state.input.fire = !!data.fire;
+          state.input.boost = !!data.boost;
+          if (data.shakeTriggered && data.shakeSeq !== state.input.shakeSeq) {
+            state.input.shakeSeq = data.shakeSeq;
+            triggerTurboBarrelRoll();
+          }
+        }
+      } else if (data.event === 'gesture-data') {
+        updateModeBadge('B');
+        if (data.pointer) {
+          // pointer.x / y are 0..1 (already mirror-flipped on sender)
+          state.input.x = clamp((data.pointer.x - 0.5) * 2.2, -1, 1);
+          state.input.y = clamp((0.5 - data.pointer.y) * 2.2, -1, 1);
+        }
+        state.input.fire = data.gesture === 'Closed_Fist';
+        state.input.boost = (typeof data.pinchDistance === 'number' && data.pinchDistance > 0 && data.pinchDistance < 0.068);
+      }
+    }
+
+    // Mobile Controller receives screen haptic-feedback
+    function handleIncomingScreenPacket(data) {
+      if (!data) return;
+      if (!state.connected) {
+        state.connected = true;
+        updateConnectionUI(true);
+      }
+      if (data.timestamp) {
+        const diff = Math.max(4, Math.min(250, Math.abs(Date.now() - data.timestamp)));
+        state.latencyMs = Math.round(state.latencyMs * 0.7 + diff * 0.3);
+        document.getElementById('ctrl-latency').textContent = `${state.latencyMs} ms`;
+      }
+      if (data.event === 'haptic-feedback' && data.seq && data.seq > state.game.lastReceivedHapticSeq) {
+        state.game.lastReceivedHapticSeq = data.seq;
+        triggerMobileHapticVisual(data.pattern || [50], data.reason || 'ring');
+      }
+    }
+
+    function triggerMobileHapticVisual(pattern, reason) {
+      // Trigger native vibration API if supported
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (e) {}
+      }
+      // Show bright sunlit visual ripple feedback on mobile screen
+      const layer = document.getElementById('haptic-ripple-layer');
+      const ring = document.createElement('div');
+      const colorClass = reason === 'hit'
+        ? 'border-slate-600 shadow-[0_0_35px_rgba(71,85,105,0.45)]'
+        : reason === 'laser'
+          ? 'border-orange-500 shadow-[0_0_30px_rgba(234,88,12,0.5)]'
+          : 'border-amber-400 shadow-[0_0_35px_rgba(245,158,11,0.55)]';
+      ring.className = `haptic-ring w-48 h-48 rounded-full border-4 ${colorClass}`;
+      layer.appendChild(ring);
+      setTimeout(() => ring.remove(), 480);
+    }
+
+    function updateConnectionUI(isConnected) {
+      const bsDot = document.getElementById('bs-conn-dot');
+      const bsText = document.getElementById('bs-conn-text');
+      const ctrlDot = document.getElementById('ctrl-conn-dot');
+      const ctrlText = document.getElementById('ctrl-conn-text');
+
+      if (isConnected) {
+        bsDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]';
+        bsText.textContent = '手機已連線同步';
+        ctrlDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]';
+        ctrlText.textContent = '已連線大螢幕';
+      } else {
+        bsDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+        bsText.textContent = '等待手機連線 / 單機模式';
+        ctrlDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+        ctrlText.textContent = '等待配對...';
+      }
+    }
+
+    function updateModeBadge(mode) {
+      const map = {
+        A: '模式 A：動作感測器',
+        B: '模式 B：AI 視覺手勢',
+        C: '模式 C：觸控 / 鍵盤'
+      };
+      const el = document.getElementById('hud-mode-badge');
+      if (el) el.textContent = map[mode] || map.C;
+    }
+
+    function renderQRCode(roomId) {
+      const box = document.getElementById('qrcode-box');
+      if (!box) return;
+      box.innerHTML = '';
+      const baseUrl = window.location.href.split('?')[0];
+      const controllerUrl = `${baseUrl}?role=controller&room=${roomId}`;
+      try {
+        new QRCode(box, {
+          text: controllerUrl,
+          width: 160,
+          height: 160,
+          colorDark: '#020617',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (e) {
+        box.innerHTML = `<div class="text-xs text-slate-800 p-2 text-center font-mono">${roomId}</div>`;
+      }
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    // =========================================================================
+    // 5. THREE.JS 3D BRIGHT SUNLIT SKY FLIGHT ENGINE (BIG SCREEN)
+    // =========================================================================
+    let scene, camera, renderer;
+    let gliderGroup, propellerRing, leftContrail, rightContrail;
+    let oceanMesh, oceanGridPlanes = [];
+    let islands = [], windmillBlades = [];
+    let clouds = [], windLinesGroup;
+    let rings = [], targets = [], obstacles = [], lasers = [], particles = [];
+    let clock;
+    let threeInitialized = false;
+
+    const FLIGHT_BOUNDS = { x: 11.5, yMin: -4.2, yMax: 6.2 };
+    let jetPos = { x: 0, y: 1.0 };
+    let jetRot = { pitch: 0, roll: 0, yaw: 0 };
+
+    function initThreeJS() {
+      if (threeInitialized) return;
+      const container = document.getElementById('game-canvas-container');
+      if (!container) return;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xbae6fd);
+      scene.fog = new THREE.FogExp2(0xdbeafe, 0.0052);
+
+      const width = container.clientWidth || window.innerWidth;
+      const height = container.clientHeight || window.innerHeight;
+      camera = new THREE.PerspectiveCamera(64, width / height, 0.1, 480);
+      camera.position.set(0, 3.2, 11.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(renderer.domElement);
+
+      // Bright Sky Gradient Dome (#38bdf8 zenith -> #e0f2fe horizon)
+      const skyGeo = new THREE.SphereGeometry(360, 32, 20);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          topColor: { value: new THREE.Color(0x0284c7) },
+          midColor: { value: new THREE.Color(0x38bdf8) },
+          bottomColor: { value: new THREE.Color(0xe0f2fe) }
+        },
+        vertexShader: `
+          varying vec3 vWorldPosition;
+          void main() {
+            vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+            vWorldPosition = worldPosition.xyz;
+            gl_Position = projectionMatrix * viewMatrix * worldPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 midColor;
+          uniform vec3 bottomColor;
+          varying vec3 vWorldPosition;
+          void main() {
+            float h = normalize(vWorldPosition).y;
+            vec3 col = mix(bottomColor, midColor, smoothstep(-0.05, 0.25, h));
+            col = mix(col, topColor, smoothstep(0.25, 0.85, h));
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // Warm Morning Sunlight Illumination
+      const hemiLight = new THREE.HemisphereLight(0x7dd3fc, 0xfffbeb, 1.15);
+      hemiLight.position.set(0, 60, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff3c4, 1.45);
+      sunLight.position.set(24, 48, 22);
+      scene.add(sunLight);
+
+      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.55);
+      fillLight.position.set(-20, 12, -15);
+      scene.add(fillLight);
+
+      // Radiant Golden Sun Disc & Soft Corona on Horizon
+      const sunGeo = new THREE.CircleGeometry(28, 48);
+      const sunMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false });
+      const sunDisc = new THREE.Mesh(sunGeo, sunMat);
+      sunDisc.position.set(36, 46, -260);
+      scene.add(sunDisc);
+
+      const coronaGeo = new THREE.RingGeometry(28, 44, 48);
+      const coronaMat = new THREE.MeshBasicMaterial({
+        color: 0xfde68a,
+        side: THREE.DoubleSide,
+        fog: false,
+        transparent: true,
+        opacity: 0.45
+      });
+      const corona = new THREE.Mesh(coronaGeo, coronaMat);
+      corona.position.set(36, 46, -261);
+      scene.add(corona);
+
+      buildSunlitOceanAndIslands();
+      buildFluffyCloudsAndWindLines();
+      buildAerobaticGlider();
+
+      // Spawn initial waves
+      for (let i = 0; i < 6; i++) spawnRing(-55 - i * 38);
+      for (let i = 0; i < 4; i++) spawnTarget(-75 - i * 52);
+      for (let i = 0; i < 5; i++) spawnObstacle(-90 - i * 44);
+
+      clock = new THREE.Clock();
+      threeInitialized = true;
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      if (!renderer || !camera) return;
+      const container = document.getElementById('game-canvas-container');
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    function buildSunlitOceanAndIslands() {
+      // Sparkling Azure Ocean Surface
+      const seaGeo = new THREE.PlaneGeometry(520, 560, 1, 1);
+      seaGeo.rotateX(-Math.PI / 2);
+      const seaMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.25,
+        roughness: 0.22,
+        metalness: 0.35
+      });
+      oceanMesh = new THREE.Mesh(seaGeo, seaMat);
+      oceanMesh.position.set(0, -8.5, -180);
+      scene.add(oceanMesh);
+
+      // Subtle Sunlit Wave Shimmer Grid
+      for (let i = 0; i < 2; i++) {
+        const grid = new THREE.GridHelper(280, 40, 0xbae6fd, 0x7dd3fc);
+        grid.position.set(0, -8.35, -i * 280);
+        grid.material.opacity = 0.28;
+        grid.material.transparent = true;
+        scene.add(grid);
+        oceanGridPlanes.push(grid);
+      }
+
+      // Sunlit Floating Islands with Windmills on Left & Right Horizon
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0xd97706, flatShading: true, roughness: 0.85 });
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0x10b981, flatShading: true, roughness: 0.65 });
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+      const bladeMat = new THREE.MeshBasicMaterial({ color: 0xea580c, side: THREE.DoubleSide });
+
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const island = new THREE.Group();
+
+        const baseRadius = 7 + Math.random() * 6;
+        const baseGeo = new THREE.ConeGeometry(baseRadius, 11, 6);
+        baseGeo.rotateX(Math.PI);
+        const rock = new THREE.Mesh(baseGeo, rockMat);
+        rock.position.y = -5.5;
+        island.add(rock);
+
+        const topGeo = new THREE.CylinderGeometry(baseRadius * 0.96, baseRadius, 1.4, 6);
+        const grass = new THREE.Mesh(topGeo, grassMat);
+        grass.position.y = 0.5;
+        island.add(grass);
+
+        // Windmill Silhouette on Every Second Island
+        if (i % 2 === 0) {
+          const towerGeo = new THREE.CylinderGeometry(0.45, 0.9, 6.5, 8);
+          const tower = new THREE.Mesh(towerGeo, towerMat);
+          tower.position.set(0, 4.2, 0);
+          island.add(tower);
+
+          const hub = new THREE.Group();
+          hub.position.set(0, 7.1, 0.65);
+          for (let b = 0; b < 4; b++) {
+            const bladeGeo = new THREE.BoxGeometry(0.32, 3.4, 0.08);
+            const blade = new THREE.Mesh(bladeGeo, bladeMat);
+            blade.position.y = 1.6;
+            const pivot = new THREE.Group();
+            pivot.rotation.z = (b * Math.PI) / 2;
+            pivot.add(blade);
+            hub.add(pivot);
+          }
+          island.add(hub);
+          windmillBlades.push(hub);
+        }
+
+        island.position.set(
+          side * (28 + Math.random() * 26),
+          -2 + Math.random() * 8,
+          -i * 32 - 15
+        );
+        scene.add(island);
+        islands.push(island);
+      }
+    }
+
+    function buildFluffyCloudsAndWindLines() {
+      // Fluffy Low-Poly White Clouds
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xf0f9ff,
+        emissiveIntensity: 0.28,
+        flatShading: true,
+        roughness: 0.9
+      });
+      const puffGeo = new THREE.DodecahedronGeometry(1, 1);
+
+      for (let i = 0; i < 26; i++) {
+        const cloud = new THREE.Group();
+        const puffCount = 3 + Math.floor(Math.random() * 3);
+        for (let p = 0; p < puffCount; p++) {
+          const puff = new THREE.Mesh(puffGeo, cloudMat);
+          const s = 1.8 + Math.random() * 2.4;
+          puff.scale.set(s * 1.35, s * 0.85, s);
+          puff.position.set((p - puffCount / 2) * 2.4, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 1.4);
+          cloud.add(puff);
+        }
+        cloud.position.set(
+          (Math.random() - 0.5) * 95,
+          Math.random() * 24 - 3,
+          -Math.random() * 280
+        );
+        scene.add(cloud);
+        clouds.push(cloud);
+      }
+
+      // Crisp White Air-Stream Wind Lines
+      windLinesGroup = new THREE.Group();
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
+      const lineGeo = new THREE.BoxGeometry(0.04, 0.04, 5.5);
+      for (let i = 0; i < 32; i++) {
+        const mesh = new THREE.Mesh(lineGeo, lineMat);
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 8 + Math.random() * 16;
+        mesh.position.set(Math.cos(angle) * dist, Math.sin(angle) * dist + 1, -Math.random() * 120);
+        windLinesGroup.add(mesh);
+      }
+      scene.add(windLinesGroup);
+    }
+
+    function buildAerobaticGlider() {
+      gliderGroup = new THREE.Group();
+
+      // White, Sky-Blue & Coral Aerobatic Glider Palette
+      const pearlWhiteMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        metalness: 0.25,
+        roughness: 0.2
+      });
+      const skyBlueMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        metalness: 0.45,
+        roughness: 0.2
+      });
+      const coralOrangeMat = new THREE.MeshStandardMaterial({
+        color: 0xea580c,
+        emissive: 0xc2410c,
+        emissiveIntensity: 0.2,
+        roughness: 0.25
+      });
+
+      // Streamlined Nose & Fuselage
+      const noseGeo = new THREE.ConeGeometry(0.46, 2.9, 12);
+      noseGeo.rotateX(-Math.PI / 2);
+      const nose = new THREE.Mesh(noseGeo, pearlWhiteMat);
+      nose.position.set(0, 0, -1.25);
+      gliderGroup.add(nose);
+
+      const coreGeo = new THREE.CylinderGeometry(0.46, 0.34, 2.2, 12);
+      coreGeo.rotateX(Math.PI / 2);
+      const core = new THREE.Mesh(coreGeo, pearlWhiteMat);
+      core.position.set(0, 0, 0.7);
+      gliderGroup.add(core);
+
+      // Coral Racing Stripe along Fuselage
+      const stripeGeo = new THREE.BoxGeometry(0.18, 0.14, 2.4);
+      const stripe = new THREE.Mesh(stripeGeo, coralOrangeMat);
+      stripe.position.set(0, 0.26, 0.35);
+      gliderGroup.add(stripe);
+
+      // Tinted Sky-Blue Bubble Canopy
+      const canopyGeo = new THREE.SphereGeometry(0.36, 14, 12);
+      canopyGeo.scale(0.86, 0.58, 2.15);
+      const canopyMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+        metalness: 0.75,
+        roughness: 0.1
+      });
+      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+      canopy.position.set(0, 0.26, -0.2);
+      gliderGroup.add(canopy);
+
+      // Swept Aerobatic Wings (White with Coral Wingtips)
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.lineTo(2.65, -0.95);
+      wingShape.lineTo(2.5, -1.45);
+      wingShape.lineTo(0.25, -1.15);
+      wingShape.closePath();
+
+      const extrudeSettings = { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 };
+      const rightWingGeo = new THREE.ExtrudeGeometry(wingShape, extrudeSettings);
+      rightWingGeo.rotateX(Math.PI / 2);
+      const rightWing = new THREE.Mesh(rightWingGeo, pearlWhiteMat);
+      rightWing.position.set(0.32, 0.02, -0.05);
+      gliderGroup.add(rightWing);
+
+      const leftWing = rightWing.clone();
+      leftWing.scale.x = -1;
+      leftWing.position.x = -0.32;
+      gliderGroup.add(leftWing);
+
+      // Coral-Orange Wingtip Pods
+      const tipGeo = new THREE.BoxGeometry(0.14, 0.12, 0.85);
+      const rTip = new THREE.Mesh(tipGeo, coralOrangeMat);
+      rTip.position.set(2.92, -0.02, 1.15);
+      gliderGroup.add(rTip);
+
+      const lTip = new THREE.Mesh(tipGeo, coralOrangeMat);
+      lTip.position.set(-2.92, -0.02, 1.15);
+      gliderGroup.add(lTip);
+
+      // V-Tail Stabilizers (Sky-Blue & Coral)
+      const finGeo = new THREE.BoxGeometry(0.08, 0.82, 0.95);
+      const rFin = new THREE.Mesh(finGeo, skyBlueMat);
+      rFin.position.set(0.46, 0.36, 1.35);
+      rFin.rotation.z = -0.38;
+      gliderGroup.add(rFin);
+
+      const lFin = new THREE.Mesh(finGeo, skyBlueMat);
+      lFin.position.set(-0.46, 0.36, 1.35);
+      lFin.rotation.z = 0.38;
+      gliderGroup.add(lFin);
+
+      // Spinning Golden-White Aero Propeller / Halo Ring at Tail
+      propellerRing = new THREE.Group();
+      const ringGeo = new THREE.TorusGeometry(0.46, 0.04, 8, 24);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+      propellerRing.add(new THREE.Mesh(ringGeo, ringMat));
+
+      const propBladeGeo = new THREE.BoxGeometry(0.88, 0.07, 0.03);
+      const propBladeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      propellerRing.add(new THREE.Mesh(propBladeGeo, propBladeMat));
+      propellerRing.position.set(0, 0, 1.92);
+      gliderGroup.add(propellerRing);
+
+      // Wingtip White Condensation Trails (Contrails)
+      const trailGeo = new THREE.ConeGeometry(0.09, 3.2, 8);
+      trailGeo.rotateX(Math.PI / 2);
+      const trailMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
+
+      leftContrail = new THREE.Mesh(trailGeo, trailMat);
+      leftContrail.position.set(-2.92, -0.02, 3.1);
+      gliderGroup.add(leftContrail);
+
+      rightContrail = new THREE.Mesh(trailGeo, trailMat);
+      rightContrail.position.set(2.92, -0.02, 3.1);
+      gliderGroup.add(rightContrail);
+
+      gliderGroup.position.set(0, 1.0, 0);
+      scene.add(gliderGroup);
+    }
+
+    // Spawn Bright Gold & Emerald Sunlit Energy Ring
+    function spawnRing(zPos = -210) {
+      const group = new THREE.Group();
+      const torusGeo = new THREE.TorusGeometry(2.65, 0.18, 14, 36);
+      const torusMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.45,
+        metalness: 0.5,
+        roughness: 0.2
+      });
+      group.add(new THREE.Mesh(torusGeo, torusMat));
+
+      const innerGeo = new THREE.TorusGeometry(2.18, 0.07, 10, 32);
+      const innerMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+      group.add(new THREE.Mesh(innerGeo, innerMat));
+
+      group.position.set(
+        (Math.random() - 0.5) * 17,
+        Math.random() * 7.5 - 2.2,
+        zPos
+      );
+      group.userData = { passed: false };
+      scene.add(group);
+      rings.push(group);
+    }
+
+    // Spawn Shootable Floating Sky Balloon Target
+    function spawnTarget(zPos = -220) {
+      const group = new THREE.Group();
+      const balloonGeo = new THREE.SphereGeometry(1.25, 16, 14);
+      balloonGeo.scale(1, 1.22, 1);
+      const balloonMat = new THREE.MeshStandardMaterial({
+        color: 0xea580c,
+        emissive: 0xf97316,
+        emissiveIntensity: 0.25,
+        roughness: 0.25
+      });
+      group.add(new THREE.Mesh(balloonGeo, balloonMat));
+
+      const bandGeo = new THREE.TorusGeometry(1.23, 0.1, 8, 24);
+      bandGeo.rotateX(Math.PI / 2);
+      const bandMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      group.add(new THREE.Mesh(bandGeo, bandMat));
+
+      const basketGeo = new THREE.BoxGeometry(0.55, 0.45, 0.55);
+      const basketMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b });
+      const basket = new THREE.Mesh(basketGeo, basketMat);
+      basket.position.y = -1.75;
+      group.add(basket);
+
+      group.position.set(
+        (Math.random() - 0.5) * 18,
+        Math.random() * 8 - 2.5,
+        zPos
+      );
+      group.userData = { alive: true };
+      scene.add(group);
+      targets.push(group);
+    }
+
+    // Spawn Storm Cloud Obstacle (Avoid)
+    function spawnObstacle(zPos = -230) {
+      const group = new THREE.Group();
+      const stormMat = new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        emissive: 0x1e293b,
+        emissiveIntensity: 0.35,
+        flatShading: true,
+        roughness: 0.9
+      });
+      const puffGeo = new THREE.DodecahedronGeometry(1.15, 0);
+      [
+        [0, 0, 0, 1.15],
+        [-0.95, -0.2, 0.2, 0.85],
+        [0.95, -0.2, -0.2, 0.85],
+        [0, 0.55, 0, 0.8]
+      ].forEach(([px, py, pz, sc]) => {
+        const m = new THREE.Mesh(puffGeo, stormMat);
+        m.position.set(px, py, pz);
+        m.scale.setScalar(sc);
+        group.add(m);
+      });
+
+      // Amber Lightning Core inside Storm Cloud
+      const boltGeo = new THREE.OctahedronGeometry(0.55, 0);
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const bolt = new THREE.Mesh(boltGeo, boltMat);
+      bolt.position.y = -0.65;
+      group.add(bolt);
+
+      group.position.set(
+        (Math.random() - 0.5) * 18,
+        Math.random() * 7.5 - 2.5,
+        zPos
+      );
+      group.userData = { hit: false };
+      scene.add(group);
+      obstacles.push(group);
+    }
+
+    // Fire Twin Sunlit Light-Pulse Bolts
+    function fireLasers() {
+      const now = performance.now();
+      if (now - state.game.lastFireTime < 155) return;
+      state.game.lastFireTime = now;
+
+      SFX.playLaser();
+      if (state.connected) sendHapticFeedback([25], 'laser');
+
+      const boltGeo = new THREE.CylinderGeometry(0.1, 0.1, 3.6, 8);
+      boltGeo.rotateX(Math.PI / 2);
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+
+      [-1.15, 1.15].forEach((offsetX) => {
+        const bolt = new THREE.Mesh(boltGeo, boltMat);
+        bolt.position.set(gliderGroup.position.x + offsetX, gliderGroup.position.y - 0.08, gliderGroup.position.z - 1.4);
+        scene.add(bolt);
+        lasers.push(bolt);
+      });
+    }
+
+    function triggerTurboBarrelRoll() {
+      state.game.boostTimer = 1.6;
+      state.game.barrelRollTimer = 0.75;
+      SFX.playBoost();
+      showFlightBanner('☀️ SUNBURST BARREL ROLL!', 'sky');
+      if (state.connected) sendHapticFeedback([40, 30, 60], 'ring');
+    }
+
+    function spawnExplosion(pos, colorHex = 0xf59e0b, count = 18) {
+      const geo = new THREE.OctahedronGeometry(0.28, 0);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        p.position.copy(pos);
+        p.userData = {
+          vx: (Math.random() - 0.5) * 0.72,
+          vy: (Math.random() - 0.5) * 0.72,
+          vz: (Math.random() - 0.5) * 0.72,
+          life: 1.0
+        };
+        scene.add(p);
+        particles.push(p);
+      }
+    }
+
+    let bannerTimeout = null;
+    function showFlightBanner(text, tone = 'sky') {
+      const el = document.getElementById('flight-banner');
+      const txt = document.getElementById('flight-banner-text');
+      if (!el || !txt) return;
+      txt.textContent = text;
+      txt.className = tone === 'coral'
+        ? 'px-5 py-1.5 rounded-full bg-white/95 backdrop-blur-md shadow-lg border border-orange-200 font-display font-black text-xl sm:text-2xl tracking-wider text-orange-600'
+        : tone === 'storm'
+          ? 'px-5 py-1.5 rounded-full bg-slate-900/95 backdrop-blur-md shadow-lg border border-amber-400 font-display font-black text-xl sm:text-2xl tracking-wider text-amber-300'
+          : 'px-5 py-1.5 rounded-full bg-white/95 backdrop-blur-md shadow-lg border border-sky-200 font-display font-black text-xl sm:text-2xl tracking-wider text-sky-700';
+      el.style.opacity = '1';
+      el.style.transform = 'translate(-50%, 0px)';
+      clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translate(-50%, -10px)';
+      }, 950);
+    }
+
+    function updateScoreHUD() {
+      document.getElementById('hud-score').textContent = state.game.score.toLocaleString();
+      document.getElementById('hud-combo').textContent = `x${state.game.combo}`;
+    }
+
+    // Main 60FPS Render & Game Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      if (state.role !== 'bigscreen' || !threeInitialized) return;
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // 1. Combine Remote / Local Touch / Keyboard Inputs
+      let targetInputX = state.input.x;
+      let targetInputY = state.input.y;
+      if (state.keys.left) targetInputX = -1;
+      if (state.keys.right) targetInputX = 1;
+      if (state.keys.up) targetInputY = 1;
+      if (state.keys.down) targetInputY = -1;
+
+      const isBoosting = state.input.boost || state.keys.boost || state.game.boostTimer > 0;
+      const isFiring = state.input.fire || state.keys.fire;
+
+      if (state.game.boostTimer > 0) state.game.boostTimer -= dt;
+      if (state.game.barrelRollTimer > 0) state.game.barrelRollTimer -= dt;
+
+      // 2. Smooth Lerp for Speed, FOV, Position, Pitch & Roll (Spec 4.3 Smoothing)
+      const desiredSpeed = isBoosting ? 2.15 : state.game.baseSpeed;
+      state.game.currentSpeed = lerp(state.game.currentSpeed, desiredSpeed, dt * 4.5);
+      const speedDelta = state.game.currentSpeed * 62 * dt;
+
+      const targetFov = isBoosting ? 78 : 64;
+      camera.fov = lerp(camera.fov, targetFov, dt * 5);
+      camera.updateProjectionMatrix();
+
+      const kmh = Math.round(state.game.currentSpeed * 420);
+      const speedEl = document.getElementById('hud-speed');
+      if (speedEl) speedEl.textContent = kmh;
+
+      const targetX = clamp(targetInputX * FLIGHT_BOUNDS.x, -FLIGHT_BOUNDS.x, FLIGHT_BOUNDS.x);
+      const targetY = clamp(1.0 + targetInputY * 5.0, FLIGHT_BOUNDS.yMin, FLIGHT_BOUNDS.yMax);
+
+      jetPos.x = lerp(jetPos.x, targetX, dt * 7.5);
+      jetPos.y = lerp(jetPos.y, targetY, dt * 7.5);
+
+      const desiredRoll = -targetInputX * 0.72;
+      const desiredPitch = targetInputY * 0.36;
+      jetRot.roll = lerp(jetRot.roll, desiredRoll, dt * 8.0);
+      jetRot.pitch = lerp(jetRot.pitch, desiredPitch, dt * 8.0);
+
+      let extraRoll = 0;
+      if (state.game.barrelRollTimer > 0) {
+        extraRoll = (1 - state.game.barrelRollTimer / 0.75) * Math.PI * 2;
+      }
+
+      gliderGroup.position.set(jetPos.x, jetPos.y, 0);
+      gliderGroup.rotation.set(jetRot.pitch, -targetInputX * 0.14, jetRot.roll + extraRoll);
+
+      // Propeller Spin & Wingtip Contrails Animation
+      if (propellerRing) propellerRing.rotation.z += dt * (isBoosting ? 36 : 20);
+      const trailScale = (isBoosting ? 1.85 : 1.0) + Math.sin(performance.now() * 0.03) * 0.15;
+      leftContrail.scale.set(1, trailScale, 1);
+      rightContrail.scale.set(1, trailScale, 1);
+      leftContrail.material.opacity = isBoosting ? 0.92 : 0.62;
+      rightContrail.material.opacity = isBoosting ? 0.92 : 0.62;
+
+      // Camera subtle follow + screen shake
+      let shakeX = 0, shakeY = 0;
+      if (state.game.screenShake > 0) {
+        state.game.screenShake = Math.max(0, state.game.screenShake - dt * 2.5);
+        shakeX = (Math.random() - 0.5) * state.game.screenShake * 1.4;
+        shakeY = (Math.random() - 0.5) * state.game.screenShake * 1.4;
+      }
+      camera.position.x = lerp(camera.position.x, jetPos.x * 0.55, dt * 4) + shakeX;
+      camera.position.y = lerp(camera.position.y, jetPos.y * 0.45 + 2.6, dt * 4) + shakeY;
+      camera.lookAt(jetPos.x * 0.35, jetPos.y * 0.35, -35);
+
+      // Update Crosshair HUD Position
+      const crosshair = document.getElementById('crosshair-hud');
+      if (crosshair) {
+        const screenX = 50 + (jetPos.x / FLIGHT_BOUNDS.x) * 32;
+        const screenY = 50 - ((jetPos.y - 1.0) / 5.2) * 28;
+        crosshair.style.left = `${clamp(screenX, 12, 88)}%`;
+        crosshair.style.top = `${clamp(screenY, 15, 85)}%`;
+      }
+
+      if (isFiring) fireLasers();
+
+      // 3. Scroll Sunlit Environment
+      oceanGridPlanes.forEach((g) => {
+        g.position.z += speedDelta;
+        if (g.position.z >= 280) g.position.z -= 560;
+      });
+      islands.forEach((isl) => {
+        isl.position.z += speedDelta * 0.85;
+        if (isl.position.z > 30) isl.position.z -= 448;
+      });
+      windmillBlades.forEach((hub) => {
+        hub.rotation.z += dt * 1.8;
+      });
+      clouds.forEach((c) => {
+        c.position.z += speedDelta * 0.65;
+        if (c.position.z > 25) {
+          c.position.z = -280 - Math.random() * 40;
+          c.position.x = (Math.random() - 0.5) * 95;
+        }
+      });
+      windLinesGroup.children.forEach((line) => {
+        line.position.z += speedDelta * (isBoosting ? 2.4 : 1.15);
+        line.material.opacity = isBoosting ? 0.78 : 0.32;
+        if (line.position.z > 15) line.position.z = -120;
+      });
+
+      // 4. Update Sunlit Rings (With Magnetic Hitbox Attraction - Spec 5.3)
+      let magneticLocked = false;
+      rings.forEach((ring) => {
+        ring.position.z += speedDelta;
+        ring.rotation.z += dt * 1.2;
+
+        const dx = ring.position.x - jetPos.x;
+        const dy = ring.position.y - jetPos.y;
+        const distXY = Math.hypot(dx, dy);
+
+        if (!ring.userData.passed && ring.position.z > -32 && ring.position.z < 2 && distXY < 4.5) {
+          magneticLocked = true;
+          jetPos.x = lerp(jetPos.x, ring.position.x, dt * 1.7);
+          jetPos.y = lerp(jetPos.y, ring.position.y, dt * 1.7);
+        }
+
+        if (!ring.userData.passed && ring.position.z >= -1.2 && ring.position.z <= 2.4 && distXY < 3.9) {
+          ring.userData.passed = true;
+          state.game.combo = Math.min(state.game.combo + 1, 12);
+          const pts = 100 * state.game.combo;
+          state.game.score += pts;
+          updateScoreHUD();
+          SFX.playRing(state.game.combo);
+          spawnExplosion(ring.position, 0xf59e0b, 18);
+          showFlightBanner(`SOLAR RING +${pts} (x${state.game.combo})`, 'sky');
+          if (state.connected) sendHapticFeedback([50], 'ring');
+          ring.visible = false;
+        }
+
+        if (ring.position.z > 14) {
+          ring.position.set((Math.random() - 0.5) * 17, Math.random() * 7.5 - 2.2, -210 - Math.random() * 35);
+          ring.userData.passed = false;
+          ring.visible = true;
+        }
+      });
+
+      // 5. Update Floating Sky Balloon Targets
+      targets.forEach((t) => {
+        t.position.z += speedDelta * 0.92;
+        t.position.y += Math.sin(performance.now() * 0.004 + t.position.z) * 0.015;
+        t.rotation.y += dt * 1.1;
+
+        if (t.userData.alive && t.position.z > -70 && t.position.z < -4) {
+          const dxy = Math.hypot(t.position.x - jetPos.x, t.position.y - jetPos.y);
+          if (dxy < 3.9) magneticLocked = true;
+        }
+
+        if (t.position.z > 14) {
+          t.position.set((Math.random() - 0.5) * 18, Math.random() * 8 - 2.5, -220 - Math.random() * 45);
+          t.userData.alive = true;
+          t.visible = true;
+        }
+      });
+
+      const magBadge = document.getElementById('magnetic-badge');
+      if (magBadge) magBadge.classList.toggle('hidden', !magneticLocked);
+
+      // 6. Update Light-Pulse Bolts & Balloon Hit Detection
+      for (let i = lasers.length - 1; i >= 0; i--) {
+        const bolt = lasers[i];
+        bolt.position.z -= 165 * dt;
+
+        let hit = false;
+        for (const t of targets) {
+          if (!t.userData.alive) continue;
+          const dist = bolt.position.distanceTo(t.position);
+          if (dist < 3.5) {
+            t.userData.alive = false;
+            t.visible = false;
+            hit = true;
+            state.game.score += 150 * state.game.combo;
+            updateScoreHUD();
+            SFX.playTargetHit();
+            spawnExplosion(t.position, 0xea580c, 22);
+            showFlightBanner(`SKY BALLOON +${150 * state.game.combo}`, 'coral');
+            if (state.connected) sendHapticFeedback([45], 'ring');
+            break;
+          }
+        }
+
+        if (hit || bolt.position.z < -230) {
+          scene.remove(bolt);
+          lasers.splice(i, 1);
+        }
+      }
+
+      // 7. Update Storm Cloud Obstacles
+      obstacles.forEach((obs) => {
+        obs.position.z += speedDelta * 1.05;
+        obs.rotation.y += dt * 0.5;
+
+        if (!obs.userData.hit && obs.position.z > -1.8 && obs.position.z < 2.2) {
+          const dist = Math.hypot(obs.position.x - jetPos.x, obs.position.y - jetPos.y);
+          if (dist < 2.3 && state.game.barrelRollTimer <= 0) {
+            obs.userData.hit = true;
+            obs.visible = false;
+            state.game.combo = 1;
+            state.game.score = Math.max(0, state.game.score - 100);
+            state.game.screenShake = 1.0;
+            updateScoreHUD();
+            SFX.playCrash();
+            spawnExplosion(obs.position, 0x475569, 24);
+            showFlightBanner('⚡ 誤入雷雨雲！COMBO 重置', 'storm');
+
+            const flash = document.getElementById('screen-flash');
+            flash.classList.remove('flash-storm');
+            void flash.offsetWidth;
+            flash.classList.add('flash-storm');
+
+            if (state.connected) sendHapticFeedback([80, 40, 80], 'hit');
+          }
+        }
+
+        if (obs.position.z > 14) {
+          obs.position.set((Math.random() - 0.5) * 18, Math.random() * 7.5 - 2.5, -230 - Math.random() * 50);
+          obs.userData.hit = false;
+          obs.visible = true;
+        }
+      });
+
+      // 8. Update Sunlit Sparkle Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.position.x += p.userData.vx;
+        p.position.y += p.userData.vy;
+        p.position.z += p.userData.vz;
+        p.userData.life -= dt * 2.1;
+        p.scale.setScalar(Math.max(0.01, p.userData.life));
+        if (p.userData.life <= 0) {
+          scene.remove(p);
+          particles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 6. MODE A: DEVICE MOTION & ORIENTATION (WITH iOS 13+ PERMISSION)
+    // =========================================================================
+    let motionListenersAttached = false;
+
+    async function enableMotionSensors(isLocal = false) {
+      try {
+        // Spec 5.1: iOS 13+ explicit permission inside click handler
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== 'granted') {
+            showToast('未取得方向感測器權限', 'error');
+            return;
+          }
+        }
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          const perm2 = await DeviceMotionEvent.requestPermission();
+          if (perm2 !== 'granted') {
+            showToast('未取得加速度感測器權限', 'warn');
+          }
+        }
+
+        if (!motionListenersAttached) {
+          window.addEventListener('deviceorientation', handleDeviceOrientation);
+          window.addEventListener('devicemotion', handleDeviceMotion);
+          motionListenersAttached = true;
+        }
+
+        state.motion.enabled = true;
+        recenterMotion();
+        showToast('✅ 體感感測器已啟用！左右傾斜即可飛行', 'success');
+
+        const btn = document.getElementById('btn-ctrl-enable-motion');
+        if (btn && !isLocal) {
+          btn.textContent = '✅ 體感感測運作中（點擊重新校正）';
+          btn.classList.replace('from-cyan-500', 'from-emerald-500');
+        }
+      } catch (err) {
+        console.error('Motion permission error:', err);
+        showToast('此裝置不支援體感或需透過 HTTPS 開啟', 'error');
+      }
+    }
+
+    function recenterMotion() {
+      state.motion.zeroBeta = state.motion.lastBeta;
+      state.motion.zeroGamma = state.motion.lastGamma;
+      showToast('🎯 已完成一鍵置中校正', 'info');
+    }
+
+    function handleDeviceOrientation(ev) {
+      if (ev.beta === null || ev.gamma === null) return;
+      state.motion.lastBeta = ev.beta;
+      state.motion.lastGamma = ev.gamma;
+
+      const relBeta = Number((ev.beta - state.motion.zeroBeta).toFixed(1));
+      const relGamma = Number((ev.gamma - state.motion.zeroGamma).toFixed(1));
+
+      // Update UI Readouts
+      const bEl = document.getElementById('ctrl-beta-val');
+      const gEl = document.getElementById('ctrl-gamma-val');
+      const hBar = document.getElementById('ctrl-horizon-bar');
+      if (bEl) bEl.textContent = `PITCH: ${relBeta}°`;
+      if (gEl) gEl.textContent = `ROLL: ${relGamma}°`;
+      if (hBar) {
+        const tiltDeg = clamp(relGamma, -45, 45);
+        const shiftY = clamp(relBeta * 0.4, -18, 18);
+        hBar.style.transform = `translateY(${shiftY}px) rotate(${tiltDeg}deg)`;
+      }
+
+      const localRead = document.getElementById('local-motion-readout');
+      if (localRead) localRead.textContent = `Beta: ${relBeta}° | Gamma: ${relGamma}°`;
+
+      // Route to Controller Sync or Local Big Screen
+      if (state.role === 'controller' && state.activeMode === 'A') {
+        sendControllerPacket({
+          event: 'sensor-data',
+          type: 'orientation',
+          beta: relBeta,
+          gamma: relGamma,
+          fire: state.motion.fireHeld,
+          shakeTriggered: false,
+          timestamp: Date.now()
+        });
+      } else if (state.role === 'bigscreen' && state.activeMode === 'A') {
+        state.input.x = clamp(relGamma / 32, -1, 1);
+        state.input.y = clamp(-relBeta / 28, -1, 1);
+      }
+    }
+
+    let localShakeCounter = 0;
+    function handleDeviceMotion(ev) {
+      const acc = ev.acceleration || ev.accelerationIncludingGravity;
+      if (!acc) return;
+      const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+      const effectiveAcc = ev.acceleration ? mag : Math.max(0, mag - 9.8);
+
+      const shakeEl = document.getElementById('ctrl-shake-val');
+      if (shakeEl) shakeEl.textContent = `ACC: ${effectiveAcc.toFixed(1)} m/s²`;
+
+      // Spec 3.1: Threshold Acceleration > 15 m/s²
+      const now = performance.now();
+      if (effectiveAcc > 15 && now - state.motion.lastShakeTime > 1200) {
+        state.motion.lastShakeTime = now;
+        localShakeCounter++;
+
+        if (state.role === 'controller' && state.activeMode === 'A') {
+          sendControllerPacket({
+            event: 'sensor-data',
+            type: 'orientation',
+            beta: Number((state.motion.lastBeta - state.motion.zeroBeta).toFixed(1)),
+            gamma: Number((state.motion.lastGamma - state.motion.zeroGamma).toFixed(1)),
+            fire: state.motion.fireHeld,
+            shakeTriggered: true,
+            shakeSeq: localShakeCounter,
+            timestamp: Date.now()
+          }, true);
+          triggerMobileHapticVisual([40, 30, 60], 'ring');
+        } else if (state.role === 'bigscreen' && state.activeMode === 'A') {
+          triggerTurboBarrelRoll();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. MODE B: CAMERA AI VISION (MEDIAPIPE HAND LANDMARKER - BRIGHT CANVAS)
+    // =========================================================================
+    let handLandmarker = null;
+    let camStream = null;
+    let camRunning = false;
+    let activeCamContext = null; // 'ctrl' | 'local'
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],[0,17]
+    ];
+
+    async function loadMediaPipeHandLandmarker() {
+      if (handLandmarker) return handLandmarker;
+      showToast('⏳ 正在載入 Google MediaPipe 手部辨識模型...', 'info');
+      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      const filesetResolver = await vision.FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+      try {
+        handLandmarker = await vision.HandLandmarker.createFromOptions(filesetResolver, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            delegate: 'GPU'
+          },
+          runningMode: 'VIDEO',
+          numHands: 1
+        });
+      } catch (gpuErr) {
+        // Fallback to CPU delegate
+        handLandmarker = await vision.HandLandmarker.createFromOptions(filesetResolver, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            delegate: 'CPU'
+          },
+          runningMode: 'VIDEO',
+          numHands: 1
+        });
+      }
+      return handLandmarker;
+    }
+
+    async function startCameraVision(target) {
+      stopCameraVision();
+      activeCamContext = target; // 'ctrl' or 'local'
+
+      const videoEl = document.getElementById(target === 'ctrl' ? 'ctrl-cam-video' : 'local-cam-video');
+      const canvasEl = document.getElementById(target === 'ctrl' ? 'ctrl-cam-canvas' : 'local-cam-canvas');
+      const overlayEl = document.getElementById(target === 'ctrl' ? 'ctrl-cam-overlay' : 'local-cam-placeholder');
+      const stopBtn = document.getElementById(target === 'ctrl' ? 'btn-ctrl-stop-cam' : 'btn-local-stop-cam');
+
+      try {
+        await loadMediaPipeHandLandmarker();
+
+        // Spec 5.2: Force 320x240 resolution & facingMode: 'user'
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: 'user',
+            width: { ideal: 320, max: 640 },
+            height: { ideal: 240, max: 480 }
+          },
+          audio: false
+        });
+
+        videoEl.srcObject = camStream;
+        await videoEl.play();
+
+        canvasEl.width = 320;
+        canvasEl.height = 240;
+
+        if (overlayEl) overlayEl.classList.add('hidden');
+        if (stopBtn) stopBtn.classList.remove('hidden');
+
+        camRunning = true;
+        showToast('🖐️ AI 視覺手勢已啟動（僅繪製骨架，不錄影）', 'success');
+        detectHandsLoop(videoEl, canvasEl);
+      } catch (err) {
+        console.error('Camera / MediaPipe error:', err);
+        showToast('無法啟用前鏡頭或載入 AI 模型，請確認 HTTPS 與相機權限', 'error');
+      }
+    }
+
+    function stopCameraVision() {
+      camRunning = false;
+      if (camStream) {
+        camStream.getTracks().forEach((t) => t.stop());
+        camStream = null;
+      }
+      ['ctrl', 'local'].forEach((prefix) => {
+        const ov = document.getElementById(prefix === 'ctrl' ? 'ctrl-cam-overlay' : 'local-cam-placeholder');
+        const sb = document.getElementById(prefix === 'ctrl' ? 'btn-ctrl-stop-cam' : 'btn-local-stop-cam');
+        if (ov) ov.classList.remove('hidden');
+        if (sb) sb.classList.add('hidden');
+      });
+    }
+
+    function detectHandsLoop(videoEl, canvasEl) {
+      if (!camRunning) return;
+      requestAnimationFrame(() => detectHandsLoop(videoEl, canvasEl));
+
+      if (!handLandmarker || videoEl.readyState < 2) return;
+
+      const ctx = canvasEl.getContext('2d');
+      const w = canvasEl.width;
+      const h = canvasEl.height;
+
+      // Spec 5.1: Clean Bright White Background ONLY (no real face preview)
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle sky-blue radar grid
+      ctx.strokeStyle = 'rgba(2, 132, 199, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+      ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      const results = handLandmarker.detectForVideo(videoEl, performance.now());
+      if (results.landmarks && results.landmarks.length > 0) {
+        const lm = results.landmarks[0];
+
+        // Spec 5.2: Mirror flip X axis (1 - x)
+        const mirrored = lm.map((pt) => ({ x: 1 - pt.x, y: pt.y, z: pt.z }));
+
+        // Draw Sky-Blue Skeleton Connections
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 2.6;
+        HAND_CONNECTIONS.forEach(([a, b]) => {
+          ctx.beginPath();
+          ctx.moveTo(mirrored[a].x * w, mirrored[a].y * h);
+          ctx.lineTo(mirrored[b].x * w, mirrored[b].y * h);
+          ctx.stroke();
+        });
+
+        // Draw 21 Coral-Orange & Warm Gold Landmarks
+        mirrored.forEach((pt, idx) => {
+          ctx.fillStyle = (idx === 4 || idx === 8) ? '#f59e0b' : '#ea580c';
+          ctx.beginPath();
+          ctx.arc(pt.x * w, pt.y * h, (idx === 4 || idx === 8) ? 4.8 : 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Palm center (Landmark #9 Middle Finger MCP)
+        const pointerX = Number(mirrored[9].x.toFixed(3));
+        const pointerY = Number(mirrored[9].y.toFixed(3));
+
+        // Pinch Distance between Thumb Tip (#4) and Index Tip (#8)
+        const pinchDist = Number(Math.hypot(mirrored[4].x - mirrored[8].x, mirrored[4].y - mirrored[8].y).toFixed(3));
+
+        // Closed Fist Detection
+        const palmScale = Math.hypot(mirrored[0].x - mirrored[9].x, mirrored[0].y - mirrored[9].y) || 0.1;
+        const tips = [8, 12, 16, 20];
+        let avgTipRatio = 0;
+        tips.forEach((idx) => {
+          avgTipRatio += Math.hypot(mirrored[idx].x - mirrored[0].x, mirrored[idx].y - mirrored[0].y) / palmScale;
+        });
+        avgTipRatio /= tips.length;
+
+        let gesture = 'Open_Palm';
+        if (avgTipRatio < 1.08) {
+          gesture = 'Closed_Fist';
+        } else if (pinchDist < 0.068) {
+          gesture = 'Air_Pinch_Boost';
+        }
+
+        // Draw Pointer Reticle
+        ctx.strokeStyle = gesture === 'Closed_Fist' ? '#ea580c' : gesture === 'Air_Pinch_Boost' ? '#f59e0b' : '#0284c7';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(pointerX * w, pointerY * h, 10, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Update Telemetry Labels
+        if (activeCamContext === 'ctrl') {
+          document.getElementById('ctrl-gesture-name').textContent = gesture;
+          document.getElementById('ctrl-pinch-val').textContent = pinchDist.toFixed(3);
+
+          sendControllerPacket({
+            event: 'gesture-data',
+            gesture,
+            pointer: { x: pointerX, y: pointerY },
+            pinchDistance: pinchDist,
+            timestamp: Date.now()
+          });
+        } else {
+          document.getElementById('local-gesture-label').textContent = `${gesture} (Pinch: ${pinchDist.toFixed(2)})`;
+          state.input.x = clamp((pointerX - 0.5) * 2.2, -1, 1);
+          state.input.y = clamp((0.5 - pointerY) * 2.2, -1, 1);
+          state.input.fire = gesture === 'Closed_Fist';
+          state.input.boost = pinchDist < 0.068;
+        }
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('請將手掌置於鏡頭前方...', w / 2, h / 2);
+      }
+    }
+
+    // =========================================================================
+    // 8. MODE C: VIRTUAL FLIGHT JOYSTICK & TOUCH CONTROLS
+    // =========================================================================
+    function setupVirtualJoystick(baseId, knobId, onMove) {
+      const base = document.getElementById(baseId);
+      const knob = document.getElementById(knobId);
+      if (!base || !knob) return;
+
+      let activePointerId = null;
+
+      function updateFromClient(clientX, clientY) {
+        const rect = base.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
+        // Normalize: right = +1, up = +1
+        onMove(Number((dx / maxR).toFixed(3)), Number((-dy / maxR).toFixed(3)));
+      }
+
+      function resetKnob() {
+        activePointerId = null;
+        knob.style.transform = 'translate(0px, 0px)';
+        onMove(0, 0);
+      }
+
+      base.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        base.setPointerCapture(e.pointerId);
+        updateFromClient(e.clientX, e.clientY);
+      });
+
+      base.addEventListener('pointermove', (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        updateFromClient(e.clientX, e.clientY);
+      });
+
+      base.addEventListener('pointerup', (e) => {
+        if (activePointerId === e.pointerId) resetKnob();
+      });
+      base.addEventListener('pointercancel', resetKnob);
+    }
+
+    function bindHoldButton(elId, onChange) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const start = (e) => { e.preventDefault(); onChange(true); };
+      const end = (e) => { e.preventDefault(); onChange(false); };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointerleave', end);
+      el.addEventListener('pointercancel', end);
+    }
+
+    // Controller Mode C State
+    const ctrlTouch = { x: 0, y: 0, fire: false, boost: false };
+    function emitCtrlTouchPacket(shake = false) {
+      if (state.role !== 'controller' || state.activeMode !== 'C') return;
+      if (shake) localShakeCounter++;
+      sendControllerPacket({
+        event: 'sensor-data',
+        type: 'touch-pad',
+        x: ctrlTouch.x,
+        y: ctrlTouch.y,
+        fire: ctrlTouch.fire,
+        boost: ctrlTouch.boost,
+        shakeTriggered: shake,
+        shakeSeq: localShakeCounter,
+        timestamp: Date.now()
+      }, shake);
+    }
+
+    // Continuous heartbeat for controller touch mode when holding fire/boost or moving
+    setInterval(() => {
+      if (state.role === 'controller' && state.activeMode === 'C') {
+        if (ctrlTouch.x !== 0 || ctrlTouch.y !== 0 || ctrlTouch.fire || ctrlTouch.boost) {
+          emitCtrlTouchPacket(false);
+        }
+      }
+    }, 33);
+
+    // =========================================================================
+    // 9. UI EVENT BINDINGS & ROLE / MODE SWITCHING
+    // =========================================================================
+    function setRole(role) {
+      state.role = role;
+      stopCameraVision();
+
+      const bsView = document.getElementById('bigscreen-view');
+      const ctrlView = document.getElementById('controller-view');
+
+      if (role === 'controller') {
+        bsView.classList.add('hidden');
+        ctrlView.classList.remove('hidden');
+        setControllerMode(state.activeMode);
+        bindRoomSync(state.roomId);
+      } else {
+        ctrlView.classList.add('hidden');
+        bsView.classList.remove('hidden');
+        initThreeJS();
+        onWindowResize();
+        bindRoomSync(state.roomId);
+      }
+    }
+
+    function setControllerMode(mode) {
+      state.activeMode = mode;
+      if (mode !== 'B') stopCameraVision();
+
+      // Update Bright Daylight Tab Styles
+      document.querySelectorAll('.ctrl-mode-tab').forEach((btn) => {
+        const active = btn.dataset.ctrlMode === mode;
+        btn.className = active
+          ? 'ctrl-mode-tab py-2.5 rounded-xl text-xs font-bold transition-all bg-white text-sky-700 shadow-sm'
+          : 'ctrl-mode-tab py-2.5 rounded-xl text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
+      });
+
+      ['A', 'B', 'C'].forEach((m) => {
+        document.getElementById(`ctrl-panel-${m}`).classList.toggle('hidden', m !== mode);
+      });
+
+      // Notify big screen of mode switch
+      sendControllerPacket({
+        event: 'join-room',
+        sessionId: state.roomId,
+        mode,
+        timestamp: Date.now()
+      }, true);
+    }
+
+    function setLocalTestMode(mode) {
+      state.activeMode = mode;
+      updateModeBadge(mode);
+      if (mode !== 'B') stopCameraVision();
+
+      document.querySelectorAll('.local-mode-tab').forEach((btn) => {
+        const active = btn.dataset.localMode === mode;
+        btn.className = active
+          ? 'local-mode-tab py-1.5 rounded-lg text-[11px] font-bold bg-white text-sky-700 shadow-sm'
+          : 'local-mode-tab py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900';
+      });
+
+      ['A', 'B', 'C'].forEach((m) => {
+        document.getElementById(`local-mode-${m}-ui`).classList.toggle('hidden', m !== mode);
+      });
+    }
+
+    function bindAllUI() {
+      // Big Screen Top Bar
+      document.getElementById('btn-toggle-qr').addEventListener('click', () => {
+        document.getElementById('pairing-modal').classList.toggle('hidden');
+      });
+      document.getElementById('btn-close-qr').addEventListener('click', () => {
+        document.getElementById('pairing-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-start-solo').addEventListener('click', () => {
+        SFX.init();
+        document.getElementById('pairing-modal').classList.add('hidden');
+        document.getElementById('local-test-panel').classList.remove('hidden');
+        showToast('🚀 已啟動單機測試模式！可使用搖桿、鍵盤或鏡頭', 'success');
+      });
+      document.getElementById('btn-copy-link').addEventListener('click', () => {
+        const baseUrl = window.location.href.split('?')[0];
+        copyTextToClipboard(`${baseUrl}?role=controller&room=${state.roomId}`);
+      });
+      document.getElementById('btn-toggle-local-test').addEventListener('click', () => {
+        document.getElementById('local-test-panel').classList.toggle('hidden');
+      });
+      document.getElementById('btn-close-local-test').addEventListener('click', () => {
+        document.getElementById('local-test-panel').classList.add('hidden');
+      });
+      document.getElementById('btn-switch-to-controller').addEventListener('click', () => {
+        setRole('controller');
+      });
+      document.getElementById('btn-switch-to-bigscreen').addEventListener('click', () => {
+        setRole('bigscreen');
+      });
+      document.getElementById('btn-toggle-mute').addEventListener('click', (e) => {
+        state.muted = !state.muted;
+        e.currentTarget.textContent = state.muted ? '🔇' : '🔊';
+      });
+
+      // Local Test Panel Tabs & Controls
+      document.querySelectorAll('.local-mode-tab').forEach((btn) => {
+        btn.addEventListener('click', () => setLocalTestMode(btn.dataset.localMode));
+      });
+      setupVirtualJoystick('local-joystick-base', 'local-joystick-knob', (x, y) => {
+        state.input.x = x;
+        state.input.y = y;
+      });
+      bindHoldButton('local-btn-fire', (pressed) => { state.input.fire = pressed; });
+      bindHoldButton('local-btn-boost', (pressed) => { state.input.boost = pressed; });
+      document.getElementById('local-btn-shake').addEventListener('click', () => {
+        SFX.init();
+        triggerTurboBarrelRoll();
+      });
+      document.getElementById('btn-local-start-cam').addEventListener('click', () => startCameraVision('local'));
+      document.getElementById('btn-local-stop-cam').addEventListener('click', stopCameraVision);
+      document.getElementById('btn-local-enable-motion').addEventListener('click', () => enableMotionSensors(true));
+      document.getElementById('btn-local-recenter').addEventListener('click', recenterMotion);
+
+      // Mobile Controller Header & Tabs
+      document.querySelectorAll('.ctrl-mode-tab').forEach((btn) => {
+        btn.addEventListener('click', () => setControllerMode(btn.dataset.ctrlMode));
+      });
+      document.getElementById('btn-ctrl-debug-toggle').addEventListener('click', () => {
+        document.getElementById('ctrl-json-drawer').classList.toggle('hidden');
+      });
+      document.getElementById('btn-ctrl-join-manual').addEventListener('click', () => {
+        document.getElementById('input-room-code').value = state.roomId;
+        document.getElementById('ctrl-room-modal').classList.remove('hidden');
+      });
+      document.getElementById('btn-cancel-room').addEventListener('click', () => {
+        document.getElementById('ctrl-room-modal').classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-room').addEventListener('click', () => {
+        const val = document.getElementById('input-room-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+        if (val.length < 4) {
+          showToast('請輸入 4 碼房間代碼', 'warn');
+          return;
+        }
+        document.getElementById('ctrl-room-modal').classList.add('hidden');
+        state.connected = false;
+        updateConnectionUI(false);
+        bindRoomSync(val);
+        showToast(`正在連線至房間 ${val}...`, 'info');
+      });
+
+      // Mobile Controller Mode A Controls
+      document.getElementById('btn-ctrl-enable-motion').addEventListener('click', () => enableMotionSensors(false));
+      document.getElementById('btn-ctrl-recenter').addEventListener('click', recenterMotion);
+      bindHoldButton('ctrl-motion-fire-btn', (pressed) => {
+        state.motion.fireHeld = pressed;
+        sendControllerPacket({
+          event: 'sensor-data',
+          type: 'orientation',
+          beta: Number((state.motion.lastBeta - state.motion.zeroBeta).toFixed(1)),
+          gamma: Number((state.motion.lastGamma - state.motion.zeroGamma).toFixed(1)),
+          fire: pressed,
+          shakeTriggered: false,
+          timestamp: Date.now()
+        }, true);
+      });
+
+      // Mobile Controller Mode B Controls
+      document.getElementById('btn-ctrl-start-cam').addEventListener('click', () => startCameraVision('ctrl'));
+      document.getElementById('btn-ctrl-stop-cam').addEventListener('click', stopCameraVision);
+
+      // Mobile Controller Mode C Controls
+      setupVirtualJoystick('ctrl-joystick-base', 'ctrl-joystick-knob', (x, y) => {
+        ctrlTouch.x = x;
+        ctrlTouch.y = y;
+        emitCtrlTouchPacket(false);
+      });
+      bindHoldButton('ctrl-btn-fire', (pressed) => {
+        ctrlTouch.fire = pressed;
+        emitCtrlTouchPacket(false);
+      });
+      bindHoldButton('ctrl-btn-boost', (pressed) => {
+        ctrlTouch.boost = pressed;
+        emitCtrlTouchPacket(false);
+      });
+      document.getElementById('ctrl-btn-shake').addEventListener('click', () => {
+        emitCtrlTouchPacket(true);
+        triggerMobileHapticVisual([40, 30, 60], 'ring');
+      });
+
+      // Keyboard Controls (Big Screen Local Testing)
+      window.addEventListener('keydown', (e) => {
+        if (state.role !== 'bigscreen') return;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = true;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') state.keys.down = true;
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = true;
+        if (e.code === 'Space') { e.preventDefault(); state.keys.fire = true; }
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.keys.boost = true;
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (state.role !== 'bigscreen') return;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = false;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') state.keys.down = false;
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+        if (e.code === 'Space') state.keys.fire = false;
+        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.keys.boost = false;
+      });
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.onload = async function () {
+      bindAllUI();
+
+      if (state.role === 'controller') {
+        document.getElementById('bigscreen-view').classList.add('hidden');
+        document.getElementById('controller-view').classList.remove('hidden');
+        setControllerMode('C');
+      } else {
+        initThreeJS();
+      }
+
+      await initSyncEngine();
+      animate();
+    };
+  </script>
+</body>
+</html>

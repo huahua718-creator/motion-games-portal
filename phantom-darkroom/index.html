@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>靈異顯影室：旗艦版 | Phantom Darkroom Flagship</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRCode.js CDN (含離線備援) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-void: #050507;
+      --red-safe: #991b1b;
+      --amber-gold: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-void);
+      color: #e7e5e4;
+      font-family: 'Noto Serif TC', serif;
+      overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    .font-cinzel { font-family: 'Cinzel', 'Noto Serif TC', serif; }
+
+    /* 底片顆粒雜訊層 */
+    .film-grain {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      opacity: 0.055;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 0);
+      background-size: 4px 4px;
+      animation: grainShift 0.22s steps(2) infinite;
+    }
+
+    @keyframes grainShift {
+      0% { transform: translate(0, 0); }
+      50% { transform: translate(-1px, 1px); }
+      100% { transform: translate(1px, -1px); }
+    }
+
+    /* 暗房紅光暗角 */
+    .darkroom-vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, transparent 45%, rgba(28, 4, 4, 0.78) 100%);
+    }
+
+    /* 閃光燈白光遮罩 */
+    #flash-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      z-index: 70;
+    }
+
+    /* iOS 多模態雷達降級：螢幕四邊呼吸光暈 */
+    #ios-radar-glow {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
+      box-shadow: inset 0 0 65px 18px rgba(220, 38, 38, 0.85);
+    }
+
+    /* 虛擬手機震動動畫 */
+    @keyframes phoneVibrate {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(-2px, 1.5px) rotate(-0.6deg); }
+      50% { transform: translate(2px, -1.5px) rotate(0.6deg); }
+      75% { transform: translate(-1.5px, -1px) rotate(-0.3deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    .vib-low { animation: phoneVibrate 0.22s linear infinite; }
+    .vib-mid { animation: phoneVibrate 0.12s linear infinite; }
+    .vib-high { animation: phoneVibrate 0.055s linear infinite; }
+
+    /* 畫面微震 */
+    @keyframes screenShake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-3px, 2px); }
+      50% { transform: translate(3px, -2px); }
+      75% { transform: translate(-2px, -2px); }
+      100% { transform: translate(0, 0); }
+    }
+    .shaking-screen { animation: screenShake 0.12s linear infinite; }
+
+    /* 拍立得質感 */
+    .polaroid-card {
+      background: linear-gradient(145deg, #f6f2e9 0%, #e4dccb 100%);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+      transition: transform 0.08s ease-out;
+    }
+
+    /* 紅繩與木夾 */
+    .darkroom-rope {
+      height: 3px;
+      background: linear-gradient(90deg, #450a0a, #b91c1c, #7f1d1d, #450a0a);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.85);
+    }
+    .wood-clip {
+      width: 16px;
+      height: 26px;
+      background: linear-gradient(180deg, #b45309, #78350f);
+      border-radius: 3px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.7);
+    }
+
+    /* 滾動條美化 */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0c0a09; }
+    ::-webkit-scrollbar-thumb { background: #44403c; border-radius: 4px; }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- 特效層 -->
+  <div class="film-grain"></div>
+  <div class="darkroom-vignette"></div>
+  <div id="ios-radar-glow"></div>
+  <div id="flash-overlay"></div>
+
+  <!-- 頂部導覽列 -->
+  <header class="relative z-50 flex items-center justify-between px-3 sm:px-5 py-2 bg-black/85 border-b border-red-950/70 backdrop-blur-md">
+    <div class="flex items-center gap-2.5">
+      <button id="btn-home" class="flex items-center gap-2 hover:opacity-80 transition text-left" title="返回旗艦啟動器">
+        <span class="w-2.5 h-2.5 rounded-full bg-red-600 shadow-[0_0_10px_#ef4444] animate-pulse"></span>
+        <div>
+          <h1 class="text-sm sm:text-base font-black tracking-wider text-stone-100 leading-tight">
+            靈異顯影室 <span class="text-amber-500 font-cinzel text-xs">FLAGSHIP</span>
+          </h1>
+          <p id="header-mode-tag" class="text-[10px] font-mono-tech text-stone-400">LAUNCHER</p>
+        </div>
+      </button>
+    </div>
+
+    <!-- 中央 HUD (遊戲進行時顯示) -->
+    <div id="hud-bar" class="hidden items-center gap-2 sm:gap-4 font-mono-tech text-xs sm:text-sm">
+      <div class="bg-stone-900/90 border border-stone-800 px-2.5 py-1 rounded-md flex items-center gap-1.5">
+        <span class="text-stone-400 text-[10px]">TIME</span>
+        <span id="hud-time" class="text-red-400 font-bold text-sm sm:text-base">60</span>
+      </div>
+      <div class="bg-stone-900/90 border border-stone-800 px-2.5 py-1 rounded-md flex items-center gap-1.5">
+        <span class="text-stone-400 text-[10px]">SCORE</span>
+        <span id="hud-score" class="text-amber-400 font-bold text-sm sm:text-base">0</span>
+      </div>
+      <div class="hidden md:flex bg-stone-900/90 border border-stone-800 px-2.5 py-1 rounded-md items-center gap-1.5">
+        <span class="text-stone-400 text-[10px]">COMBO</span>
+        <span id="hud-combo" class="text-emerald-400 font-bold text-sm">x1.0</span>
+      </div>
+      <!-- 閃光燈冷卻條 -->
+      <div class="hidden sm:flex flex-col w-24">
+        <div class="flex justify-between text-[9px] text-stone-400">
+          <span>FLASH</span>
+          <span id="hud-cd-text" class="text-emerald-400">READY</span>
+        </div>
+        <div class="w-full h-1.5 bg-stone-800 rounded-full overflow-hidden mt-0.5">
+          <div id="hud-cd-bar" class="h-full bg-emerald-500 w-full transition-all duration-75"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側工具列 -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <span id="badge-haptic-mode" class="hidden md:inline-block px-2 py-1 rounded bg-stone-900 border border-stone-800 text-[10px] font-mono-tech text-stone-400">
+        偵測反饋模式...
+      </span>
+      <button id="btn-mute" class="px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs transition" title="音效開關">
+        🔊
+      </button>
+      <button id="btn-admin-drawer" class="px-2.5 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-700/60 text-amber-300 text-xs font-bold transition flex items-center gap-1">
+        <span>⚙️</span><span class="hidden sm:inline">場控 / 監控</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 視圖 0：旗艦啟動器 (三入口) ==================== -->
+  <section id="view-launcher" class="relative z-40 flex-1 overflow-y-auto flex flex-col items-center justify-center p-4 sm:p-8 bg-[radial-gradient(ellipse_at_top,_rgba(127,29,29,0.22),_#050507_70%)]">
+    <div class="max-w-5xl w-full my-auto">
+      <div class="text-center mb-6 sm:mb-8">
+        <p class="text-xs font-mono-tech tracking-[0.3em] text-amber-500 uppercase mb-2">VICTORIAN GOTHIC DUAL-SCREEN EXPERIENCE</p>
+        <h2 class="text-3xl sm:text-5xl font-black text-stone-100 tracking-wider mb-2">靈異顯影室：旗艦版</h2>
+        <p class="text-xs sm:text-sm text-stone-400 max-w-2xl mx-auto leading-relaxed">
+          整合真實跨屏雲端房間、iOS/Android 感測器相容降級、暗房動態光影與化學顯影、四大差異化幽靈 AI 與 2P 不對稱協作模式。
+        </p>
+      </div>
+
+      <!-- 三種入口卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <!-- (A) 雙屏模擬體驗 -->
+        <div class="bg-stone-950/90 border border-amber-800/60 rounded-2xl p-5 flex flex-col justify-between shadow-[0_0_40px_rgba(217,119,6,0.12)] hover:border-amber-500/80 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-2xl">🖥️📱</span>
+              <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-amber-900/50 text-amber-300 border border-amber-700/50">推薦・免第二支手機</span>
+            </div>
+            <h3 class="text-lg font-bold text-stone-100 mb-1.5">雙屏模擬體驗</h3>
+            <p class="text-xs text-stone-400 leading-relaxed mb-4">
+              左側維多利亞大螢幕古宅＋右側虛擬手機盲操作控制器，支援一鍵切換「單人模式」與「2P 不對稱協作模擬」。
+            </p>
+          </div>
+          <div class="space-y-2">
+            <button id="btn-launch-sim-1p" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-900 to-red-700 hover:from-red-800 hover:to-red-600 text-white font-bold text-sm shadow-lg active:scale-95 transition">
+              進入雙屏模擬 (單人 1P)
+            </button>
+            <button id="btn-launch-sim-2p" class="w-full py-2 rounded-xl bg-stone-900 hover:bg-stone-800 border border-purple-700/60 text-purple-300 font-bold text-xs active:scale-95 transition">
+              🔦📸 體驗 2P 協作模擬 (紫光＋相機)
+            </button>
+          </div>
+        </div>
+
+        <!-- (B) 大螢幕主機模式 -->
+        <div class="bg-stone-950/90 border border-stone-800 rounded-2xl p-5 flex flex-col justify-between hover:border-red-700/70 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-2xl">📺</span>
+              <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-red-950/70 text-red-300 border border-red-800/50">BIG SCREEN HOST</span>
+            </div>
+            <h3 class="text-lg font-bold text-stone-100 mb-1.5">大螢幕主機模式</h3>
+            <p class="text-xs text-stone-400 leading-relaxed mb-4">
+              自動建立 4 位英數雲端房間並顯示掃碼 QR Code，支援 1P 或 2P 手機同時加入，內建斷線重連與 15 秒閒置自動重置。
+            </p>
+          </div>
+          <button id="btn-launch-host" class="w-full py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 font-bold text-sm active:scale-95 transition">
+            建立大螢幕房間
+          </button>
+        </div>
+
+        <!-- (C) 手機控制器模式 -->
+        <div class="bg-stone-950/90 border border-stone-800 rounded-2xl p-5 flex flex-col justify-between hover:border-emerald-700/70 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-2xl">📱</span>
+              <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-800/50">MOBILE CONTROLLER</span>
+            </div>
+            <h3 class="text-lg font-bold text-stone-100 mb-1.5">手機控制器模式</h3>
+            <p class="text-xs text-stone-400 leading-relaxed mb-3">
+              將手機化為體感探測相機或紫光探照燈。支援網址參數自動帶入，或輸入大螢幕 4 碼房號立即連線。
+            </p>
+            <div class="flex gap-2 mb-3">
+              <input id="input-room-code" type="text" maxlength="4" placeholder="輸入 4 碼房號" class="flex-1 bg-stone-900 border border-stone-700 rounded-lg px-3 py-2 text-sm font-mono-tech uppercase text-stone-100 placeholder-stone-500 focus:outline-none focus:border-emerald-500" />
+              <select id="select-mobile-role" class="bg-stone-900 border border-stone-700 rounded-lg px-2 py-2 text-xs text-stone-200 focus:outline-none">
+                <option value="p1">1P 攝影師/紫光</option>
+                <option value="p2">2P 攝影師</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-launch-mobile" class="w-full py-2.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-600/60 text-emerald-100 font-bold text-sm active:scale-95 transition">
+            連線加入房間
+          </button>
+        </div>
+      </div>
+
+      <!-- 底部雲端連線狀態提示 -->
+      <div class="mt-5 text-center text-[11px] font-mono-tech text-stone-500 flex items-center justify-center gap-2">
+        <span id="cloud-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span id="cloud-status-text">正在初始化跨屏雲端通道...</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 視圖 1：大螢幕主舞台 (支援雙屏模擬 & 真實主機) ==================== -->
+  <main id="view-stage" class="hidden relative flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- 左側：維多利亞大螢幕古宅 -->
+    <section id="big-screen-section" class="relative flex-1 h-full bg-[#040406] overflow-hidden cursor-crosshair">
+      <canvas id="mansion-canvas" class="block w-full h-full"></canvas>
+
+      <!-- 大屏浮動提示條 -->
+      <div id="toast-msg" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-1.5 rounded-full bg-black/85 border border-amber-700/60 text-amber-100 text-xs sm:text-sm tracking-wide opacity-0 transition-opacity duration-300 shadow-lg whitespace-nowrap">
+        系統提示
+      </div>
+
+      <!-- 2P 協作狀態列 -->
+      <div id="coop-banner" class="hidden pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-purple-950/85 border border-purple-600/60 text-purple-200 text-xs font-mono-tech flex items-center gap-3">
+        <span>🔦 1P 紫光定身</span>
+        <span class="text-stone-500">|</span>
+        <span>📸 2P 快門顯影</span>
+        <span id="coop-freeze-badge" class="px-2 py-0.5 rounded bg-stone-900 text-stone-400">未定身</span>
+      </div>
+
+      <!-- 大螢幕主機待機配對覆蓋層 (QR Code) -->
+      <div id="host-lobby-overlay" class="hidden absolute inset-0 z-40 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
+        <div class="max-w-lg w-full bg-stone-950/95 border border-red-900/70 rounded-2xl p-6 shadow-2xl">
+          <p class="text-xs font-mono-tech tracking-[0.25em] text-amber-500 mb-1">HOST ROOM READY</p>
+          <h2 class="text-2xl font-black text-stone-100 mb-4">手機掃碼配對古宅暗房</h2>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-6 mb-5">
+            <div id="host-qrcode" class="p-3 bg-white rounded-xl shadow-lg flex items-center justify-center min-w-[156px] min-h-[156px]"></div>
+            <div class="text-left space-y-2">
+              <div class="text-xs text-stone-400">房間代碼 (ROOM CODE)</div>
+              <div id="host-room-code" class="text-4xl font-mono-tech font-black tracking-[0.2em] text-amber-400">----</div>
+              <div class="text-xs text-stone-400 pt-1">
+                已連線玩家：<span id="host-players-status" class="text-emerald-400 font-bold">等待手機加入...</span>
+              </div>
+              <div class="text-[11px] text-stone-500">
+                支援 1P 單人或 2P 協作（15秒無心跳自動重置）
+              </div>
+            </div>
+          </div>
+
+          <div class="flex gap-3">
+            <button id="btn-host-start-now" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-red-900 to-red-700 hover:from-red-800 hover:to-red-600 text-white font-bold text-sm transition">
+              立即開始 60 秒挑戰
+            </button>
+            <button id="btn-host-copy-link" class="px-4 py-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-bold transition">
+              📋 複製手機連結
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 顯影覆蓋層 (拍立得化學顯影) -->
+      <div id="develop-overlay" class="hidden absolute inset-0 z-40 bg-black/82 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+        <div class="text-center mb-3">
+          <p class="text-xs font-mono-tech tracking-[0.25em] text-amber-400 uppercase mb-1">DARKROOM CHEMICAL DEVELOPING</p>
+          <h2 class="text-lg sm:text-xl font-bold text-stone-100">快速甩動手機或左右晃動滑鼠顯影！</h2>
+        </div>
+
+        <div id="polaroid-wrapper" class="polaroid-card w-64 sm:w-72 p-3 pb-5 rounded-sm flex flex-col items-center">
+          <div class="relative w-full aspect-square bg-[#080706] overflow-hidden border border-stone-400/50">
+            <canvas id="polaroid-canvas" width="320" height="320" class="w-full h-full block"></canvas>
+            <!-- 棕褐化學顯影層 + 全黑底片層 -->
+            <div id="polaroid-sepia" class="pointer-events-none absolute inset-0 bg-amber-950/80 mix-blend-color transition-opacity duration-150"></div>
+            <div id="polaroid-darkness" class="pointer-events-none absolute inset-0 bg-[#070606] transition-opacity duration-100"></div>
+            <!-- 評級紅印章 -->
+            <div id="polaroid-grade-stamp" class="hidden absolute top-2 right-2 w-11 h-11 rounded-full border-2 border-red-700 bg-red-950/75 text-red-400 font-cinzel font-black text-2xl flex items-center justify-center -rotate-12 shadow-lg">
+              S
+            </div>
+          </div>
+          <div class="w-full mt-3 text-left px-1 min-h-[54px]">
+            <div class="flex items-center justify-between">
+              <span id="polaroid-title" class="text-stone-900 font-bold text-sm opacity-0 transition-opacity duration-300">???</span>
+              <span id="polaroid-tag" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 opacity-0 transition-opacity duration-300">BOSS</span>
+            </div>
+            <p id="polaroid-note" class="text-stone-600 text-xs mt-1 leading-snug opacity-0 transition-opacity duration-300">化學藥水反應中...</p>
+          </div>
+        </div>
+
+        <div class="w-64 sm:w-72 mt-4">
+          <div class="flex justify-between text-xs font-mono-tech text-stone-400 mb-1">
+            <span>顯影進度</span>
+            <span id="develop-percent">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-stone-800 rounded-full overflow-hidden border border-stone-700">
+            <div id="develop-bar" class="h-full bg-gradient-to-r from-red-800 via-amber-500 to-emerald-400 w-0 transition-all duration-100"></div>
+          </div>
+          <button id="btn-manual-shake" class="mt-3 w-full py-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 text-sm font-bold active:scale-95 transition">
+            👋 甩動相紙 (或連按空白鍵)
+          </button>
+        </div>
+      </div>
+
+      <!-- 結算：暗房紅繩相簿 + 專屬拍立得合成下載 -->
+      <div id="result-overlay" class="hidden absolute inset-0 z-40 bg-[#080505]/95 backdrop-blur-md flex flex-col items-center p-4 sm:p-6 overflow-y-auto">
+        <div class="max-w-4xl w-full flex flex-col items-center my-auto">
+          <p class="text-xs font-mono-tech tracking-[0.25em] text-amber-500 mb-1">DARKROOM ARCHIVE REPORT</p>
+          <h2 class="text-2xl sm:text-3xl font-black text-stone-100 mb-1">暗房靈異相簿</h2>
+          <p id="result-rank" class="text-amber-400 font-bold text-sm sm:text-base mb-4">稱號：傳說級通靈攝影師</p>
+
+          <!-- 統計摘要 -->
+          <div class="flex flex-wrap justify-center gap-2.5 sm:gap-4 mb-5 text-xs sm:text-sm font-mono-tech">
+            <div class="bg-stone-900/90 border border-stone-800 px-3.5 py-2 rounded-lg">
+              總分：<span id="result-score" class="text-amber-400 font-bold text-base">0</span>
+            </div>
+            <div class="bg-stone-900/90 border border-stone-800 px-3.5 py-2 rounded-lg">
+              顯影張數：<span id="result-count" class="text-emerald-400 font-bold text-base">0</span>
+            </div>
+            <div class="bg-stone-900/90 border border-stone-800 px-3.5 py-2 rounded-lg">
+              評級分布：<span id="result-grades" class="text-sky-400 font-bold">S:0 A:0 B:0</span>
+            </div>
+          </div>
+
+          <!-- 紅繩相片牆 -->
+          <div class="w-full relative py-6 px-2">
+            <div class="darkroom-rope w-full absolute top-5 left-0"></div>
+            <div id="album-grid" class="relative z-10 flex flex-wrap justify-center gap-4 pt-2"></div>
+            <p id="album-empty" class="hidden text-center text-stone-500 text-sm py-8">
+              本局沒有成功顯影任何幽靈，暗房裡空蕩蕩的…
+            </p>
+          </div>
+
+          <!-- 行動按鈕列 -->
+          <div class="mt-5 flex flex-wrap justify-center gap-3">
+            <button id="btn-download-souvenir" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-700 to-amber-600 hover:from-amber-600 hover:to-amber-500 text-white font-bold text-sm shadow-lg active:scale-95 transition">
+              🖼️ 合成並下載專屬靈異檔案照 (PNG)
+            </button>
+            <button id="btn-restart" class="px-6 py-3 rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-sm shadow-lg active:scale-95 transition">
+              🔄 再拍一局
+            </button>
+            <button id="btn-back-launcher" class="px-5 py-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-200 font-bold text-sm transition">
+              返回首頁
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側：雙屏模擬器虛擬手機控制器 -->
+    <aside id="virtual-phone-panel" class="hidden w-full lg:w-[340px] xl:w-[370px] h-[42vh] lg:h-full bg-[#0b0a0c] border-t lg:border-t-0 lg:border-l border-stone-800 flex-col items-center justify-center p-3 sm:p-4 relative z-30">
+      <div class="w-full max-w-[280px] flex items-center justify-between mb-2 text-[11px] font-mono-tech text-stone-400">
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>VIRTUAL PHONE</span>
+        <button id="btn-sim-toggle-coop" class="px-2 py-0.5 rounded bg-stone-800 hover:bg-stone-700 border border-stone-700 text-[10px] text-purple-300 transition">
+          切換 2P 協作
+        </button>
+      </div>
+
+      <div id="virtual-phone-body" class="w-full max-w-[280px] flex-1 max-h-[520px] bg-stone-950 rounded-[30px] border-[5px] border-stone-800 shadow-2xl flex flex-col overflow-hidden relative">
+        <!-- 頂部 EMF 雷達燈條 -->
+        <div class="pt-3 pb-2 px-4 bg-stone-900/90 border-b border-stone-800">
+          <div class="w-10 h-1 bg-stone-700 rounded-full mx-auto mb-2"></div>
+          <div class="flex items-center justify-between text-[10px] font-mono-tech text-stone-400 mb-1">
+            <span>EMF RADAR</span>
+            <span id="vphone-emf-text" class="text-emerald-400 font-bold">0%</span>
+          </div>
+          <div id="vphone-emf-bars" class="w-full grid grid-cols-10 gap-1 h-2"></div>
+        </div>
+
+        <!-- 全螢幕盲按快門區 -->
+        <div id="vphone-touchpad" class="flex-1 flex flex-col items-center justify-center p-4 text-center cursor-pointer active:bg-red-950/40 transition-colors relative">
+          <div id="vphone-shutter-ring" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-red-700/80 bg-red-950/30 flex items-center justify-center shadow-[0_0_25px_rgba(185,28,28,0.3)] mb-2.5">
+            <span class="text-3xl">📸</span>
+          </div>
+          <p id="vphone-action-title" class="text-stone-100 font-bold text-sm sm:text-base">全螢幕盲按快門</p>
+          <p id="vphone-action-sub" class="text-stone-500 text-[11px] mt-1">移動滑鼠瞄準・點擊或空白鍵拍照</p>
+          <div id="vphone-cd-badge" class="mt-2 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-700/50 text-emerald-400 font-mono-tech text-[10px]">
+            FLASH READY
+          </div>
+        </div>
+
+        <!-- 底部一鍵置中校準 -->
+        <div class="p-2.5 bg-stone-900/90 border-t border-stone-800 flex gap-2">
+          <button id="btn-vphone-calibrate" class="flex-1 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-200 text-xs font-bold active:scale-95 transition">
+            🎯 置中校準
+          </button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== 視圖 2：獨立手機控制器模式 ==================== -->
+  <section id="view-mobile" class="hidden relative z-40 flex-1 flex flex-col bg-[#08070a] p-4">
+    <!-- 頂部連線與反饋資訊 -->
+    <div class="flex items-center justify-between bg-stone-900/90 border border-stone-800 rounded-xl px-3.5 py-2.5 mb-3 text-xs font-mono-tech">
+      <div>
+        <span class="text-stone-400">ROOM:</span>
+        <span id="mobile-room-label" class="text-amber-400 font-bold ml-1">----</span>
+        <span id="mobile-role-label" class="ml-2 px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 text-[10px]">1P</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="mobile-ping" class="text-emerald-400">-- ms</span>
+        <span id="mobile-haptic-tag" class="px-1.5 py-0.5 rounded bg-stone-800 text-stone-300 text-[10px]">震動</span>
+      </div>
+    </div>
+
+    <!-- EMF 雷達條 -->
+    <div class="bg-stone-900/80 border border-stone-800 rounded-xl p-3 mb-3">
+      <div class="flex justify-between text-xs font-mono-tech text-stone-400 mb-1.5">
+        <span>EMF 靈異雷達強度</span>
+        <span id="mobile-emf-text" class="text-emerald-400 font-bold">0%</span>
+      </div>
+      <div id="mobile-emf-bars" class="w-full grid grid-cols-10 gap-1.5 h-3"></div>
+    </div>
+
+    <!-- 全螢幕盲操作主區域 -->
+    <div id="mobile-blind-pad" class="flex-1 rounded-3xl border-2 border-red-900/70 bg-gradient-to-b from-stone-950 to-red-950/20 flex flex-col items-center justify-center p-6 text-center active:bg-red-900/40 transition relative overflow-hidden">
+      <div class="w-28 h-28 rounded-full border-2 border-red-600/80 bg-red-950/40 flex items-center justify-center shadow-[0_0_40px_rgba(220,38,38,0.35)] mb-4">
+        <span id="mobile-pad-icon" class="text-5xl">📸</span>
+      </div>
+      <h3 id="mobile-pad-title" class="text-2xl font-black text-stone-100 tracking-wider mb-1">盲按快門</h3>
+      <p id="mobile-pad-desc" class="text-xs text-stone-400">傾斜手機瞄準大螢幕・感覺最強訊號時點擊螢幕</p>
+      <div id="mobile-shake-bar-wrap" class="hidden w-full max-w-xs mt-5">
+        <div class="text-xs font-mono-tech text-amber-300 mb-1">甩動顯影進度：<span id="mobile-shake-pct">0%</span></div>
+        <div class="w-full h-3 bg-stone-800 rounded-full overflow-hidden">
+          <div id="mobile-shake-bar" class="h-full bg-amber-400 w-0 transition-all duration-100"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部校準與喚醒鈕 -->
+    <div class="mt-3 flex gap-2">
+      <button id="btn-mobile-calibrate" class="flex-1 py-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-bold text-sm active:scale-95 transition">
+        🎯 一鍵置中校準 (重置零點)
+      </button>
+    </div>
+  </section>
+
+  <!-- ==================== 右側抽屜：⚙️ 場控後台 / 規格監控 ==================== -->
+  <aside id="admin-drawer" class="hidden fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-[#0c0b0e]/95 border-l border-amber-900/60 backdrop-blur-lg shadow-2xl flex flex-col">
+    <div class="flex items-center justify-between px-4 py-3 border-b border-stone-800">
+      <h3 class="font-bold text-amber-400 text-sm tracking-wider">⚙️ 展場場控後台 & 規格監控</h3>
+      <button id="btn-close-admin" class="w-7 h-7 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs">✕</button>
+    </div>
+
+    <!-- 分頁切換 -->
+    <div class="grid grid-cols-3 border-b border-stone-800 text-xs font-bold">
+      <button class="admin-tab py-2.5 text-amber-400 border-b-2 border-amber-500" data-tab="ops">現場參數</button>
+      <button class="admin-tab py-2.5 text-stone-400 hover:text-stone-200" data-tab="stats">營運數據</button>
+      <button class="admin-tab py-2.5 text-stone-400 hover:text-stone-200" data-tab="spec">規格監控</button>
+    </div>
+
+    <!-- 分頁 1：現場營運參數 -->
+    <div id="tab-ops" class="admin-panel flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+      <div>
+        <label class="block text-stone-400 mb-1.5">單局挑戰時長</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button class="cfg-dur py-1.5 rounded bg-stone-800 border border-stone-700" data-val="30">30 秒</button>
+          <button class="cfg-dur py-1.5 rounded bg-amber-900/60 border border-amber-500 text-amber-200 font-bold" data-val="60">60 秒</button>
+          <button class="cfg-dur py-1.5 rounded bg-stone-800 border border-stone-700" data-val="90">90 秒</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between text-stone-400 mb-1">
+          <span>甩動靈敏度門檻 (m/s²)</span>
+          <span id="cfg-shake-val" class="font-mono-tech text-amber-400">13</span>
+        </div>
+        <input id="cfg-shake-range" type="range" min="8" max="22" step="1" value="13" class="w-full accent-amber-500" />
+      </div>
+
+      <div>
+        <div class="flex justify-between text-stone-400 mb-1">
+          <span>閃光燈回充冷卻 (秒)</span>
+          <span id="cfg-cd-val" class="font-mono-tech text-amber-400">2.2s</span>
+        </div>
+        <input id="cfg-cd-range" type="range" min="1.0" max="4.0" step="0.2" value="2.2" class="w-full accent-amber-500" />
+      </div>
+
+      <div class="pt-2 border-t border-stone-800 space-y-2">
+        <button id="btn-admin-force-reset" class="w-full py-2.5 rounded-xl bg-red-900/80 hover:bg-red-800 border border-red-600/60 text-white font-bold transition">
+          🚨 一鍵強制重置卡局 / 回待機
+        </button>
+      </div>
+    </div>
+
+    <!-- 分頁 2：營運數據與排行榜 -->
+    <div id="tab-stats" class="admin-panel hidden flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+      <div class="grid grid-cols-2 gap-2.5 font-mono-tech">
+        <div class="bg-stone-900 border border-stone-800 p-3 rounded-xl">
+          <div class="text-stone-500 text-[10px]">累積遊玩人次</div>
+          <div id="stat-plays" class="text-xl font-bold text-amber-400 mt-1">0</div>
+        </div>
+        <div class="bg-stone-900 border border-stone-800 p-3 rounded-xl">
+          <div class="text-stone-500 text-[10px]">完賽率</div>
+          <div id="stat-completion" class="text-xl font-bold text-emerald-400 mt-1">100%</div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="text-stone-300 font-bold mb-2">🏆 歷史高分榜 (雲端同步)</h4>
+        <div id="leaderboard-list" class="space-y-1.5 font-mono-tech">
+          <p class="text-stone-500">尚無紀錄</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 分頁 3：30Hz 規格監控 -->
+    <div id="tab-spec" class="admin-panel hidden flex-1 overflow-y-auto p-4 space-y-3 font-mono-tech text-[11px]">
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-stone-900 p-2 rounded border border-stone-800">
+          <span class="text-stone-500">FPS:</span> <span id="spec-fps" class="text-amber-300 font-bold">60</span>
+        </div>
+        <div class="bg-stone-900 p-2 rounded border border-stone-800">
+          <span class="text-stone-500">LATENCY:</span> <span id="spec-latency" class="text-emerald-400 font-bold">12ms</span>
+        </div>
+      </div>
+      <div class="flex justify-between bg-stone-900 px-2.5 py-1.5 rounded border border-stone-800">
+        <span class="text-stone-400">Magnetic Snap:</span>
+        <span id="spec-snap" class="text-stone-500">FALSE</span>
+      </div>
+      <div>
+        <div class="text-stone-400 mb-1">event: "sensor-data" (30Hz)</div>
+        <pre id="spec-sensor-json" class="bg-black p-2 rounded border border-stone-800 text-[10px] text-emerald-300 overflow-x-auto">{}</pre>
+      </div>
+      <div>
+        <div class="text-stone-400 mb-1">event: "haptic-feedback"</div>
+        <pre id="spec-haptic-json" class="bg-black p-2 rounded border border-stone-800 text-[10px] text-amber-300 overflow-x-auto">{}</pre>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Firebase & 主程式模組 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, addDoc, collection, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /*************************************************************************
+     * 1. Firebase 雲端跨屏與營運數據初始化 (嚴格遵守三項安全規則)
+     *************************************************************************/
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'phantom-darkroom-flagship';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudReady = false;
+
+    async function initCloud() {
+      const dot = document.getElementById('cloud-status-dot');
+      const txt = document.getElementById('cloud-status-text');
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          throw new Error('NO_CONFIG');
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // RULE 3: Auth Before Queries
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        cloudReady = true;
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]';
+        txt.textContent = `雲端跨屏通道已就緒 (UID: ${currentUser.uid.slice(0, 8)}...)`;
+        loadStatsAndLeaderboard();
+      } catch (err) {
+        cloudReady = false;
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        txt.textContent = '離線展示模式（雙屏模擬器完全可用，未偵測到雲端設定）';
+      }
+    }
+
+    /*************************************************************************
+     * 2. Web Audio API 完整合成音效引擎 (含怨靈低語與干擾雜訊)
+     *************************************************************************/
+    class FlagshipAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.droneGain = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AC();
+          this.startAmbience();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.droneGain) {
+          this.droneGain.gain.setTargetAtTime(this.muted ? 0 : 0.045, this.ctx.currentTime, 0.1);
+        }
+        return this.muted;
+      }
+
+      startAmbience() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 46;
+        filter.type = 'lowpass';
+        filter.frequency.value = 105;
+        lfo.frequency.value = 0.22;
+        lfoGain.gain.value = 16;
+        lfo.connect(lfoGain);
+        lfoGain.connect(filter.frequency);
+        gain.gain.value = this.muted ? 0 : 0.045;
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        lfo.start();
+        this.droneGain = gain;
+      }
+
+      playEmfTick(emf, isDecoy = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isDecoy ? 'sawtooth' : 'square';
+        const baseFreq = isDecoy ? 260 + Math.random() * 500 : 520 + emf * 9;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.032);
+        gain.gain.setValueAtTime(0.035 + (emf / 100) * 0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      }
+
+      playShutter() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const len = this.ctx.sampleRate * 0.08;
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1900;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.35;
+        noise.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
+        noise.start(now);
+
+        // 閃光燈充電嘯叫
+        const whine = this.ctx.createOscillator();
+        const wg = this.ctx.createGain();
+        whine.frequency.setValueAtTime(1100, now + 0.05);
+        whine.frequency.exponentialRampToValueAtTime(3600, now + 0.5);
+        wg.gain.setValueAtTime(0.001, now + 0.05);
+        wg.gain.linearRampToValueAtTime(0.04, now + 0.2);
+        wg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        whine.connect(wg); wg.connect(this.ctx.destination);
+        whine.start(now + 0.05); whine.stop(now + 0.55);
+      }
+
+      playDecoyGlitch() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(55, now + 0.35);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.4);
+      }
+
+      playBossWhisper() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [110, 116.5, 164.8].forEach(f => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.linearRampToValueAtTime(f * 0.85, now + 1.1);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.08, now + 0.25);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now); osc.stop(now + 1.2);
+        });
+      }
+
+      playShake() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const len = this.ctx.sampleRate * 0.08;
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 1000;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.2;
+        src.connect(hp); hp.connect(g); g.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      playReveal() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [293.66, 349.23, 440, 554.37].forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.04);
+          g.gain.setValueAtTime(0.001, now + idx * 0.04);
+          g.gain.linearRampToValueAtTime(0.1, now + idx * 0.04 + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + idx * 0.04); osc.stop(now + 0.95);
+        });
+      }
+    }
+
+    const audio = new FlagshipAudio();
+
+    /*************************************************************************
+     * 3. 6 種原創維多利亞幽靈與 4 類差異化行為 AI
+     *************************************************************************/
+    const GHOSTS = [
+      {
+        id: 'bride', name: '維多利亞新娘', aiType: 'WANDER', aiLabel: '徘徊靈', baseScore: 1200,
+        note: '頭紗下藏著百年等待的淚痕，緩慢徘徊於長廊。',
+        draw: (c, w, h) => {
+          const g = c.createRadialGradient(w/2, h*0.4, 10, w/2, h/2, w*0.65);
+          g.addColorStop(0, '#1e293b'); g.addColorStop(1, '#070709');
+          c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = 'rgba(226,232,240,0.85)';
+          c.beginPath(); c.moveTo(w*0.5, h*0.18); c.quadraticCurveTo(w*0.78, h*0.5, w*0.74, h); c.lineTo(w*0.26, h); c.quadraticCurveTo(w*0.22, h*0.5, w*0.5, h*0.18); c.fill();
+          c.fillStyle = '#0f172a'; c.beginPath(); c.arc(w*0.5, h*0.36, 26, 0, Math.PI*2); c.fill();
+          c.fillStyle = '#38bdf8'; c.beginPath(); c.arc(w*0.44, h*0.36, 3.5, 0, Math.PI*2); c.arc(w*0.56, h*0.36, 3.5, 0, Math.PI*2); c.fill();
+          c.strokeStyle = '#991b1b'; c.lineWidth = 5; c.beginPath(); c.arc(w*0.5, h*0.64, 16, 0, Math.PI*2); c.stroke();
+        }
+      },
+      {
+        id: 'lantern', name: '無頭提燈者', aiType: 'WANDER', aiLabel: '徘徊靈', baseScore: 1300,
+        note: '每逢午夜提著幽綠煤油燈巡視古宅地下室。',
+        draw: (c, w, h) => {
+          const g = c.createRadialGradient(w*0.65, h*0.5, 5, w/2, h/2, w*0.65);
+          g.addColorStop(0, '#064e3b'); g.addColorStop(1, '#060708');
+          c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#18181b';
+          c.beginPath(); c.moveTo(w*0.22, h); c.quadraticCurveTo(w*0.3, h*0.45, w*0.48, h*0.45); c.quadraticCurveTo(w*0.66, h*0.45, w*0.72, h); c.fill();
+          c.fillStyle = '#34d399'; c.beginPath(); c.arc(w*0.7, h*0.52, 22, 0, Math.PI*2); c.fill();
+          c.strokeStyle = '#d97706'; c.lineWidth = 4; c.strokeRect(w*0.62, h*0.42, 52, 64);
+        }
+      },
+      {
+        id: 'peeper', name: '鏡中窺視者', aiType: 'PHOTOPHOBIC', aiLabel: '畏光靈', baseScore: 1900,
+        note: '極度畏光！觀景窗停留過久會瞬間逃竄。',
+        draw: (c, w, h) => {
+          c.fillStyle = '#09090b'; c.fillRect(0, 0, w, h);
+          c.strokeStyle = '#b45309'; c.lineWidth = 12;
+          c.beginPath(); c.ellipse(w/2, h/2, w*0.36, h*0.44, 0, 0, Math.PI*2); c.stroke();
+          c.fillStyle = '#1e1b4b'; c.fill();
+          c.fillStyle = '#e2e8f0'; c.beginPath(); c.arc(w*0.5, h*0.48, 34, 0, Math.PI*2); c.fill();
+          c.fillStyle = '#09090b'; c.beginPath(); c.arc(w*0.43, h*0.46, 8, 0, Math.PI*2); c.arc(w*0.57, h*0.46, 8, 0, Math.PI*2); c.fill();
+          c.fillStyle = '#facc15'; c.beginPath(); c.arc(w*0.43, h*0.46, 3, 0, Math.PI*2); c.arc(w*0.57, h*0.46, 3, 0, Math.PI*2); c.fill();
+        }
+      },
+      {
+        id: 'bookworm', name: '吊燈書呆子', aiType: 'PHOTOPHOBIC', aiLabel: '畏光靈', baseScore: 1850,
+        note: '討厭被打擾閱讀，被手電筒照太久會躲起來。',
+        draw: (c, w, h) => {
+          const g = c.createRadialGradient(w/2, h*0.35, 10, w/2, h/2, w*0.6);
+          g.addColorStop(0, '#312e81'); g.addColorStop(1, '#07070b');
+          c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = 'rgba(199,210,254,0.85)'; c.beginPath(); c.arc(w*0.5, h*0.42, 42, 0, Math.PI*2); c.fill();
+          c.strokeStyle = '#1e1b4b'; c.lineWidth = 4; c.strokeRect(w*0.37, h*0.38, 24, 16); c.strokeRect(w*0.54, h*0.38, 24, 16);
+          c.fillStyle = '#fef3c7'; c.fillRect(w*0.26, h*0.66, w*0.48, h*0.2);
+        }
+      },
+      {
+        id: 'decoy', name: '雜訊魅影', aiType: 'DECOY', aiLabel: '干擾靈', baseScore: 0,
+        note: '發出混亂假 EMF 訊號的陷阱靈，誤拍會扣時並起霧！',
+        draw: (c, w, h) => {
+          c.fillStyle = '#140505'; c.fillRect(0, 0, w, h);
+          for (let i = 0; i < 60; i++) {
+            c.fillStyle = i % 2 ? 'rgba(239,68,68,0.4)' : 'rgba(255,255,255,0.2)';
+            c.fillRect(Math.random()*w, Math.random()*h, Math.random()*80, 3);
+          }
+          c.strokeStyle = '#ef4444'; c.lineWidth = 6;
+          c.beginPath(); c.moveTo(w*0.3, h*0.3); c.lineTo(w*0.7, h*0.7); c.moveTo(w*0.7, h*0.3); c.lineTo(w*0.3, h*0.7); c.stroke();
+        }
+      },
+      {
+        id: 'duke', name: '古宅黑爵士', aiType: 'BOSS', aiLabel: '壓軸怨靈', baseScore: 3600,
+        note: '百年古宅之主，需連續精準抓拍 2 次才能徹底封印！',
+        draw: (c, w, h) => {
+          const g = c.createRadialGradient(w/2, h*0.45, 5, w/2, h/2, w*0.7);
+          g.addColorStop(0, '#7f1d1d'); g.addColorStop(1, '#050406');
+          c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#09090b';
+          c.beginPath(); c.moveTo(w*0.18, h); c.quadraticCurveTo(w*0.25, h*0.4, w*0.5, h*0.36); c.quadraticCurveTo(w*0.75, h*0.4, w*0.82, h); c.fill();
+          // 皇冠與紅眼
+          c.fillStyle = '#d97706';
+          c.beginPath(); c.moveTo(w*0.36, h*0.28); c.lineTo(w*0.42, h*0.14); c.lineTo(w*0.5, h*0.24); c.lineTo(w*0.58, h*0.14); c.lineTo(w*0.64, h*0.28); c.closePath(); c.fill();
+          c.fillStyle = '#ef4444';
+          c.beginPath(); c.arc(w*0.43, h*0.38, 6, 0, Math.PI*2); c.arc(w*0.57, h*0.38, 6, 0, Math.PI*2); c.fill();
+        }
+      }
+    ];
+
+    /*************************************************************************
+     * 4. 全局狀態與營運參數
+     *************************************************************************/
+    const config = {
+      duration: 60,
+      shakeThreshold: 13,
+      flashCooldown: 2.2
+    };
+
+    const supportsVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+    const sessionToken = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+
+    const state = {
+      appMode: 'LAUNCHER', // LAUNCHER | SIM | HOST | MOBILE
+      coopMode: false,
+      phase: 'IDLE', // IDLE | HUNT | DEVELOP | REVEALED | RESULT
+      roomCode: '',
+      mobileRole: 'p1',
+      unsubRoom: null,
+      wakeLock: null,
+
+      // 局內計分
+      timeLeft: 60,
+      score: 0,
+      combo: 1.0,
+      photos: [],
+      cooldownEnd: 0,
+      lensFogUntil: 0,
+
+      // 觀景窗 (2P/主攝影師) & 1P 紫光探照燈
+      targetX: 0.5, targetY: 0.5,
+      viewX: 0.5, viewY: 0.5,
+      uvX: 0.5, uvY: 0.5,
+      uvFrozen: false,
+      magneticSnap: false,
+
+      // 幽靈實體
+      ghost: null,
+      ghostX: 0.5, ghostY: 0.5,
+      ghostVx: 0.0005, ghostVy: 0.0004,
+      ghostHp: 1,
+      lingerTime: 0,
+      emf: 0,
+
+      // 顯影進度
+      devProgress: 0,
+      currentGrade: 'A',
+      lastMouseX: null,
+      lastMouseDir: 0,
+
+      // 感測器校準
+      usingGyro: false,
+      baseBeta: 45, baseGamma: 0,
+      rawBeta: 45, rawGamma: 0,
+      shakeTriggered: false,
+
+      // 監控與心跳
+      lastEmit: 0,
+      lastEmfTick: 0,
+      lastHeartbeat: Date.now(),
+      latencyMs: 12,
+      fps: 60,
+      frames: 0,
+      lastFpsTime: performance.now(),
+      dust: Array.from({ length: 48 }, () => ({
+        x: Math.random(), y: Math.random(), r: Math.random() * 1.8 + 0.5,
+        vx: (Math.random() - 0.5) * 0.0003, vy: -Math.random() * 0.00035 - 0.0001
+      }))
+    };
+
+    // 記憶體備援營運統計 (雲端同步為主)
+    const localStats = { plays: 0, completed: 0, leaderboard: [] };
+
+    // DOM 元素
+    const canvas = document.getElementById('mansion-canvas');
+    const ctx = canvas.getContext('2d');
+    const pCanvas = document.getElementById('polaroid-canvas');
+    const pCtx = pCanvas.getContext('2d');
+    const elFlash = document.getElementById('flash-overlay');
+    const elIosGlow = document.getElementById('ios-radar-glow');
+    const elToast = document.getElementById('toast-msg');
+
+    // 初始化 EMF 10 格燈條 (虛擬手機 & 獨立手機)
+    ['vphone-emf-bars', 'mobile-emf-bars'].forEach(id => {
+      const wrap = document.getElementById(id);
+      for (let i = 0; i < 10; i++) {
+        const d = document.createElement('div');
+        d.className = 'rounded-sm bg-stone-800 transition-colors duration-100';
+        wrap.appendChild(d);
+      }
+    });
+
+    // 顯示反饋模式標籤
+    const feedbackLabel = supportsVibrate ? '📳 硬體震動模式' : '🔊 iOS 視聽降級模式';
+    document.getElementById('badge-haptic-mode').textContent = feedbackLabel;
+    document.getElementById('mobile-haptic-tag').textContent = supportsVibrate ? '震動' : 'iOS視聽';
+
+    /*************************************************************************
+     * 5. 工具函式：Toast、視圖切換、Wake Lock、感測器權限
+     *************************************************************************/
+    let toastTimer = null;
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { elToast.style.opacity = '0'; }, 2000);
+    }
+
+    function switchView(mode) {
+      state.appMode = mode;
+      document.getElementById('view-launcher').classList.toggle('hidden', mode !== 'LAUNCHER');
+      document.getElementById('view-stage').classList.toggle('hidden', mode !== 'SIM' && mode !== 'HOST');
+      document.getElementById('view-mobile').classList.toggle('hidden', mode !== 'MOBILE');
+
+      const vPanel = document.getElementById('virtual-phone-panel');
+      if (mode === 'SIM') {
+        vPanel.classList.remove('hidden');
+        vPanel.classList.add('flex');
+      } else {
+        vPanel.classList.add('hidden');
+        vPanel.classList.remove('flex');
+      }
+
+      const tagMap = { LAUNCHER: 'LAUNCHER', SIM: 'DUAL-SCREEN SIM', HOST: 'BIG SCREEN HOST', MOBILE: 'MOBILE CONTROLLER' };
+      document.getElementById('header-mode-tag').textContent = tagMap[mode];
+      resizeCanvas();
+    }
+
+    function resizeCanvas() {
+      const p = canvas.parentElement;
+      if (!p) return;
+      canvas.width = p.clientWidth;
+      canvas.height = p.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) { /* 忽略不支援裝置 */ }
+    }
+
+    async function requestSensors() {
+      await requestWakeLock();
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const p = await DeviceOrientationEvent.requestPermission();
+          if (p === 'granted') bindGyro();
+        } else if ('DeviceOrientationEvent' in window) {
+          bindGyro();
+        }
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          const mp = await DeviceMotionEvent.requestPermission();
+          if (mp === 'granted') bindMotion();
+        } else if ('DeviceMotionEvent' in window) {
+          bindMotion();
+        }
+      } catch (e) { /* 降級至觸控/滑鼠 */ }
+    }
+
+    function bindGyro() {
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.beta === null || e.gamma === null) return;
+        if (!state.usingGyro) {
+          state.usingGyro = true;
+          state.baseBeta = e.beta;
+          state.baseGamma = e.gamma;
+        }
+        state.rawBeta = e.beta;
+        state.rawGamma = e.gamma;
+        // 動態死區 (Deadzone 1.5度)
+        let dg = e.gamma - state.baseGamma;
+        let db = e.beta - state.baseBeta;
+        if (Math.abs(dg) < 1.5) dg = 0;
+        if (Math.abs(db) < 1.5) db = 0;
+        state.targetX = Math.max(0.06, Math.min(0.94, 0.5 + dg / 36));
+        state.targetY = Math.max(0.08, Math.min(0.92, 0.5 + db / 30));
+      });
+    }
+
+    function bindMotion() {
+      window.addEventListener('devicemotion', (e) => {
+        const acc = e.acceleration || e.accelerationIncludingGravity;
+        if (!acc) return;
+        const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+        if (mag > config.shakeThreshold) {
+          state.shakeTriggered = true;
+          if (state.appMode === 'MOBILE') {
+            sendMobileAction('SHAKE');
+          } else if (state.phase === 'DEVELOP') {
+            triggerShakeStep((acc.x || 1) > 0 ? 1 : -1);
+          }
+          setTimeout(() => { state.shakeTriggered = false; }, 120);
+        }
+      });
+    }
+
+    function calibrateZero() {
+      state.baseBeta = state.rawBeta;
+      state.baseGamma = state.rawGamma;
+      state.targetX = 0.5;
+      state.targetY = 0.5;
+      showToast('🎯 已擷取當前自然握持角度為中心零點');
+    }
+
+    /*************************************************************************
+     * 6. 真實跨屏雲端房間 (Host & Mobile Controller)
+     *************************************************************************/
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    async function launchHostMode() {
+      audio.init();
+      switchView('HOST');
+      state.roomCode = generateRoomCode();
+      document.getElementById('host-room-code').textContent = state.roomCode;
+      document.getElementById('host-lobby-overlay').classList.remove('hidden');
+
+      const joinUrl = `${window.location.origin}${window.location.pathname}?room=${state.roomCode}&role=p1`;
+      const qrBox = document.getElementById('host-qrcode');
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, { text: joinUrl, width: 140, height: 140, colorDark: '#09090b', colorLight: '#ffffff' });
+      } else {
+        qrBox.innerHTML = `<div class="text-black font-mono-tech text-xs p-2">房號：${state.roomCode}</div>`;
+      }
+
+      document.getElementById('btn-host-copy-link').onclick = () => {
+        const ta = document.createElement('textarea');
+        ta.value = joinUrl;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('📋 已複製手機配對連結');
+      };
+
+      if (!cloudReady || !currentUser) {
+        document.getElementById('host-players-status').textContent = '離線模式（可直接按開始）';
+        return;
+      }
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+      await setDoc(roomRef, {
+        status: 'LOBBY',
+        phase: 'IDLE',
+        emf: 0,
+        devProgress: 0,
+        p1: null,
+        p2: null,
+        createdAt: Date.now()
+      });
+
+      if (state.unsubRoom) state.unsubRoom();
+      state.unsubRoom = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const p1Ok = data.p1 && (Date.now() - data.p1.ts < 15000);
+        const p2Ok = data.p2 && (Date.now() - data.p2.ts < 15000);
+
+        if (p1Ok && p2Ok) {
+          state.coopMode = true;
+          document.getElementById('host-players-status').textContent = '1P 紫光 + 2P 攝影師 已就緒！';
+        } else if (p1Ok) {
+          state.coopMode = false;
+          document.getElementById('host-players-status').textContent = '1P 玩家已連線！';
+        } else {
+          document.getElementById('host-players-status').textContent = '等待手機加入...';
+        }
+
+        // 接收遠端座標與動作
+        if (p1Ok) {
+          state.lastHeartbeat = data.p1.ts;
+          state.latencyMs = Math.max(8, Math.min(99, Date.now() - data.p1.ts));
+          if (state.coopMode) {
+            state.uvX = data.p1.x;
+            state.uvY = data.p1.y;
+          } else {
+            state.targetX = data.p1.x;
+            state.targetY = data.p1.y;
+            if (data.p1.action === 'SHUTTER' && state.phase === 'HUNT') triggerShutter();
+            if (data.p1.action === 'SHAKE' && state.phase === 'DEVELOP') triggerShakeStep(1);
+          }
+        }
+        if (p2Ok && state.coopMode) {
+          state.lastHeartbeat = Math.max(state.lastHeartbeat, data.p2.ts);
+          state.targetX = data.p2.x;
+          state.targetY = data.p2.y;
+          if (data.p2.action === 'SHUTTER' && state.phase === 'HUNT') triggerShutter();
+          if (data.p2.action === 'SHAKE' && state.phase === 'DEVELOP') triggerShakeStep(1);
+        }
+      }, (err) => console.error('Host Snapshot Error:', err));
+    }
+
+    async function launchMobileMode(code, role) {
+      audio.init();
+      await requestSensors();
+      state.roomCode = code.toUpperCase();
+      state.mobileRole = role || 'p1';
+      switchView('MOBILE');
+      document.getElementById('mobile-room-label').textContent = state.roomCode;
+      document.getElementById('mobile-role-label').textContent = state.mobileRole === 'p2' ? '2P 攝影師' : '1P 控制器';
+
+      if (!cloudReady || !currentUser) {
+        showToast('離線模式：感測器本地運作中');
+        return;
+      }
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+      if (state.unsubRoom) state.unsubRoom();
+      state.unsubRoom = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        updateEmfUI('mobile', d.emf || 0);
+        const shakeWrap = document.getElementById('mobile-shake-bar-wrap');
+        if (d.phase === 'DEVELOP') {
+          shakeWrap.classList.remove('hidden');
+          document.getElementById('mobile-pad-icon').textContent = '👋';
+          document.getElementById('mobile-pad-title').textContent = '用力甩動手機顯影！';
+          document.getElementById('mobile-shake-pct').textContent = `${Math.round(d.devProgress || 0)}%`;
+          document.getElementById('mobile-shake-bar').style.width = `${d.devProgress || 0}%`;
+        } else {
+          shakeWrap.classList.add('hidden');
+          document.getElementById('mobile-pad-icon').textContent = '📸';
+          document.getElementById('mobile-pad-title').textContent = '盲按快門';
+        }
+      }, (err) => console.error('Mobile Snapshot Error:', err));
+    }
+
+    async function sendMobileAction(action = null) {
+      if (!cloudReady || !currentUser || !state.roomCode) return;
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+      const field = state.mobileRole === 'p2' ? 'p2' : 'p1';
+      const now = Date.now();
+      try {
+        await updateDoc(roomRef, {
+          [field]: {
+            x: Number(state.targetX.toFixed(3)),
+            y: Number(state.targetY.toFixed(3)),
+            action: action,
+            token: sessionToken,
+            ts: now
+          }
+        });
+        document.getElementById('mobile-ping').textContent = `${Math.max(10, Math.round(Math.random() * 18 + 14))} ms`;
+      } catch (e) { /* 忽略房間尚未建立 */ }
+    }
+
+    /*************************************************************************
+     * 7. 遊戲主流程 (開始 / 差異化幽靈 AI / 快門評級 / 顯影 / 結算)
+     *************************************************************************/
+    let gameTimer = null;
+
+    async function startGame(isCoop = state.coopMode) {
+      audio.init();
+      await requestSensors();
+      state.coopMode = isCoop;
+      state.phase = 'HUNT';
+      state.timeLeft = config.duration;
+      state.score = 0;
+      state.combo = 1.0;
+      state.photos = [];
+      state.cooldownEnd = 0;
+      state.lensFogUntil = 0;
+      state.lastHeartbeat = Date.now();
+
+      document.getElementById('host-lobby-overlay').classList.add('hidden');
+      document.getElementById('result-overlay').classList.add('hidden');
+      document.getElementById('develop-overlay').classList.add('hidden');
+      document.getElementById('hud-bar').classList.remove('hidden');
+      document.getElementById('hud-bar').classList.add('flex');
+      document.getElementById('coop-banner').classList.toggle('hidden', !state.coopMode);
+
+      localStats.plays++;
+      updateHud();
+      spawnGhost();
+      showToast(state.coopMode ? '🔦 2P 協作開始！1P 紫光定身，2P 抓拍顯影' : '👻 幽靈已現身古宅，循著 EMF 雷達盲找！');
+
+      clearInterval(gameTimer);
+      gameTimer = setInterval(() => {
+        if (state.phase === 'HUNT' || state.phase === 'DEVELOP') {
+          state.timeLeft--;
+          updateHud();
+          // Host 模式下檢查 15 秒閒置防呆
+          if (state.appMode === 'HOST' && cloudReady && Date.now() - state.lastHeartbeat > 15000) {
+            showToast('⚠️ 偵測到手機閒置逾 15 秒，自動重置待機');
+            forceResetToLobby();
+            return;
+          }
+          if (state.timeLeft <= 0) endGame();
+        }
+      }, 1000);
+    }
+
+    function spawnGhost() {
+      // 後半段機率登場壓軸怨靈 Boss
+      let pool = GHOSTS.filter(g => g.aiType !== 'BOSS');
+      if (state.timeLeft <= config.duration * 0.45 && Math.random() < 0.42) {
+        state.ghost = GHOSTS.find(g => g.aiType === 'BOSS');
+        state.ghostHp = 2;
+        audio.playBossWhisper();
+        showToast('👑 警告！壓軸怨靈「古宅黑爵士」降臨（需連拍 2 次）');
+      } else {
+        state.ghost = pool[Math.floor(Math.random() * pool.length)];
+        state.ghostHp = 1;
+      }
+      state.ghostX = 0.16 + Math.random() * 0.68;
+      state.ghostY = 0.2 + Math.random() * 0.56;
+      state.lingerTime = 0;
+    }
+
+    function updateHud() {
+      document.getElementById('hud-time').textContent = Math.max(0, state.timeLeft);
+      document.getElementById('hud-score').textContent = state.score;
+      document.getElementById('hud-combo').textContent = `x${state.combo.toFixed(1)}`;
+    }
+
+    function triggerShutter() {
+      if (state.phase !== 'HUNT') return;
+      const now = performance.now();
+      if (now < state.cooldownEnd) {
+        showToast('⚡ 閃光燈回充中...');
+        return;
+      }
+
+      state.cooldownEnd = now + config.flashCooldown * 1000;
+      audio.playShutter();
+
+      // 閃光白光
+      elFlash.style.transition = 'none';
+      elFlash.style.opacity = '0.92';
+      requestAnimationFrame(() => {
+        elFlash.style.transition = 'opacity 0.45s ease-out';
+        elFlash.style.opacity = '0';
+      });
+
+      const dist = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
+      if (dist < 0.15) {
+        // 干擾靈陷阱判定
+        if (state.ghost.aiType === 'DECOY') {
+          audio.playDecoyGlitch();
+          state.timeLeft = Math.max(1, state.timeLeft - 5);
+          state.combo = 1.0;
+          state.lensFogUntil = now + 3500;
+          updateHud();
+          showToast('💥 誤拍干擾靈！扣除 5 秒並使鏡頭起霧！');
+          spawnGhost();
+          return;
+        }
+
+        // Boss 需要 2 次抓拍
+        if (state.ghost.aiType === 'BOSS' && state.ghostHp > 1) {
+          state.ghostHp--;
+          state.ghostX = 0.18 + Math.random() * 0.64;
+          state.ghostY = 0.22 + Math.random() * 0.52;
+          showToast('🔥 命中怨靈第一擊！它逃竄了，再補拍一次封印！');
+          return;
+        }
+
+        // 構圖評級 S / A / B
+        state.currentGrade = dist < 0.055 ? 'S' : dist < 0.105 ? 'A' : 'B';
+        enterDevelopPhase();
+      } else {
+        state.combo = 1.0;
+        updateHud();
+        showToast('💨 拍空了！連擊歸零');
+      }
+    }
+
+    function enterDevelopPhase() {
+      state.phase = 'DEVELOP';
+      state.devProgress = 0;
+      state.ghost.draw(pCtx, pCanvas.width, pCanvas.height);
+
+      document.getElementById('polaroid-darkness').style.opacity = '1';
+      document.getElementById('polaroid-sepia').style.opacity = '1';
+      document.getElementById('polaroid-grade-stamp').classList.add('hidden');
+      document.getElementById('polaroid-title').textContent = state.ghost.name;
+      document.getElementById('polaroid-tag').textContent = state.ghost.aiLabel;
+      document.getElementById('polaroid-note').textContent = state.ghost.note;
+      ['polaroid-title', 'polaroid-tag', 'polaroid-note'].forEach(id => document.getElementById(id).style.opacity = '0');
+      document.getElementById('develop-percent').textContent = '0%';
+      document.getElementById('develop-bar').style.width = '0%';
+      document.getElementById('develop-overlay').classList.remove('hidden');
+      syncHostState();
+    }
+
+    function triggerShakeStep(dir = 1) {
+      if (state.phase !== 'DEVELOP') return;
+      audio.playShake();
+      if (supportsVibrate) navigator.vibrate(25);
+
+      state.devProgress = Math.min(100, state.devProgress + 16);
+      const wrap = document.getElementById('polaroid-wrapper');
+      wrap.style.transform = `rotate(${dir * 13}deg) translateX(${dir * 15}px)`;
+      setTimeout(() => { wrap.style.transform = 'rotate(0deg) translateX(0)'; }, 90);
+
+      const pct = Math.round(state.devProgress);
+      document.getElementById('develop-percent').textContent = `${pct}%`;
+      document.getElementById('develop-bar').style.width = `${pct}%`;
+      // 化學漸進顯影：先退黑霧，再退棕褐
+      document.getElementById('polaroid-darkness').style.opacity = String(Math.max(0, 1 - state.devProgress / 75));
+      document.getElementById('polaroid-sepia').style.opacity = String(Math.max(0, 1 - (state.devProgress - 35) / 65));
+      syncHostState();
+
+      if (state.devProgress >= 100) completeDevelop();
+    }
+
+    function completeDevelop() {
+      state.phase = 'REVEALED';
+      audio.playReveal();
+      if (supportsVibrate) navigator.vibrate([40, 30, 80]);
+
+      const stamp = document.getElementById('polaroid-grade-stamp');
+      stamp.textContent = state.currentGrade;
+      stamp.classList.remove('hidden');
+      ['polaroid-title', 'polaroid-tag', 'polaroid-note'].forEach(id => document.getElementById(id).style.opacity = '1');
+
+      const gradeMult = state.currentGrade === 'S' ? 1.5 : state.currentGrade === 'A' ? 1.2 : 1.0;
+      const pts = Math.round(state.ghost.baseScore * gradeMult * state.combo);
+      state.score += pts;
+      state.combo = Math.min(3.0, Number((state.combo + 0.3).toFixed(1)));
+
+      state.photos.push({
+        ghost: state.ghost,
+        grade: state.currentGrade,
+        score: pts,
+        imgUrl: pCanvas.toDataURL('image/png')
+      });
+      updateHud();
+      showToast(`✨ [${state.currentGrade}級] ${state.ghost.name} +${pts} 分`);
+
+      setTimeout(() => {
+        if (state.timeLeft <= 0) return;
+        document.getElementById('develop-overlay').classList.add('hidden');
+        state.phase = 'HUNT';
+        spawnGhost();
+        syncHostState();
+      }, 1450);
+    }
+
+    async function endGame() {
+      clearInterval(gameTimer);
+      state.phase = 'RESULT';
+      document.getElementById('develop-overlay').classList.add('hidden');
+      elIosGlow.style.opacity = '0';
+      localStats.completed++;
+
+      const sCnt = state.photos.filter(p => p.grade === 'S').length;
+      const aCnt = state.photos.filter(p => p.grade === 'A').length;
+      const bCnt = state.photos.filter(p => p.grade === 'B').length;
+
+      let rank = '暗房見習生';
+      if (state.score >= 10000) rank = '傳說級維多利亞通靈大師';
+      else if (state.score >= 5500) rank = '首席靈異顯影獵人';
+      else if (state.score >= 2500) rank = '深夜古宅攝影師';
+
+      document.getElementById('result-rank').textContent = `稱號：${rank}`;
+      document.getElementById('result-score').textContent = state.score;
+      document.getElementById('result-count').textContent = state.photos.length;
+      document.getElementById('result-grades').textContent = `S:${sCnt} A:${aCnt} B:${bCnt}`;
+
+      const grid = document.getElementById('album-grid');
+      grid.innerHTML = '';
+      document.getElementById('album-empty').classList.toggle('hidden', state.photos.length > 0);
+
+      state.photos.forEach((p, idx) => {
+        const rot = (idx % 2 === 0 ? -1 : 1) * (2 + (idx % 3) * 1.4);
+        const card = document.createElement('div');
+        card.className = 'flex flex-col items-center';
+        card.style.transform = `rotate(${rot}deg)`;
+        card.innerHTML = `
+          <div class="wood-clip -mb-2 z-10"></div>
+          <div class="polaroid-card w-36 p-2 pb-3 rounded-sm relative">
+            <img src="${p.imgUrl}" class="w-full aspect-square object-cover bg-black border border-stone-400/40" />
+            <span class="absolute top-3 right-3 w-7 h-7 rounded-full border border-red-700 bg-red-950/80 text-red-400 font-cinzel font-black text-sm flex items-center justify-center -rotate-12">${p.grade}</span>
+            <div class="mt-2 text-left">
+              <div class="text-stone-900 font-bold text-xs truncate">${p.ghost.name}</div>
+              <div class="text-[10px] font-mono-tech text-emerald-800">+${p.score}</div>
+            </div>
+          </div>`;
+        grid.appendChild(card);
+      });
+
+      document.getElementById('result-overlay').classList.remove('hidden');
+      await saveScoreToCloud(rank);
+    }
+
+    /*************************************************************************
+     * 8. 離屏高解析拍立得紀念照合成與下載 (Feature 5)
+     *************************************************************************/
+    function downloadSouvenirPolaroid() {
+      const off = document.createElement('canvas');
+      off.width = 720;
+      off.height = 920;
+      const c = off.getContext('2d');
+
+      // 復古相紙底色
+      c.fillStyle = '#f3eee2';
+      c.fillRect(0, 0, 720, 920);
+      c.strokeStyle = '#d6cbb8';
+      c.lineWidth = 12;
+      c.strokeRect(18, 18, 684, 884);
+
+      // 繪製代表性幽靈圖 (取最高分那張，無則畫黑爵士剪影)
+      const best = state.photos.length > 0
+        ? [...state.photos].sort((a, b) => b.score - a.score)[0]
+        : { ghost: GHOSTS[5], grade: 'B', score: 0 };
+
+      c.save();
+      c.translate(60, 60);
+      best.ghost.draw(c, 600, 600);
+      c.restore();
+
+      // 品牌浮水印與日期戳記
+      c.fillStyle = 'rgba(255,255,255,0.65)';
+      c.font = 'bold 20px "JetBrains Mono", monospace';
+      c.fillText(`PHANTOM DARKROOM // ${new Date().toLocaleDateString('zh-TW')}`, 80, 640);
+
+      // 紅印章
+      c.save();
+      c.translate(580, 140);
+      c.rotate(-0.2);
+      c.strokeStyle = '#b91c1c';
+      c.lineWidth = 6;
+      c.beginPath(); c.arc(0, 0, 52, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = 'rgba(127,29,29,0.85)'; c.fill();
+      c.fillStyle = '#fca5a5';
+      c.font = '900 58px "Cinzel", serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(best.grade, 0, 4);
+      c.restore();
+
+      // 底部手寫檔案資訊
+      c.fillStyle = '#1c1917';
+      c.font = '900 34px "Noto Serif TC", serif';
+      c.fillText(`檔案：${best.ghost.name}`, 60, 728);
+      c.fillStyle = '#57534e';
+      c.font = '600 22px "Noto Serif TC", serif';
+      c.fillText(best.ghost.note, 60, 772);
+      c.fillStyle = '#991b1b';
+      c.font = 'bold 26px "JetBrains Mono", monospace';
+      c.fillText(`SCORE: ${state.score}  |  PHOTOS: ${state.photos.length}`, 60, 835);
+
+      const url = off.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `phantom-darkroom-${Date.now()}.png`;
+      a.click();
+      showToast('🖼️ 專屬靈異檔案照已合成下載！');
+    }
+
+    /*************************************************************************
+     * 9. 雲端營運數據與排行榜 (Firestore + 記憶體備援)
+     *************************************************************************/
+    async function saveScoreToCloud(rank) {
+      const entry = { score: state.score, photos: state.photos.length, rank, ts: Date.now() };
+      localStats.leaderboard.push(entry);
+      localStats.leaderboard.sort((a, b) => b.score - a.score);
+      localStats.leaderboard = localStats.leaderboard.slice(0, 8);
+      renderAdminStats();
+
+      if (!cloudReady || !currentUser) return;
+      try {
+        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard'), entry);
+        await loadStatsAndLeaderboard();
+      } catch (e) { /* 忽略寫入權限錯誤 */ }
+    }
+
+    async function loadStatsAndLeaderboard() {
+      if (!cloudReady || !currentUser) { renderAdminStats(); return; }
+      try {
+        const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'leaderboard'));
+        const list = [];
+        snap.forEach(d => list.push(d.data()));
+        list.sort((a, b) => (b.score || 0) - (a.score || 0));
+        localStats.leaderboard = list.slice(0, 8);
+        if (list.length > localStats.plays) {
+          localStats.plays = list.length;
+          localStats.completed = list.length;
+        }
+        renderAdminStats();
+      } catch (e) { renderAdminStats(); }
+    }
+
+    function renderAdminStats() {
+      document.getElementById('stat-plays').textContent = localStats.plays;
+      const rate = localStats.plays > 0 ? Math.round((localStats.completed / localStats.plays) * 100) : 100;
+      document.getElementById('stat-completion').textContent = `${rate}%`;
+      const box = document.getElementById('leaderboard-list');
+      if (localStats.leaderboard.length === 0) {
+        box.innerHTML = '<p class="text-stone-500">尚無紀錄</p>';
+        return;
+      }
+      box.innerHTML = localStats.leaderboard.map((item, i) => `
+        <div class="flex justify-between items-center bg-stone-900/90 px-2.5 py-1.5 rounded border border-stone-800">
+          <span class="text-stone-300">#${i + 1} ${item.rank || '攝影師'}</span>
+          <span class="text-amber-400 font-bold">${item.score}</span>
+        </div>
+      `).join('');
+    }
+
+    async function syncHostState() {
+      if (state.appMode !== 'HOST' || !cloudReady || !currentUser || !state.roomCode) return;
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+        await updateDoc(roomRef, { phase: state.phase, emf: state.emf, devProgress: state.devProgress });
+      } catch (e) {}
+    }
+
+    function forceResetToLobby() {
+      clearInterval(gameTimer);
+      state.phase = 'IDLE';
+      document.getElementById('develop-overlay').classList.add('hidden');
+      document.getElementById('result-overlay').classList.add('hidden');
+      if (state.appMode === 'HOST') {
+        document.getElementById('host-lobby-overlay').classList.remove('hidden');
+      } else {
+        switchView('LAUNCHER');
+      }
+      showToast('🚨 已強制重置場次');
+    }
+
+    /*************************************************************************
+     * 10. 主渲染迴圈 (動態光影、RGB 色散、幽靈 AI、EMF 與 30Hz 監控)
+     *************************************************************************/
+    function updateEmfUI(prefix, emf) {
+      document.getElementById(`${prefix}-emf-text`).textContent = `${emf}%`;
+      const bars = document.getElementById(`${prefix}-emf-bars`).children;
+      const active = Math.ceil(emf / 10);
+      for (let i = 0; i < 10; i++) {
+        bars[i].className = 'rounded-sm transition-colors duration-100 ' +
+          (i < active ? (i >= 8 ? 'bg-red-500 shadow-[0_0_8px_#ef4444]' : i >= 5 ? 'bg-amber-400' : 'bg-emerald-500') : 'bg-stone-800');
+      }
+    }
+
+    function drawMansion(w, h, now) {
+      ctx.fillStyle = '#050507';
+      ctx.fillRect(0, 0, w, h);
+
+      // 維多利亞雕花壁紙條紋
+      ctx.strokeStyle = 'rgba(180, 120, 90, 0.04)';
+      ctx.lineWidth = 2;
+      for (let x = 0; x < w; x += 56) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+
+      // 中央哥德拱窗與月光
+      const winW = Math.min(w * 0.3, 250);
+      const winH = Math.min(h * 0.56, 330);
+      const winX = w / 2 - winW / 2;
+      const winY = h * 0.14;
+      const mg = ctx.createRadialGradient(w/2, winY + winH*0.35, 10, w/2, winY + winH*0.4, winW);
+      mg.addColorStop(0, 'rgba(148, 163, 184, 0.2)');
+      mg.addColorStop(1, 'rgba(15, 23, 42, 0.01)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(w/2, winY + winW/2, winW/2, Math.PI, 0);
+      ctx.lineTo(winX + winW, winY + winH);
+      ctx.lineTo(winX, winY + winH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#111115'; ctx.lineWidth = 6; ctx.stroke();
+
+      // 古董落地鐘 (右側) 與 畫框 (左側)
+      ctx.strokeStyle = '#29201b'; ctx.lineWidth = 5;
+      ctx.strokeRect(w * 0.08, h * 0.25, w * 0.14, h * 0.25);
+      ctx.fillStyle = '#120e0c';
+      ctx.fillRect(w * 0.8, h * 0.34, w * 0.1, h * 0.56);
+      ctx.strokeRect(w * 0.8, h * 0.34, w * 0.1, h * 0.56);
+      // 鐘擺擺動
+      const swing = Math.sin(now * 0.003) * 10;
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(w * 0.85, h * 0.45); ctx.lineTo(w * 0.85 + swing, h * 0.68); ctx.stroke();
+
+      // 微塵粒子
+      ctx.fillStyle = 'rgba(214, 211, 209, 0.25)';
+      state.dust.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.y < 0) { p.y = 1; p.x = Math.random(); }
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    function drawViewfinder(w, h, now) {
+      const vx = state.viewX * w;
+      const vy = state.viewY * h;
+      const gx = state.ghostX * w;
+      const gy = state.ghostY * h;
+
+      // 2P 協作：繪製 1P 紫光探照燈
+      if (state.coopMode) {
+        const ux = state.uvX * w;
+        const uy = state.uvY * h;
+        const uvGrad = ctx.createRadialGradient(ux, uy, 10, ux, uy, 125);
+        uvGrad.addColorStop(0, 'rgba(168, 85, 247, 0.32)');
+        uvGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+        ctx.fillStyle = uvGrad;
+        ctx.beginPath(); ctx.arc(ux, uy, 125, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = state.uvFrozen ? '#c084fc' : 'rgba(192,132,252,0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ux, uy, 46, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // 主觀景窗手電筒光錐
+      const light = ctx.createRadialGradient(vx, vy, 12, vx, vy, 150);
+      light.addColorStop(0, 'rgba(254, 243, 199, 0.19)');
+      light.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = light;
+      ctx.beginPath(); ctx.arc(vx, vy, 150, 0, Math.PI * 2); ctx.fill();
+
+      // 靠近幽靈時：RGB 色散 + 電磁掃描線 + 冷霧
+      if (state.emf > 72) {
+        const intensity = (state.emf - 72) / 28;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${0.45 * intensity})`;
+        ctx.strokeRect(vx - 62 - 4 * intensity, vy - 62, 124, 124);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 * intensity})`;
+        ctx.strokeRect(vx - 62 + 4 * intensity, vy - 62, 124, 124);
+
+        // 冷霧輪廓
+        const mist = ctx.createRadialGradient(gx, gy, 5, gx, gy, 70);
+        mist.addColorStop(0, state.ghost.aiType === 'DECOY' ? `rgba(239,68,68,${0.28*intensity})` : `rgba(52,211,153,${0.25*intensity})`);
+        mist.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mist;
+        ctx.beginPath(); ctx.arc(gx, gy, 70, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 觀景窗四角框線
+      const box = 60, cLen = 16;
+      ctx.strokeStyle = state.magneticSnap ? '#22c55e' : (state.emf > 65 ? '#f59e0b' : 'rgba(231,229,228,0.65)');
+      ctx.lineWidth = state.magneticSnap ? 3 : 2;
+      const corner = (x, y, dx, dy) => {
+        ctx.beginPath(); ctx.moveTo(x + dx * cLen, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * cLen); ctx.stroke();
+      };
+      corner(vx - box, vy - box, 1, 1); corner(vx + box, vy - box, -1, 1);
+      corner(vx - box, vy + box, 1, -1); corner(vx + box, vy + box, -1, -1);
+
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(`EMF ${state.emf}%`, vx - box, vy - box - 8);
+      if (state.magneticSnap) ctx.fillText('LOCKED', vx + box - 44, vy - box - 8);
+
+      // 鏡頭起霧懲罰 (干擾靈)
+      if (now < state.lensFogUntil) {
+        ctx.fillStyle = 'rgba(200, 210, 220, 0.45)';
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    function updateGhostAI(now) {
+      if (state.phase !== 'HUNT' || !state.ghost) return;
+
+      // 2P 協作：1P 紫光自動巡航 (在模擬模式) 或由遠端控制
+      if (state.coopMode && state.appMode === 'SIM') {
+        state.uvX += (state.ghostX - state.uvX) * 0.035;
+        state.uvY += (state.ghostY - state.uvY) * 0.035;
+      }
+
+      const uvDist = Math.hypot(state.uvX - state.ghostX, state.uvY - state.ghostY);
+      state.uvFrozen = state.coopMode && uvDist < 0.14;
+      const fBadge = document.getElementById('coop-freeze-badge');
+      fBadge.textContent = state.uvFrozen ? '🔒 紫光定身中' : '未定身';
+      fBadge.className = state.uvFrozen ? 'px-2 py-0.5 rounded bg-purple-700 text-white font-bold' : 'px-2 py-0.5 rounded bg-stone-900 text-stone-400';
+
+      // 若未被紫光定身，執行各類 AI
+      if (!state.uvFrozen) {
+        if (state.ghost.aiType === 'WANDER' || state.ghost.aiType === 'BOSS') {
+          state.ghostX += state.ghostVx;
+          state.ghostY += state.ghostVy;
+          if (state.ghostX < 0.14 || state.ghostX > 0.86) state.ghostVx *= -1;
+          if (state.ghostY < 0.18 || state.ghostY > 0.82) state.ghostVy *= -1;
+        }
+        if (state.ghost.aiType === 'PHOTOPHOBIC') {
+          const d = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
+          if (d < 0.14) {
+            state.lingerTime += 16;
+            if (state.lingerTime > 1800) {
+              state.lingerTime = 0;
+              state.ghostX = 0.16 + Math.random() * 0.68;
+              state.ghostY = 0.2 + Math.random() * 0.56;
+              showToast('⚡ 畏光靈被照太久，驚嚇瞬移逃跑了！');
+            }
+          } else {
+            state.lingerTime = Math.max(0, state.lingerTime - 16);
+          }
+        }
+      }
+    }
+
+    function gameLoop(now) {
+      // 閃光燈冷卻條更新
+      const cdLeft = Math.max(0, state.cooldownEnd - now);
+      const cdPct = Math.min(100, 100 - (cdLeft / (config.flashCooldown * 1000)) * 100);
+      document.getElementById('hud-cd-bar').style.width = `${cdPct}%`;
+      document.getElementById('hud-cd-text').textContent = cdLeft > 0 ? `${(cdLeft / 1000).toFixed(1)}s` : 'READY';
+      document.getElementById('vphone-cd-badge').textContent = cdLeft > 0 ? `RECHARGING ${(cdLeft / 1000).toFixed(1)}s` : 'FLASH READY';
+
+      if (state.appMode === 'SIM' || state.appMode === 'HOST') {
+        updateGhostAI(now);
+
+        // 柔和磁吸效應 + Lerp 平滑
+        let dx = state.targetX, dy = state.targetY;
+        state.magneticSnap = false;
+        if (state.phase === 'HUNT') {
+          const dist = Math.hypot(state.targetX - state.ghostX, state.targetY - state.ghostY);
+          if (dist < 0.13) {
+            state.magneticSnap = true;
+            dx = state.targetX + (state.ghostX - state.targetX) * 0.42;
+            dy = state.targetY + (state.ghostY - state.targetY) * 0.42;
+          }
+        }
+        state.viewX += (dx - state.viewX) * 0.18;
+        state.viewY += (dy - state.viewY) * 0.18;
+
+        drawMansion(canvas.width, canvas.height, now);
+        if (state.phase === 'HUNT') {
+          drawViewfinder(canvas.width, canvas.height, now);
+          const dist = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
+          const isDecoy = state.ghost.aiType === 'DECOY';
+          let rawEmf = Math.max(0, Math.min(100, Math.round((1 - dist / 0.55) * 100)));
+          if (isDecoy && rawEmf > 30) rawEmf = Math.min(100, Math.max(20, rawEmf + Math.round((Math.random() - 0.5) * 35)));
+          state.emf = rawEmf;
+
+          updateEmfUI('vphone', rawEmf);
+          const vBody = document.getElementById('virtual-phone-body');
+          vBody.classList.remove('vib-low', 'vib-mid', 'vib-high');
+          if (rawEmf >= 80) vBody.classList.add('vib-high');
+          else if (rawEmf >= 50) vBody.classList.add('vib-mid');
+          else if (rawEmf >= 25) vBody.classList.add('vib-low');
+
+          // 畫面微震
+          document.getElementById('big-screen-section').classList.toggle('shaking-screen', rawEmf >= 86);
+
+          // EMF 脈衝音 + 震動 / iOS 視聽降級光暈
+          const interval = Math.max(85, 640 - rawEmf * 5.5);
+          if (rawEmf > 18 && now - state.lastEmfTick > interval) {
+            state.lastEmfTick = now;
+            audio.playEmfTick(rawEmf, isDecoy);
+            if (supportsVibrate && rawEmf > 30) {
+              navigator.vibrate(rawEmf > 80 ? 45 : 22);
+            } else if (!supportsVibrate && rawEmf > 35) {
+              elIosGlow.style.opacity = String((rawEmf - 30) / 85);
+              setTimeout(() => { elIosGlow.style.opacity = '0'; }, 90);
+            }
+          }
+        }
+      }
+
+      // 30Hz 節流：同步雲端封包與更新規格監控面板
+      state.frames++;
+      if (now - state.lastFpsTime >= 1000) {
+        state.fps = state.frames; state.frames = 0; state.lastFpsTime = now;
+        document.getElementById('spec-fps').textContent = state.fps;
+      }
+      if (now - state.lastEmit >= 33) {
+        state.lastEmit = now;
+        if (state.appMode === 'MOBILE') sendMobileAction(null);
+        if (!document.getElementById('admin-drawer').classList.contains('hidden')) {
+          document.getElementById('spec-latency').textContent = `${state.latencyMs}ms`;
+          document.getElementById('spec-snap').textContent = state.magneticSnap ? 'TRUE' : 'FALSE';
+          document.getElementById('spec-sensor-json').textContent = JSON.stringify({
+            beta: Math.round(state.rawBeta), gamma: Math.round(state.rawGamma),
+            shake: state.shakeTriggered, ts: Date.now()
+          }, null, 2);
+          document.getElementById('spec-haptic-json').textContent = JSON.stringify({
+            emf: state.emf, mode: supportsVibrate ? 'VIBRATE' : 'IOS_AV_FALLBACK'
+          }, null, 2);
+        }
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /*************************************************************************
+     * 11. 事件綁定與網址參數自動帶入
+     *************************************************************************/
+    function handleMove(clientX, clientY, rect) {
+      const nx = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
+      const ny = Math.max(0.05, Math.min(0.95, (clientY - rect.top) / rect.height));
+      if (state.phase === 'HUNT') {
+        state.targetX = nx; state.targetY = ny;
+        state.rawGamma = Math.round((nx - 0.5) * 72);
+        state.rawBeta = Math.round(45 + (ny - 0.5) * 60);
+      } else if (state.phase === 'DEVELOP') {
+        if (state.lastMouseX !== null) {
+          const dx = clientX - state.lastMouseX;
+          if (Math.abs(dx) > 22) {
+            const dir = dx > 0 ? 1 : -1;
+            if (dir !== state.lastMouseDir) { state.lastMouseDir = dir; triggerShakeStep(dir); }
+          }
+        }
+        state.lastMouseX = clientX;
+      }
+    }
+
+    canvas.addEventListener('mousemove', e => { if (!state.usingGyro) handleMove(e.clientX, e.clientY, canvas.getBoundingClientRect()); });
+    canvas.addEventListener('mousedown', () => { if (state.phase === 'HUNT') triggerShutter(); });
+    document.getElementById('develop-overlay').addEventListener('mousemove', e => handleMove(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()));
+    document.getElementById('vphone-touchpad').addEventListener('mousemove', e => handleMove(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()));
+    document.getElementById('vphone-touchpad').addEventListener('click', () => {
+      if (state.phase === 'HUNT') triggerShutter();
+      else if (state.phase === 'DEVELOP') triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
+    });
+
+    document.getElementById('mobile-blind-pad').addEventListener('click', () => {
+      audio.init();
+      sendMobileAction('SHUTTER');
+      if (supportsVibrate) navigator.vibrate(35);
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (state.phase === 'HUNT') triggerShutter();
+        else if (state.phase === 'DEVELOP') triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
+      }
+    });
+
+    // 啟動器按鈕
+    document.getElementById('btn-launch-sim-1p').onclick = () => { switchView('SIM'); startGame(false); };
+    document.getElementById('btn-launch-sim-2p').onclick = () => { switchView('SIM'); startGame(true); };
+    document.getElementById('btn-launch-host').onclick = launchHostMode;
+    document.getElementById('btn-launch-mobile').onclick = () => {
+      const code = document.getElementById('input-room-code').value.trim();
+      const role = document.getElementById('select-mobile-role').value;
+      if (code.length !== 4) { showToast('請輸入 4 碼大螢幕房號'); return; }
+      launchMobileMode(code, role);
+    };
+
+    // 其他控制按鈕
+    document.getElementById('btn-home').onclick = () => { clearInterval(gameTimer); state.phase = 'IDLE'; switchView('LAUNCHER'); };
+    document.getElementById('btn-host-start-now').onclick = () => startGame(state.coopMode);
+    document.getElementById('btn-restart').onclick = () => startGame(state.coopMode);
+    document.getElementById('btn-back-launcher').onclick = () => { clearInterval(gameTimer); switchView('LAUNCHER'); };
+    document.getElementById('btn-download-souvenir').onclick = downloadSouvenirPolaroid;
+    document.getElementById('btn-manual-shake').onclick = () => triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
+    document.getElementById('btn-vphone-calibrate').onclick = calibrateZero;
+    document.getElementById('btn-mobile-calibrate').onclick = calibrateZero;
+    document.getElementById('btn-sim-toggle-coop').onclick = () => {
+      state.coopMode = !state.coopMode;
+      document.getElementById('coop-banner').classList.toggle('hidden', !state.coopMode);
+      showToast(state.coopMode ? '🔦 已切換為 2P 協作模擬' : '📸 已切換為 1P 單人模擬');
+    };
+    document.getElementById('btn-mute').onclick = (e) => {
+      audio.init();
+      e.target.textContent = audio.toggleMute() ? '🔇' : '🔊';
+    };
+
+    // 場控抽屜與分頁
+    document.getElementById('btn-admin-drawer').onclick = () => document.getElementById('admin-drawer').classList.toggle('hidden');
+    document.getElementById('btn-close-admin').onclick = () => document.getElementById('admin-drawer').classList.add('hidden');
+    document.getElementById('btn-admin-force-reset').onclick = forceResetToLobby;
+
+    document.querySelectorAll('.admin-tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.admin-tab').forEach(b => {
+          b.classList.remove('text-amber-400', 'border-b-2', 'border-amber-500');
+          b.classList.add('text-stone-400');
+        });
+        btn.classList.add('text-amber-400', 'border-b-2', 'border-amber-500');
+        btn.classList.remove('text-stone-400');
+        document.querySelectorAll('.admin-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      };
+    });
+
+    // 場控參數綁定
+    document.querySelectorAll('.cfg-dur').forEach(btn => {
+      btn.onclick = () => {
+        config.duration = Number(btn.dataset.val);
+        document.querySelectorAll('.cfg-dur').forEach(b => b.className = 'cfg-dur py-1.5 rounded bg-stone-800 border border-stone-700');
+        btn.className = 'cfg-dur py-1.5 rounded bg-amber-900/60 border border-amber-500 text-amber-200 font-bold';
+        showToast(`⏱️ 單局時長已設為 ${config.duration} 秒`);
+      };
+    });
+    document.getElementById('cfg-shake-range').oninput = (e) => {
+      config.shakeThreshold = Number(e.target.value);
+      document.getElementById('cfg-shake-val').textContent = config.shakeThreshold;
+    };
+    document.getElementById('cfg-cd-range').oninput = (e) => {
+      config.flashCooldown = Number(e.target.value);
+      document.getElementById('cfg-cd-val').textContent = `${config.flashCooldown.toFixed(1)}s`;
+    };
+
+    // 啟動初始化
+    window.onload = async () => {
+      await initCloud();
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get('room');
+      const urlRole = params.get('role') || 'p1';
+      if (urlRoom && urlRoom.length === 4) {
+        document.getElementById('input-room-code').value = urlRoom.toUpperCase();
+        document.getElementById('select-mobile-role').value = urlRole;
+        launchMobileMode(urlRoom, urlRole);
+      } else {
+        switchView('LAUNCHER');
+      }
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
