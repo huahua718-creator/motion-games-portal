@@ -276,7 +276,7 @@
       <!-- Boss HP Bar (Zone 3) -->
       <div id="hud-boss-bar-wrap" class="hidden w-full max-w-md glass-panel rounded-2xl px-4 py-2 border border-orange-400/70 shadow-lg">
         <div class="flex items-center justify-between text-[11px] font-black mb-1">
-          <span class="text-orange-700">🌩️ BOSS：風暴核心飛空艇</span>
+          <span class="text-orange-700">🛸 BOSS：風暴母艦飛碟</span>
           <span id="hud-boss-nodes" class="font-mono text-rose-700">護盾節點 4 / 4</span>
         </div>
         <div class="h-2.5 rounded-full bg-slate-900/20 overflow-hidden">
@@ -290,7 +290,7 @@
       <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-7 text-center shadow-2xl border-2 border-white/90">
         <p id="result-kicker" class="text-[11px] font-display font-bold tracking-widest text-sky-700 uppercase mb-1">MISSION DEBRIEF</p>
         <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-slate-900 mb-1">🏆 航線凱旋！</h2>
-        <p id="result-subtitle" class="text-xs sm:text-sm text-slate-600 mb-4">成功突破暮光雷暴並瓦解風暴核心！</p>
+        <p id="result-subtitle" class="text-xs sm:text-sm text-slate-600 mb-4">成功突破暮光雷暴並擊墜風暴母艦飛碟！</p>
 
         <div class="w-24 h-24 mx-auto mb-2 rounded-full bg-gradient-to-br from-amber-300 via-orange-400 to-sky-500 p-1 shadow-xl">
           <div class="w-full h-full rounded-full bg-white flex flex-col items-center justify-center">
@@ -489,7 +489,7 @@
       <div class="glass-panel rounded-xl px-3.5 py-2 text-[11px] font-bold text-slate-700 flex items-center gap-3.5">
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-200"></span> 穿過晴空環 +100</span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500 ring-2 ring-orange-200"></span> 擊破浮空氣球 +150</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-600 ring-2 ring-slate-300"></span> 閃避雷雨烏雲</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-600 ring-2 ring-slate-300"></span> 閃避九宮格雷暴光柵</span>
       </div>
     </div>
   </div>
@@ -1539,8 +1539,9 @@
     let oceanMesh, oceanGridPlanes = [];
     let islands = [], windmillBlades = [];
     let clouds = [], windLinesGroup;
-    let rings = [], targets = [], obstacles = [], lasers = [], particles = [], capsules = [];
-    let bossGroup = null, bossNodes = [], bossProjectiles = [], bossFireTimer = 2.0;
+    let rings = [], targets = [], obstacles = [], gridObstacles = [], lasers = [], particles = [], capsules = [];
+    let bossGroup = null, ufoSpinGroup = null, bossNodes = [], bossProjectiles = [], bossFireTimer = 2.0;
+    let gridAssets = null;
     let clock;
     let threeInitialized = false;
 
@@ -1584,6 +1585,11 @@
     };
 
     const FLIGHT_BOUNDS = { x: 11.5, yMin: -4.2, yMax: 6.2 };
+    // 3x3 九宮格座標（左/中/右 × 下/中/上）
+    const GRID_COLS = [-7.6, 0, 7.6];
+    const GRID_ROWS = [-2.4, 1.0, 4.4];
+    const GRID_CELL_W = 7.6;
+    const GRID_CELL_H = 3.4;
     let jetPos = { x: 0, y: 1.0 };
     let jetRot = { pitch: 0, roll: 0, yaw: 0 };
 
@@ -1676,9 +1682,12 @@
       buildAerobaticGlider();
 
       // Spawn initial waves
+      initGridAssets();
       for (let i = 0; i < 6; i++) spawnRing(-55 - i * 38);
       for (let i = 0; i < 4; i++) spawnTarget(-75 - i * 52);
-      for (let i = 0; i < 5; i++) spawnObstacle(-90 - i * 44);
+      for (let i = 0; i < 3; i++) spawnObstacle(-95 - i * 68);
+      spawnGridObstacleWave(-145);
+      spawnGridObstacleWave(-260);
       spawnCapsule(-145);
       spawnCapsule(-275);
 
@@ -2048,6 +2057,284 @@
       obstacles.push(group);
     }
 
+    // =========================================================================
+    // 5A. 3x3 GRID OBSTACLE WAVES (九宮格橫排 / 縱排 / 魔王兩格躲避高壓光柵)
+    // =========================================================================
+    function initGridAssets() {
+      if (gridAssets) return;
+      gridAssets = {
+        // Subtle outer 3x3 holographic frame
+        frameHGeo: new THREE.BoxGeometry(22.8, 0.14, 0.14),
+        frameVGeo: new THREE.BoxGeometry(0.14, 10.2, 0.14),
+        frameMat: new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34 }),
+        bossFrameMat: new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.48 }),
+
+        // Horizontal row barrier (一橫排)
+        rowPaneGeo: new THREE.BoxGeometry(22.4, 2.35, 0.36),
+        rowRailGeo: new THREE.BoxGeometry(22.6, 0.24, 0.48),
+
+        // Vertical column barrier (一縱排)
+        colPaneGeo: new THREE.BoxGeometry(6.3, 9.9, 0.36),
+        colRailGeo: new THREE.BoxGeometry(0.24, 10.1, 0.48),
+
+        // Normal storm-laser materials
+        stormPaneMat: new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          emissive: 0xea580c,
+          emissiveIntensity: 0.48,
+          transparent: true,
+          opacity: 0.72,
+          roughness: 0.35
+        }),
+        stormRailMat: new THREE.MeshBasicMaterial({ color: 0xfbbf24 }),
+        stormNodeGeo: new THREE.DodecahedronGeometry(0.88, 0),
+        stormNodeMat: new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          emissive: 0x1e293b,
+          emissiveIntensity: 0.4,
+          flatShading: true,
+          roughness: 0.85
+        }),
+        boltCoreGeo: new THREE.OctahedronGeometry(0.45, 0),
+        boltCoreMat: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+
+        // Boss 9-grid cell barrier (魔王九宮格單格高壓電漿壁)
+        cellPaneGeo: new THREE.BoxGeometry(6.65, 2.75, 0.4),
+        cellRailHGeo: new THREE.BoxGeometry(6.8, 0.2, 0.5),
+        cellRailVGeo: new THREE.BoxGeometry(0.2, 2.9, 0.5),
+        cellDiagGeo: new THREE.BoxGeometry(5.6, 0.16, 0.48),
+        bossPaneMat: new THREE.MeshStandardMaterial({
+          color: 0x881337,
+          emissive: 0xf43f5e,
+          emissiveIntensity: 0.72,
+          transparent: true,
+          opacity: 0.78,
+          roughness: 0.25
+        }),
+        bossRailMat: new THREE.MeshBasicMaterial({ color: 0xfda4af }),
+        bossCrossMat: new THREE.MeshBasicMaterial({ color: 0xfbbf24 }),
+
+        // Safe escape gate outline (安全通道綠框，讓玩家遠距即可辨識 2 格逃生口)
+        safeRailHGeo: new THREE.BoxGeometry(6.4, 0.16, 0.22),
+        safeRailVGeo: new THREE.BoxGeometry(0.16, 2.55, 0.22),
+        safeGateMat: new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.92 })
+      };
+    }
+
+    function clearGridObstacles() {
+      gridObstacles.forEach((w) => scene.remove(w));
+      gridObstacles = [];
+    }
+
+    function pickGridWavePattern(forceBossPattern = false) {
+      const useBossPattern = forceBossPattern || state.game.bossActive;
+
+      if (useBossPattern) {
+        // 魔王出現時：九宮格中「最少只有兩格可以躲避」（80% 為 2 格安全 / 7 格封鎖，20% 為 3 格安全 / 6 格封鎖）
+        const safeCount = Math.random() < 0.8 ? 2 : 3;
+        const allIndices = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        for (let i = allIndices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [allIndices[i], allIndices[j]] = [allIndices[j], allIndices[i]];
+        }
+        const safeSet = new Set(allIndices.slice(0, safeCount));
+        const blockedCells = [];
+        const safeCells = [];
+        for (let idx = 0; idx < 9; idx++) {
+          const col = idx % 3;
+          const row = Math.floor(idx / 3);
+          if (safeSet.has(idx)) safeCells.push({ col, row });
+          else blockedCells.push({ col, row });
+        }
+        return { kind: 'boss_grid', blockedCells, safeCells };
+      }
+
+      // 平時：一橫排、一縱排，最多同時出現兩個橫排或兩縱排
+      const orientation = Math.random() < 0.5 ? 'row' : 'col';
+      const doubleChance = state.game.zone === 3 ? 0.75 : state.game.zone === 2 ? 0.6 : 0.4;
+      const lineCount = Math.random() < doubleChance ? 2 : 1;
+
+      const indices = [0, 1, 2];
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      const chosenLines = indices.slice(0, lineCount).sort((a, b) => a - b);
+
+      const blockedCells = [];
+      if (orientation === 'row') {
+        chosenLines.forEach((row) => {
+          for (let col = 0; col < 3; col++) blockedCells.push({ col, row });
+        });
+      } else {
+        chosenLines.forEach((col) => {
+          for (let row = 0; row < 3; row++) blockedCells.push({ col, row });
+        });
+      }
+      return { kind: orientation, lines: chosenLines, blockedCells, safeCells: [] };
+    }
+
+    function spawnGridObstacleWave(zPos = -235, forceBossPattern = false) {
+      if (!gridAssets) initGridAssets();
+      const pattern = pickGridWavePattern(forceBossPattern);
+      const waveGroup = new THREE.Group();
+      const a = gridAssets;
+
+      // Outer 3x3 boundary guide frame centered at (0, 1.0)
+      const fMat = pattern.kind === 'boss_grid' ? a.bossFrameMat : a.frameMat;
+      const topFrame = new THREE.Mesh(a.frameHGeo, fMat);
+      topFrame.position.set(0, 6.1, 0);
+      waveGroup.add(topFrame);
+      const botFrame = new THREE.Mesh(a.frameHGeo, fMat);
+      botFrame.position.set(0, -4.1, 0);
+      waveGroup.add(botFrame);
+      const leftFrame = new THREE.Mesh(a.frameVGeo, fMat);
+      leftFrame.position.set(-11.4, 1.0, 0);
+      waveGroup.add(leftFrame);
+      const rightFrame = new THREE.Mesh(a.frameVGeo, fMat);
+      rightFrame.position.set(11.4, 1.0, 0);
+      waveGroup.add(rightFrame);
+
+      if (pattern.kind === 'row') {
+        pattern.lines.forEach((row) => {
+          const cy = GRID_ROWS[row];
+          const pane = new THREE.Mesh(a.rowPaneGeo, a.stormPaneMat);
+          pane.position.set(0, cy, 0);
+          waveGroup.add(pane);
+
+          const railTop = new THREE.Mesh(a.rowRailGeo, a.stormRailMat);
+          railTop.position.set(0, cy + 1.18, 0);
+          waveGroup.add(railTop);
+
+          const railBot = new THREE.Mesh(a.rowRailGeo, a.stormRailMat);
+          railBot.position.set(0, cy - 1.18, 0);
+          waveGroup.add(railBot);
+
+          GRID_COLS.forEach((cx) => {
+            const cloudNode = new THREE.Mesh(a.stormNodeGeo, a.stormNodeMat);
+            cloudNode.position.set(cx, cy, 0.25);
+            waveGroup.add(cloudNode);
+
+            const core = new THREE.Mesh(a.boltCoreGeo, a.boltCoreMat);
+            core.position.set(cx, cy, 0.55);
+            waveGroup.add(core);
+          });
+        });
+      } else if (pattern.kind === 'col') {
+        pattern.lines.forEach((col) => {
+          const cx = GRID_COLS[col];
+          const pane = new THREE.Mesh(a.colPaneGeo, a.stormPaneMat);
+          pane.position.set(cx, 1.0, 0);
+          waveGroup.add(pane);
+
+          const railL = new THREE.Mesh(a.colRailGeo, a.stormRailMat);
+          railL.position.set(cx - 3.16, 1.0, 0);
+          waveGroup.add(railL);
+
+          const railR = new THREE.Mesh(a.colRailGeo, a.stormRailMat);
+          railR.position.set(cx + 3.16, 1.0, 0);
+          waveGroup.add(railR);
+
+          GRID_ROWS.forEach((cy) => {
+            const cloudNode = new THREE.Mesh(a.stormNodeGeo, a.stormNodeMat);
+            cloudNode.position.set(cx, cy, 0.25);
+            waveGroup.add(cloudNode);
+
+            const core = new THREE.Mesh(a.boltCoreGeo, a.boltCoreMat);
+            core.position.set(cx, cy, 0.55);
+            waveGroup.add(core);
+          });
+        });
+      } else {
+        // Boss 9-grid high-voltage plasma wall (7 blocked + 2 safe, or 6 blocked + 3 safe)
+        pattern.blockedCells.forEach(({ col, row }) => {
+          const cx = GRID_COLS[col];
+          const cy = GRID_ROWS[row];
+
+          const pane = new THREE.Mesh(a.cellPaneGeo, a.bossPaneMat);
+          pane.position.set(cx, cy, 0);
+          waveGroup.add(pane);
+
+          const rTop = new THREE.Mesh(a.cellRailHGeo, a.bossRailMat);
+          rTop.position.set(cx, cy + 1.38, 0);
+          waveGroup.add(rTop);
+
+          const rBot = new THREE.Mesh(a.cellRailHGeo, a.bossRailMat);
+          rBot.position.set(cx, cy - 1.38, 0);
+          waveGroup.add(rBot);
+
+          const rL = new THREE.Mesh(a.cellRailVGeo, a.bossRailMat);
+          rL.position.set(cx - 3.32, cy, 0);
+          waveGroup.add(rL);
+
+          const rR = new THREE.Mesh(a.cellRailVGeo, a.bossRailMat);
+          rR.position.set(cx + 3.32, cy, 0);
+          waveGroup.add(rR);
+
+          const d1 = new THREE.Mesh(a.cellDiagGeo, a.bossCrossMat);
+          d1.position.set(cx, cy, 0.16);
+          d1.rotation.z = 0.36;
+          waveGroup.add(d1);
+
+          const d2 = new THREE.Mesh(a.cellDiagGeo, a.bossCrossMat);
+          d2.position.set(cx, cy, 0.16);
+          d2.rotation.z = -0.36;
+          waveGroup.add(d2);
+        });
+
+        // Highlight the 2 (or 3) open safe cells with bright emerald escape frames
+        pattern.safeCells.forEach(({ col, row }) => {
+          const cx = GRID_COLS[col];
+          const cy = GRID_ROWS[row];
+
+          const sTop = new THREE.Mesh(a.safeRailHGeo, a.safeGateMat);
+          sTop.position.set(cx, cy + 1.24, 0.12);
+          waveGroup.add(sTop);
+
+          const sBot = new THREE.Mesh(a.safeRailHGeo, a.safeGateMat);
+          sBot.position.set(cx, cy - 1.24, 0.12);
+          waveGroup.add(sBot);
+
+          const sL = new THREE.Mesh(a.safeRailVGeo, a.safeGateMat);
+          sL.position.set(cx - 3.16, cy, 0.12);
+          waveGroup.add(sL);
+
+          const sR = new THREE.Mesh(a.safeRailVGeo, a.safeGateMat);
+          sR.position.set(cx + 3.16, cy, 0.12);
+          waveGroup.add(sR);
+        });
+      }
+
+      waveGroup.position.set(0, 0, zPos);
+      waveGroup.userData = {
+        hit: false,
+        kind: pattern.kind,
+        blockedCells: pattern.blockedCells
+      };
+      scene.add(waveGroup);
+      gridObstacles.push(waveGroup);
+    }
+
+    function isPlayerHittingGridWave(wave) {
+      const cells = wave.userData.blockedCells;
+      for (let i = 0; i < cells.length; i++) {
+        const { col, row } = cells[i];
+        const cx = GRID_COLS[col];
+        const cy = GRID_ROWS[row];
+
+        // Extend outer boundaries so players cannot sneak outside the 3x3 corridor
+        const minX = col === 0 ? -Infinity : cx - 3.15;
+        const maxX = col === 2 ? Infinity : cx + 3.15;
+        const minY = row === 0 ? -Infinity : cy - 1.32;
+        const maxY = row === 2 ? Infinity : cy + 1.32;
+
+        if (jetPos.x >= minX && jetPos.x <= maxX && jetPos.y >= minY && jetPos.y <= maxY) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     // Spawn Golden Power-Up Capsule (TRIPLE_LASER / MEGA_MAGNET / SHIELD_REPAIR)
     function spawnCapsule(zPos = -215) {
       const types = ['TRIPLE_LASER', 'MEGA_MAGNET', 'SHIELD_REPAIR'];
@@ -2087,12 +2374,13 @@
       capsules.push(group);
     }
 
-    // Spawn Zone 3 Boss: Storm Core Citadel Airship with 4 Destructible Shield Nodes
+    // Spawn Zone 3 Boss: Giant Storm Mothership UFO (飛碟) with 4 Destructible Shield Nodes
     function clearBoss() {
       if (bossGroup) {
         scene.remove(bossGroup);
         bossGroup = null;
       }
+      ufoSpinGroup = null;
       bossNodes = [];
       bossProjectiles.forEach((p) => scene.remove(p));
       bossProjectiles = [];
@@ -2104,42 +2392,114 @@
     function spawnBoss() {
       clearBoss();
       bossGroup = new THREE.Group();
+      ufoSpinGroup = new THREE.Group();
 
-      // Main armored citadel hull
-      const hullGeo = new THREE.CylinderGeometry(3.2, 4.4, 9.5, 10);
-      hullGeo.rotateZ(Math.PI / 2);
-      const hullMat = new THREE.MeshStandardMaterial({
-        color: 0x334155,
-        emissive: 0x1e1b4b,
-        emissiveIntensity: 0.45,
-        metalness: 0.65,
-        roughness: 0.35
+      // Metallic Saucer Upper & Lower Hull (飛碟上下雙錐圓盤主體)
+      const saucerMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        emissive: 0x1e293b,
+        emissiveIntensity: 0.42,
+        metalness: 0.78,
+        roughness: 0.22
       });
-      bossGroup.add(new THREE.Mesh(hullGeo, hullMat));
+      const bellyMat = new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        emissive: 0x0f172a,
+        emissiveIntensity: 0.5,
+        metalness: 0.72,
+        roughness: 0.28
+      });
 
-      // Glowing Storm Core center
-      const coreGeo = new THREE.IcosahedronGeometry(2.3, 1);
+      const upperDiscGeo = new THREE.CylinderGeometry(3.8, 8.4, 1.85, 32);
+      const upperDisc = new THREE.Mesh(upperDiscGeo, saucerMat);
+      upperDisc.position.y = 0.85;
+      ufoSpinGroup.add(upperDisc);
+
+      const lowerDiscGeo = new THREE.CylinderGeometry(8.4, 3.2, 1.45, 32);
+      const lowerDisc = new THREE.Mesh(lowerDiscGeo, bellyMat);
+      lowerDisc.position.y = -0.8;
+      ufoSpinGroup.add(lowerDisc);
+
+      // Glowing Cyan Outer Saucer Rim (發光飛碟外環)
+      const rimGeo = new THREE.TorusGeometry(8.35, 0.28, 12, 48);
+      rimGeo.rotateX(Math.PI / 2);
+      const rimMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      ufoSpinGroup.add(new THREE.Mesh(rimGeo, rimMat));
+
+      // 12 Rotating Perimeter UFO Lights (環狀飛碟跑馬燈)
+      const lightGeo = new THREE.SphereGeometry(0.42, 10, 10);
+      const lightPalette = [0x38bdf8, 0xfbbf24, 0xf43f5e];
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI * 2;
+        const lMat = new THREE.MeshBasicMaterial({ color: lightPalette[i % lightPalette.length] });
+        const bulb = new THREE.Mesh(lightGeo, lMat);
+        bulb.position.set(Math.cos(angle) * 7.5, 0.12, Math.sin(angle) * 7.5);
+        ufoSpinGroup.add(bulb);
+      }
+
+      // Underside Gravity Emitter Ring & Core (底部引力反應爐)
+      const underRingGeo = new THREE.TorusGeometry(2.6, 0.22, 10, 28);
+      underRingGeo.rotateX(Math.PI / 2);
+      const underRing = new THREE.Mesh(underRingGeo, new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+      underRing.position.y = -1.55;
+      ufoSpinGroup.add(underRing);
+
+      const underCore = new THREE.Mesh(
+        new THREE.SphereGeometry(1.35, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+      );
+      underCore.position.y = -1.6;
+      ufoSpinGroup.add(underCore);
+
+      bossGroup.add(ufoSpinGroup);
+
+      // Translucent Glass Cockpit Dome on Top (飛碟頂部透明玻璃穹頂)
+      const domeGeo = new THREE.SphereGeometry(3.8, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56);
+      const domeMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.65,
+        metalness: 0.65,
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.78
+      });
+      const dome = new THREE.Mesh(domeGeo, domeMat);
+      dome.position.y = 1.45;
+      bossGroup.add(dome);
+
+      // Glowing Alien Storm Core Inside Cockpit Dome
+      const coreGeo = new THREE.OctahedronGeometry(1.6, 1);
       const coreMat = new THREE.MeshStandardMaterial({
         color: 0xf97316,
-        emissive: 0xea580c,
-        emissiveIntensity: 0.9,
+        emissive: 0xf43f5e,
+        emissiveIntensity: 0.95,
         roughness: 0.2
       });
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.position.y = 2.65;
       bossGroup.add(coreMesh);
 
-      // Wing fins
-      const wingGeo = new THREE.BoxGeometry(15.5, 0.55, 3.2);
-      const wingMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
-      bossGroup.add(new THREE.Mesh(wingGeo, wingMat));
+      // Translucent Tractor Beam Cone Underneath (底部牽引光束)
+      const beamGeo = new THREE.ConeGeometry(4.2, 8.2, 24, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.y = -5.6;
+      bossGroup.add(beam);
 
-      // 4 Rotating Shield Nodes (must destroy all 4 with lasers)
+      // 4 Rotating Shield Nodes mounted around front of the UFO (must destroy all 4 with lasers)
       bossNodes = [];
       const nodeOffsets = [
-        [-6.2, 2.2, 1.4],
-        [6.2, 2.2, 1.4],
-        [-5.2, -2.5, 1.4],
-        [5.2, -2.5, 1.4]
+        [-6.8, 1.8, 2.2],
+        [6.8, 1.8, 2.2],
+        [-5.6, -2.0, 2.4],
+        [5.6, -2.0, 2.4]
       ];
       nodeOffsets.forEach(([nx, ny, nz], idx) => {
         const nodeGroup = new THREE.Group();
@@ -2163,14 +2523,18 @@
         bossNodes.push(nodeGroup);
       });
 
-      bossGroup.position.set(0, 12, -110);
+      bossGroup.position.set(0, 13, -115);
       scene.add(bossGroup);
       state.game.bossActive = true;
       bossFireTimer = 2.2;
 
+      // Immediately queue an intense UFO 9-grid barrier wave (only 2-3 safe cells!)
+      clearGridObstacles();
+      spawnGridObstacleWave(-210, true);
+
       const bossWrap = document.getElementById('hud-boss-bar-wrap');
       if (bossWrap) bossWrap.classList.remove('hidden');
-      showFlightBanner('🌩️ 警告！風暴核心飛空艇降臨！擊破 4 座護盾節點', 'storm');
+      showFlightBanner('🛸 警告！風暴母艦飛碟降臨！閃避九宮格光柵並擊破 4 座護盾節點', 'storm');
       if (state.connected) sendHapticFeedback([60, 40, 80], 'hit');
     }
 
@@ -2266,7 +2630,7 @@
 
       document.getElementById('result-title').textContent = victory ? '🏆 航線凱旋・突破雷暴！' : '💥 護盾歸零・緊急返航';
       document.getElementById('result-subtitle').textContent = victory
-        ? '成功瓦解風暴核心飛空艇，完美征服 5,000 公尺晴空航線！'
+        ? '成功擊墜風暴母艦飛碟，完美征服 5,000 公尺晴空航線！'
         : `航行至 ${Math.round(g.distance)}m 時太陽能護盾耗盡，善用穿環補能與翻滾無敵再挑戰一次！`;
       document.getElementById('result-rank').textContent = rank;
       document.getElementById('result-pilot-title').textContent = pilotTitle;
@@ -2323,10 +2687,13 @@
         t.visible = true;
       });
       obstacles.forEach((o, i) => {
-        o.position.set((Math.random() - 0.5) * 18, Math.random() * 7.5 - 2.5, -90 - i * 44);
+        o.position.set((Math.random() - 0.5) * 18, Math.random() * 7.5 - 2.5, -95 - i * 68);
         o.userData.hit = false;
         o.visible = true;
       });
+      clearGridObstacles();
+      spawnGridObstacleWave(-145);
+      spawnGridObstacleWave(-260);
       capsules.forEach((c, i) => {
         c.position.set((Math.random() - 0.5) * 15, Math.random() * 6.5 - 1.8, -145 - i * 130);
         c.userData.collected = false;
@@ -2524,7 +2891,7 @@
           showFlightBanner('🏜️ 進入 ZONE 2：雲海峽谷・注意側風氣流與移動金環！', 'coral');
           if (state.connected) sendHapticFeedback([50, 30, 50], 'ring');
         } else if (nextZone === 3) {
-          showFlightBanner('🌩️ 進入 ZONE 3：暮光雷暴雲層・準備迎戰風暴核心！', 'storm');
+          showFlightBanner('🛸 進入 ZONE 3：暮光雷暴雲層・偵測到巨大飛碟訊號！', 'storm');
           if (state.connected) sendHapticFeedback([70, 40, 70], 'hit');
         }
       }
@@ -2760,18 +3127,20 @@
         }
       });
 
-      // 5B. Update Zone 3 Boss Citadel & Boss Plasma Orbs
+      // 5B. Update Zone 3 Boss UFO & Boss Plasma Orbs
       if (state.game.bossActive && bossGroup) {
-        const targetBossZ = -38;
+        const targetBossZ = -44;
         bossGroup.position.z = lerp(bossGroup.position.z, targetBossZ, dt * 1.6);
         bossGroup.position.x = Math.sin(nowSec * 0.85) * 6.2;
-        bossGroup.position.y = lerp(bossGroup.position.y, 2.2 + Math.cos(nowSec * 1.1) * 1.6, dt * 2.0);
+        bossGroup.position.y = lerp(bossGroup.position.y, 2.5 + Math.cos(nowSec * 1.1) * 1.4, dt * 2.0);
+        bossGroup.rotation.z = Math.cos(nowSec * 0.85) * 0.12;
+        if (ufoSpinGroup) ufoSpinGroup.rotation.y += dt * 1.65;
         bossNodes.forEach((n) => {
           if (n.userData.alive) n.rotation.z += dt * 2.4;
         });
 
         bossFireTimer -= dt;
-        if (bossFireTimer <= 0 && bossGroup.position.z > -50) {
+        if (bossFireTimer <= 0 && bossGroup.position.z > -54) {
           bossFireTimer = 1.65;
           spawnBossOrb();
         }
@@ -2787,7 +3156,7 @@
           if (dist < 2.2) {
             orb.userData.hit = true;
             spawnExplosion(orb.position, 0xf43f5e, 18);
-            applyDamage(20, '⚡ 命中風暴電漿彈！');
+            applyDamage(20, '🛸 命中飛碟電漿彈！');
           }
         }
         if (orb.userData.hit || orb.position.z > 12) {
@@ -2855,7 +3224,7 @@
                 updateScoreHUD();
                 spawnExplosion(worldNodePos, 0xf97316, 32);
                 const remaining = bossNodes.filter((n) => n.userData.alive).length;
-                showFlightBanner(remaining > 0 ? `💥 破壞護盾節點！剩餘 ${remaining} 座` : '🏆 風暴核心瓦解！全航線凱旋！', 'coral');
+                showFlightBanner(remaining > 0 ? `💥 破壞飛碟護盾節點！剩餘 ${remaining} 座` : '🏆 風暴母艦飛碟擊墜！全航線凱旋！', 'coral');
                 if (state.connected) sendHapticFeedback([60, 30, 80], 'ring');
 
                 if (remaining === 0) {
@@ -2885,7 +3254,10 @@
         obs.position.z += speedDelta * 1.05;
         obs.rotation.y += dt * 0.5;
 
-        if (!obs.userData.hit && obs.position.z > -1.8 && obs.position.z < 2.2) {
+        // 魔王戰期間暫停零星烏雲，避免擋住九宮格僅存的 2 格安全逃生通道
+        if (state.game.bossActive) {
+          obs.visible = false;
+        } else if (!obs.userData.hit && obs.position.z > -1.8 && obs.position.z < 2.2) {
           const dist = Math.hypot(obs.position.x - jetPos.x, obs.position.y - jetPos.y);
           if (dist < 2.3 && state.game.barrelRollTimer <= 0) {
             obs.userData.hit = true;
@@ -2896,11 +3268,45 @@
         }
 
         if (obs.position.z > 14) {
-          obs.position.set((Math.random() - 0.5) * 18, Math.random() * 7.5 - 2.5, -230 - Math.random() * 50);
+          let nextZ = -230 - Math.random() * 55;
+          // 避免與九宮格光柵過於接近造成不公平重疊
+          for (const wave of gridObstacles) {
+            if (Math.abs(nextZ - wave.position.z) < 28) nextZ -= 32;
+          }
+          obs.position.set((Math.random() - 0.5) * 18, Math.random() * 7.5 - 2.5, nextZ);
           obs.userData.hit = false;
-          obs.visible = true;
+          obs.visible = !state.game.bossActive;
         }
       });
+
+      // 7B. Update 3x3 Grid Barrier Obstacles (橫排 / 縱排 / 魔王兩格躲避高壓九宮格)
+      if (gridAssets && gridAssets.safeGateMat) {
+        gridAssets.safeGateMat.opacity = 0.68 + Math.sin(nowSec * 7.5) * 0.25;
+      }
+      let farthestGridZ = Infinity;
+      for (let i = gridObstacles.length - 1; i >= 0; i--) {
+        const wave = gridObstacles[i];
+        wave.position.z += speedDelta * (state.game.bossActive ? 0.92 : 1.0);
+        if (wave.position.z < farthestGridZ) farthestGridZ = wave.position.z;
+
+        if (!wave.userData.hit && wave.position.z > -1.4 && wave.position.z < 1.8) {
+          if (state.game.barrelRollTimer <= 0 && isPlayerHittingGridWave(wave)) {
+            wave.userData.hit = true;
+            spawnExplosion(gliderGroup.position, wave.userData.kind === 'boss_grid' ? 0xf43f5e : 0xf59e0b, 26);
+            applyDamage(25, wave.userData.kind === 'boss_grid' ? '🛸 撞擊飛碟九宮格力場！' : '⚡ 撞擊九宮格雷暴光柵！');
+          }
+        }
+
+        if (wave.position.z > 16) {
+          scene.remove(wave);
+          gridObstacles.splice(i, 1);
+        }
+      }
+
+      const gridSpacing = state.game.bossActive ? 105 : state.game.zone === 3 ? 96 : state.game.zone === 2 ? 108 : 122;
+      if (gridObstacles.length === 0 || farthestGridZ > -235 + gridSpacing) {
+        spawnGridObstacleWave(-235, state.game.bossActive);
+      }
 
       updateMissionHUD();
 
