@@ -10,6 +10,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- PeerJS (WebRTC P2P Cross-Device Sync, 免金鑰跨網連線) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- MotionBridge SDK (一碼通關入口橋接) -->
+  <script src="../game-bridge.js"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2724,6 +2726,47 @@
         document.getElementById('input-room-code').value = urlRoom.toUpperCase();
         document.getElementById('select-mobile-role').value = urlRole;
         launchMobileMode(urlRoom, urlRole);
+      } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+        switchView('HOST');
+        startGame(false);
+        const bridgeRoleMap = new Map();
+        window.MotionBridge.init({
+          onPlayers(list) {
+            bridgeRoleMap.clear();
+            list.forEach((p, idx) => bridgeRoleMap.set(p.playerId, idx === 1 ? 'p2' : 'p1'));
+            if (list.length >= 2 && !state.coopMode) {
+              state.coopMode = true;
+            }
+          },
+          onSensor(msg) {
+            if (!msg || !msg.pointer) return;
+            const role = bridgeRoleMap.get(msg.playerId) || 'p1';
+            handleHostIncomingPacket({
+              type: 'sensor',
+              role,
+              x: msg.pointer.nx,
+              y: msg.pointer.ny,
+              ts: Date.now()
+            });
+          },
+          onAction(msg) {
+            if (!msg) return;
+            const role = bridgeRoleMap.get(msg.playerId) || 'p1';
+            if (msg.action === 'TRIGGER_DOWN') {
+              if (state.phase === 'IDLE' || state.phase === 'RESULT') {
+                startGame(state.coopMode);
+              } else if (state.phase === 'HUNT') {
+                handleHostIncomingPacket({ type: 'action', role, action: 'SHUTTER', ts: Date.now() });
+                window.MotionBridge.vibrate(msg.playerId, [50]);
+              } else if (state.phase === 'DEVELOP') {
+                handleHostIncomingPacket({ type: 'action', role, action: 'SHAKE', ts: Date.now() });
+                window.MotionBridge.vibrate(msg.playerId, [25]);
+              }
+            } else if (msg.action === 'SHAKE') {
+              handleHostIncomingPacket({ type: 'action', role, action: 'SHAKE', ts: Date.now() });
+            }
+          }
+        });
       } else {
         switchView('LAUNCHER');
       }

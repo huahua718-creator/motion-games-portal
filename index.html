@@ -2,283 +2,2524 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>體感互動遊戲入口網站｜Motion &amp; Dual-Screen Arcade</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>動感課堂主機｜MotionClass OS 體感射擊入口</title>
+
+  <!-- 字體：Inter 與 思源黑體 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            cream: '#F8F7F4',
+            ink: '#1E293B',
+            coral: '#FF6B4A',
+            skyplay: '#2B8CEE',
+            mintplay: '#10B981',
+            sunplay: '#F59E0B',
+          },
+          boxShadow: {
+            console: '0 10px 30px -10px rgba(30, 41, 59, 0.10), 0 4px 12px -4px rgba(30, 41, 59, 0.06)',
+            glow: '0 0 0 4px rgba(255, 107, 74, 0.25), 0 18px 36px -12px rgba(255, 107, 74, 0.35)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- PeerJS（零後端 WebRTC 連線）、QRCode.js（產生現場掃碼）、Tone.js（合成遊戲音效） -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <!-- 遊戲註冊表（GAMES_REGISTRY） -->
+  <script src="./games.js"></script>
+
   <style>
-    body {
-      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
-      background-color: #060913;
-      color: #f8fafc;
+    /* ==========================================================================
+       全域與明亮客廳主機風樣式
+       ========================================================================== */
+    html, body {
+      background-color: #F8F7F4;
+      color: #1E293B;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      overscroll-behavior: none;
     }
-    .font-display {
-      font-family: 'Orbitron', 'Noto Sans TC', sans-serif;
+
+    /* 柔和點陣背景增加主機質感 */
+    .console-bg {
+      background-color: #F8F7F4;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
     }
-    .bg-grid {
+
+    /* 遊戲卡匣懸停與體感鎖定視覺效果 */
+    .cartridge-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .cartridge-card:hover,
+    .cartridge-card.laser-focused {
+      transform: translateY(-6px) scale(1.02);
+      border-color: var(--card-accent, #FF6B4A);
+      box-shadow: 0 0 0 4px rgba(255, 107, 74, 0.18), 0 20px 36px -12px rgba(30, 41, 59, 0.16);
+    }
+
+    /* 按壓實體按鈕回饋 */
+    .btn-tactile {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-tactile:active {
+      transform: translateY(3px) scale(0.97);
+    }
+
+    /* 玩家頭像在大廳搖一搖時跳動與冒泡泡動畫 */
+    @keyframes avatarBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-10px) scale(1.12); }
+      70% { transform: translateY(-3px) scale(1.04); }
+    }
+    .animate-avatar-cheer {
+      animation: avatarBounce 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes floatCheer {
+      0% { transform: translate(-50%, 0) scale(0.7); opacity: 0; }
+      20% { transform: translate(-50%, -12px) scale(1.1); opacity: 1; }
+      100% { transform: translate(-50%, -36px) scale(0.95); opacity: 0; }
+    }
+    .cheer-bubble {
+      animation: floatCheer 1.05s ease-out forwards;
+    }
+
+    /* ==========================================================================
+       射擊靶場模式專屬動畫（光束後座力、靶牌擺動、卡匣翻轉變靶）
+       ========================================================================== */
+    @keyframes targetSwing {
+      0%, 100% { transform: rotate(-4deg) scale(1); }
+      50% { transform: rotate(4deg) scale(1.05); }
+    }
+    .animate-target-swing {
+      animation: targetSwing 2.2s ease-in-out infinite;
+    }
+
+    @keyframes stageRecoil {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-2px, 2px); }
+      50% { transform: translate(2px, -1px); }
+      100% { transform: translate(0, 0); }
+    }
+    .stage-recoil {
+      animation: stageRecoil 0.14s ease-out;
+    }
+
+    @keyframes targetPopUp {
+      0% { transform: translate(-50%, -50%) translateY(40px) scale(0.5); opacity: 0; }
+      70% { transform: translate(-50%, -50%) translateY(-6px) scale(1.08); opacity: 1; }
+      100% { transform: translate(-50%, -50%) translateY(0) scale(1); opacity: 1; }
+    }
+    .target-popup {
+      animation: targetPopUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes targetKnockdown {
+      0% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(0.4) translateY(30px); opacity: 0; }
+    }
+    .target-knockdown {
+      animation: targetKnockdown 0.22s ease-in forwards;
+      pointer-events: none;
+    }
+
+    @keyframes reticleSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .reticle-spin {
+      animation: reticleSpin 9s linear infinite;
+    }
+
+    /* 射擊場模式時大廳卡匣區切換為遊樂場靶道感 */
+    .range-lane-bg {
       background-image:
-        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
-      background-size: 36px 36px;
+        repeating-linear-gradient(
+          90deg,
+          rgba(148, 163, 184, 0.09) 0px,
+          rgba(148, 163, 184, 0.09) 2px,
+          transparent 2px,
+          transparent 38px
+        ),
+        linear-gradient(180deg, #FFFDF7 0%, #F1F5F9 100%);
     }
-    .game-card {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+
+    /* 手機手把震動替代閃光（iOS Safari 不支援 navigator.vibrate） */
+    @keyframes hapticFlash {
+      0% { box-shadow: inset 0 0 0 6px rgba(255, 107, 74, 0.65); }
+      100% { box-shadow: inset 0 0 0 0 rgba(255, 107, 74, 0); }
     }
-    .game-card:hover {
-      transform: translateY(-6px);
+    .haptic-flash {
+      animation: hapticFlash 0.22s ease-out;
     }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="min-h-screen bg-grid relative overflow-x-hidden flex flex-col">
-  <!-- Ambient Glow -->
-  <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-    <div class="absolute -top-32 left-1/4 w-96 h-96 bg-sky-500/15 rounded-full blur-3xl"></div>
-    <div class="absolute top-1/3 right-1/5 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl"></div>
-    <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl"></div>
-  </div>
+<body class="console-bg min-h-screen overflow-x-hidden selection:bg-orange-200">
 
-  <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-slate-950/75 backdrop-blur-md sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center text-xl shadow-lg shadow-sky-500/20">
-          🎮
+  <!-- 全域輕量 Toast 通知容器（絕不使用 alert） -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-md"></div>
+
+  <!-- =========================================================================
+       A. 大屏主機端（Host Shell）
+       ========================================================================= -->
+  <div id="host-app" class="hidden min-h-screen flex flex-col">
+
+    <!-- 頂部主機導覽列：品牌、即時連線玩家席位、快捷操作 -->
+    <header class="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
+        <!-- 品牌識別 -->
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral to-amber-500 text-white flex items-center justify-center text-2xl shadow-md">
+            🔫
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-lg sm:text-xl font-black tracking-tight text-ink">動感課堂主機</h1>
+              <span class="hidden sm:inline-block px-2 py-0.5 text-[10px] font-extrabold rounded-full bg-orange-100 text-coral">OS 2.0</span>
+            </div>
+            <p class="text-[11px] font-bold text-slate-400 hidden sm:block">即掃即變手把 · 一碼通關不斷線</p>
+          </div>
         </div>
-        <div>
-          <h1 class="text-lg sm:text-xl font-black tracking-wide text-white">體感互動遊戲合輯</h1>
-          <p class="text-[11px] font-display tracking-widest text-slate-400 uppercase">Motion &amp; Dual-Screen Interactive Hub</p>
+
+        <!-- 中央已連線玩家頭像列（搖動手機可跳動冒泡） -->
+        <div id="players-dock" class="flex-1 flex items-center justify-center gap-2 overflow-x-auto no-scrollbar py-2 px-2">
+          <span class="text-xs font-semibold text-slate-400 px-2 flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            等待玩家掃碼加入（或按 D 開啟虛擬光束槍）
+          </span>
+        </div>
+
+        <!-- 右側主控工具 -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-sound-toggle" type="button" title="切換音效" class="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink flex items-center justify-center text-lg transition btn-tactile">
+            <span id="sound-icon">🔊</span>
+          </button>
+          <button id="btn-toggle-sim" type="button" class="px-3.5 py-2.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-skyplay border border-sky-200 text-xs sm:text-sm font-black transition btn-tactile flex items-center gap-1.5">
+            <span>📱</span>
+            <span class="hidden md:inline">虛擬手把 (D)</span>
+          </button>
+          <button id="btn-open-qr" type="button" class="px-3.5 py-2.5 rounded-2xl bg-ink hover:bg-slate-800 text-white text-xs sm:text-sm font-black transition btn-tactile flex items-center gap-2 shadow-sm">
+            <span>📡</span>
+            <span id="header-room-code" class="tracking-widest font-mono">----</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主大廳舞台 -->
+    <main id="lobby-stage-main" class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col justify-between gap-6">
+
+      <!-- 20 秒打靶挑戰專屬 HUD（平常隱藏，射擊側邊靶牌後顯示） -->
+      <section id="range-hud" class="hidden bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-[2rem] p-5 sm:p-6 shadow-2xl border-2 border-amber-400/70 relative overflow-hidden">
+        <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#FBBF24 1.5px, transparent 1.5px); background-size: 20px 20px;"></div>
+        <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-coral to-amber-500 flex items-center justify-center text-3xl shadow-lg animate-pulse">
+              🎯
+            </div>
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-widest text-amber-300">RANGE CHALLENGE · 限時射擊戰</div>
+              <h2 class="text-xl sm:text-2xl font-black tracking-tight">卡匣已變身標靶！瘋狂開火射擊！</h2>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-2 text-center min-w-[96px]">
+              <div class="text-[10px] font-bold text-slate-300 uppercase">剩餘時間</div>
+              <div id="range-timer" class="text-2xl sm:text-3xl font-black text-amber-300 tabular-nums">20.0s</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-2 text-center min-w-[84px]">
+              <div class="text-[10px] font-bold text-slate-300 uppercase">命中數量</div>
+              <div id="range-hits" class="text-2xl sm:text-3xl font-black text-emerald-400 tabular-nums">0</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-2 text-center min-w-[100px]">
+              <div class="text-[10px] font-bold text-slate-300 uppercase">總分 / 連擊</div>
+              <div class="flex items-baseline justify-center gap-1.5">
+                <span id="range-score" class="text-2xl sm:text-3xl font-black text-white tabular-nums">0</span>
+                <span id="range-combo" class="text-xs font-black text-coral">x1</span>
+              </div>
+            </div>
+
+            <button id="btn-stop-range" type="button" class="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs sm:text-sm font-black transition btn-tactile">
+              ✕ 結束打靶
+            </button>
+          </div>
+        </div>
+        <!-- 時間倒數條 -->
+        <div class="relative z-10 mt-4 h-2.5 w-full rounded-full bg-white/15 overflow-hidden">
+          <div id="range-time-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-400 to-coral transition-all duration-100" style="width: 100%;"></div>
+        </div>
+      </section>
+
+      <!-- 射擊引導橫幅 + 側邊「20秒打靶挑戰靶牌」+ 迷你掃碼卡 -->
+      <section id="lobby-hero-section" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div class="lg:col-span-6 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-console flex flex-col justify-between gap-4 relative overflow-hidden">
+          <div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-orange-100/70 blur-2xl pointer-events-none"></div>
+          <div class="relative z-10">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-coral text-xs font-extrabold mb-3">
+              <span>🔫 即掃即變手把 · 一碼通關熱切換</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-ink tracking-tight leading-snug">
+              舉起手機化身<span class="text-coral">光束槍</span>，<span class="text-skyplay">瞄準開火</span>啟動體感遊戲！
+            </h2>
+            <p class="mt-2 text-sm text-slate-500 font-medium">
+              對準下方任一張遊戲卡匣扣下板機（或懸停 1.2 秒自動蓄力、滑鼠直接開火）即可一碼通關切換遊戲，全程不斷線免重掃！想先暖身？射擊旁邊的<strong class="text-coral">紅白圓靶</strong>！
+            </p>
+          </div>
+          <div class="relative z-10 flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
+            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">🔫 全員可同時舉槍瞄準</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">🎯 懸停 1.2s 或開火啟動</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">⌨️ ESC 返廳 · Q 放大 QR · D 模擬手把</span>
+          </div>
+        </div>
+
+        <!-- 🎯 互動靶牌：點擊或光束槍射擊後，入口網站瞬間變成 20 秒打靶遊戲！ -->
+        <div
+          id="range-trigger-target"
+          data-shootable="range-trigger"
+          style="--card-accent: #EF4444;"
+          class="cartridge-card lg:col-span-3 bg-gradient-to-br from-rose-50 via-white to-amber-50 rounded-3xl p-5 border-2 border-rose-200 hover:border-rose-500 shadow-console flex flex-col items-center justify-between text-center cursor-crosshair relative overflow-hidden group select-none"
+        >
+          <div class="w-full flex items-center justify-between text-[11px] font-black">
+            <span class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white shadow-sm">🔥 暖身小遊戲</span>
+            <span class="text-rose-500" id="range-best-badge">最高 0 靶</span>
+          </div>
+
+          <!-- 精緻 SVG 紅白同心圓互動靶 -->
+          <div class="my-2 relative flex items-center justify-center animate-target-swing group-hover:scale-110 transition-transform">
+            <svg class="w-24 h-24 drop-shadow-lg" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="54" fill="#EF4444" stroke="#FFFFFF" stroke-width="5"/>
+              <circle cx="60" cy="60" r="39" fill="#FFFFFF"/>
+              <circle cx="60" cy="60" r="25" fill="#EF4444"/>
+              <circle cx="60" cy="60" r="11" fill="#FBBF24"/>
+              <line x1="60" y1="2" x2="60" y2="18" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+              <line x1="60" y1="102" x2="60" y2="118" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+              <line x1="2" y1="60" x2="18" y2="60" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+              <line x1="102" y1="60" x2="118" y2="60" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+            <span class="absolute -bottom-1 px-2.5 py-0.5 rounded-full bg-ink text-amber-300 text-[10px] font-black tracking-wider shadow">
+              SHOOT ME!
+            </span>
+          </div>
+
+          <div>
+            <div class="text-base font-black text-ink group-hover:text-rose-600 transition-colors">20 秒打靶挑戰</div>
+            <p class="text-[11px] text-slate-500 font-semibold mt-0.5">射擊此靶！下方卡匣全變移動靶</p>
+          </div>
+        </div>
+
+        <!-- 迷你現場掃碼卡 -->
+        <div class="lg:col-span-3 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-console flex lg:flex-col xl:flex-row items-center gap-3.5 cursor-pointer hover:border-skyplay transition group" id="mini-qr-card">
+          <div class="shrink-0 w-24 h-24 rounded-2xl bg-slate-50 border border-slate-200 p-2 flex items-center justify-center relative overflow-hidden">
+            <div id="mini-qrcode" class="w-full h-full flex items-center justify-center"></div>
+          </div>
+          <div class="flex-1 min-w-0 lg:text-center xl:text-left">
+            <div class="text-[11px] font-extrabold text-skyplay uppercase tracking-wider">掃碼變光束槍</div>
+            <div class="text-2xl font-black tracking-widest text-ink my-0.5 font-mono" id="mini-room-code">----</div>
+            <p class="text-[11px] text-slate-500 leading-snug" id="mini-qr-hint">
+              點擊或按 Q 放大給現場掃描連線。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 遊戲卡匣陳列區（平時顯示所有已註冊遊戲卡匣；進入 20 秒打靶模式時原地變形為 4 條動態靶道！） -->
+      <section aria-label="體感遊戲與打靶區" class="flex-1 flex flex-col">
+        <div class="flex items-center justify-between mb-4 gap-2">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h3 id="grid-section-title" class="text-lg sm:text-xl font-black text-ink">🎯 瞄準射擊選擇卡匣</h3>
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-xs font-bold" id="game-count-badge">5 款可即時遊玩</span>
+          </div>
+          <div id="grid-section-hint" class="text-xs font-semibold text-slate-400 hidden sm:block">
+            提示：舉起光束槍瞄準卡匣射擊（或直接滑鼠開火），切換遊戲全程不斷線
+          </div>
+        </div>
+
+        <div id="games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <!-- 由 JS 動態渲染卡匣或 4 條動態靶道 -->
+        </div>
+      </section>
+
+      <!-- 頁尾狀態列 -->
+      <footer class="pt-2 pb-4 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-400 border-t border-slate-200/70">
+        <div id="peer-status-text" class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>正在初始化房間連線通道...</span>
+        </div>
+        <div>一碼通關架構：Host Shell + iframe GameBridge</div>
+      </footer>
+    </main>
+
+    <!-- =======================================================================
+         全螢幕子遊戲容器（一碼通關：掛載 iframe，父層連線完全不斷開）
+         ======================================================================= -->
+    <div id="game-stage-overlay" class="hidden fixed inset-0 z-[60] bg-cream flex flex-col">
+      <div class="h-14 px-4 sm:px-6 bg-white/95 backdrop-blur-md border-b border-slate-200 flex items-center justify-between shadow-sm shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="stage-game-emoji" class="text-2xl">🎮</span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="stage-game-title" class="font-black text-ink text-sm sm:text-base truncate">遊戲進行中</span>
+              <span id="stage-mode-badge" class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-extrabold">手把已同步變形</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-stage-sim" type="button" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-skyplay text-xs font-black border border-sky-200 btn-tactile">
+            📱 虛擬手把
+          </button>
+          <button id="btn-exit-game" type="button" class="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs sm:text-sm font-black shadow-sm btn-tactile">
+            🏠 返回大廳 (ESC)
+          </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 text-xs">
-        <span class="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700/80 text-slate-300">
-          共 <strong class="text-sky-400">4</strong> 款體感互動作品
-        </span>
+      <div class="relative flex-1 w-full bg-slate-950">
+        <!-- 載入過場動畫（收到子遊戲 GAME_READY 或超時自動移除） -->
+        <div id="game-loading-mask" class="hidden absolute inset-0 z-10 bg-cream/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+          <div class="w-12 h-12 rounded-full border-4 border-orange-200 border-t-coral animate-spin"></div>
+          <div class="text-sm font-black text-ink">正在載入遊戲卡匣並同步手把介面...</div>
+        </div>
+        <iframe id="game-iframe" title="體感子遊戲舞台" allow="camera; microphone; accelerometer; gyroscope; fullscreen" class="w-full h-full border-0 block"></iframe>
       </div>
     </div>
-  </header>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
-    <!-- Hero Section -->
-    <section class="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sky-500/10 border border-sky-400/30 text-sky-300 text-xs font-bold mb-4">
-        <span>✨</span>
-        <span>支援手機跨屏連動・WebCam 手勢追蹤・單機鍵盤／滑鼠試玩</span>
-      </div>
-      <h2 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-4 leading-tight">
-        選擇你的<span class="bg-gradient-to-r from-sky-400 via-amber-300 to-rose-400 bg-clip-text text-transparent">體感互動舞台</span>
-      </h2>
-      <p class="text-sm sm:text-base text-slate-400 leading-relaxed mb-6">
-        所有遊戲皆為純前端零安裝設計，開啟即玩。無第二支手機或攝影機時，也可直接使用內建的雙屏模擬器或滑鼠／鍵盤模式體驗完整玩法。
-      </p>
+    <!-- =======================================================================
+         放大 QR Code 彈窗（方便後排掃碼或複製連結）
+         ======================================================================= -->
+    <div id="qr-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 text-center relative">
+        <button id="btn-close-qr" type="button" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">✕</button>
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-skyplay text-xs font-extrabold mb-2">
+          📡 一碼通關配對
+        </div>
+        <h3 class="text-2xl font-black text-ink">掃描 QR Code 拔出光束槍</h3>
+        <p class="text-xs text-slate-500 font-medium mt-1">只要掃描一次，切換任何遊戲都會自動變形手把、全程不斷線！</p>
 
-      <!-- Filter Pills -->
-      <div class="flex flex-wrap justify-center gap-2" id="filter-bar">
-        <button data-filter="all" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-sky-500 text-slate-950 transition">
-          全部遊戲 (4)
-        </button>
-        <button data-filter="dual-screen" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
-          📱 雙屏手機連動
-        </button>
-        <button data-filter="camera-ai" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
-          📷 相機手勢 AI
-        </button>
-        <button data-filter="3d" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition">
-          🧊 3D 互動世界
-        </button>
-      </div>
-    </section>
-
-    <!-- Game Cards Grid -->
-    <section id="games-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-      <!-- Game 1: AERO SOL 3D -->
-      <article data-tags="dual-screen camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-sky-500/30 hover:border-sky-400 hover:shadow-[0_18px_45px_rgba(14,165,233,0.18)] overflow-hidden flex flex-col">
-        <div class="h-44 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-800 p-6 flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-6 -bottom-6 text-8xl opacity-20 select-none">✈️</div>
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold text-white">Three.js 3D</span>
-            <span class="text-xs font-display text-sky-100/90">v1.0</span>
-          </div>
-          <div>
-            <p class="text-xs font-display tracking-widest text-sky-100 uppercase">Dual-Screen Flight</p>
-            <h3 class="text-2xl font-black text-white">AERO SOL 3D</h3>
+        <div class="my-5 flex justify-center">
+          <div class="p-4 rounded-3xl bg-white border-2 border-slate-200 shadow-inner inline-block">
+            <div id="modal-qrcode"></div>
           </div>
         </div>
 
-        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
-          <div>
-            <h4 class="font-bold text-slate-100 mb-2">晴空跨屏體感飛行系統</h4>
-            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
-              大螢幕 3D 晴空飛行渲染，支援手機掃描 QR Code 以 PeerJS 低延遲同步。可切換陀螺儀傾斜、MediaPipe 相機手勢飛行，或鍵盤（WASD + Space）單機試玩。
-            </p>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              <span class="px-2 py-0.5 rounded-md bg-sky-950/80 text-sky-300 border border-sky-800/70">📱 QR 跨屏遙控</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🖐️ 21節點手勢</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">⌨️ 單機鍵盤</span>
-            </div>
-          </div>
-
-          <a href="./aero-sol-3d/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-sm text-center shadow-lg shadow-sky-900/30 transition">
-            進入遊戲 →
-          </a>
-        </div>
-      </article>
-
-      <!-- Game 2: Phantom Darkroom -->
-      <article data-tags="dual-screen" class="game-card rounded-3xl bg-slate-900/80 border border-rose-500/30 hover:border-amber-400 hover:shadow-[0_18px_45px_rgba(244,63,94,0.18)] overflow-hidden flex flex-col">
-        <div class="h-44 bg-gradient-to-br from-stone-900 via-red-950 to-amber-900 p-6 flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">📸</div>
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-bold text-amber-200">旗艦版</span>
-            <span class="text-xs font-display text-rose-200/90">1P / 2P CO-OP</span>
-          </div>
-          <div>
-            <p class="text-xs font-display tracking-widest text-amber-400 uppercase">Phantom Darkroom</p>
-            <h3 class="text-2xl font-black text-stone-100">靈異顯影室</h3>
-          </div>
+        <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 mb-4">
+          <div class="text-[11px] font-bold text-slate-400">房間代碼</div>
+          <div id="modal-room-code" class="text-3xl font-black tracking-widest text-ink font-mono">----</div>
         </div>
 
-        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
-          <div>
-            <h4 class="font-bold text-slate-100 mb-2">維多利亞暗房雙屏抓鬼攝影</h4>
-            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
-              依循 EMF 震動與脈衝雷達盲抓 4 種 AI 幽靈，拍下後快速甩動手機完成拍立得化學顯影！內建「雙屏模擬器」、2P 紫光協作模式與專屬紀念照 PNG 下載。
-            </p>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              <span class="px-2 py-0.5 rounded-md bg-rose-950/80 text-rose-300 border border-rose-800/70">🖥️📱 內建雙屏模擬</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">📳 EMF 雷達</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🖼️ 紀念照下載</span>
-            </div>
-          </div>
-
-          <a href="./phantom-darkroom/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-red-800 to-amber-600 hover:from-red-700 hover:to-amber-500 text-white font-black text-sm text-center shadow-lg shadow-red-950/40 transition">
-            進入遊戲 →
-          </a>
-        </div>
-      </article>
-
-      <!-- Game 3: Titan's Hand 3D -->
-      <article data-tags="dual-screen camera-ai 3d" class="game-card rounded-3xl bg-slate-900/80 border border-amber-500/30 hover:border-emerald-400 hover:shadow-[0_18px_45px_rgba(245,158,11,0.18)] overflow-hidden flex flex-col">
-        <div class="h-44 bg-gradient-to-br from-emerald-600 via-teal-700 to-amber-600 p-6 flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">🖐️</div>
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold text-white">Three.js + Cannon.js</span>
-            <span class="text-xs font-display text-amber-100/90">SPLIT COMPUTE</span>
-          </div>
-          <div>
-            <p class="text-xs font-display tracking-widest text-amber-200 uppercase">Titan's Hand 3D</p>
-            <h3 class="text-2xl font-black text-white">巨神之手 3D</h3>
-          </div>
-        </div>
-
-        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
-          <div>
-            <h4 class="font-bold text-slate-100 mb-2">微型城市大暴走 3D 旗艦版</h4>
-            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
-              廣角俯瞰 3D 移軸微縮城市！巨手靠近障礙物自動彈飛、握拳專心拯救小人；支援「手機處理手勢＋電腦 3D 渲染」分離模式，順暢不卡頓。
-            </p>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              <span class="px-2 py-0.5 rounded-md bg-amber-950/80 text-amber-300 border border-amber-700/70">📱🖥️ 手機手勢分流</span>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-800/70">🖐️ 接近彈飛／抓小人</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🙏 雙手合十絕招</span>
-            </div>
-          </div>
-
-          <a href="./titans-hand-3d/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-amber-500 hover:from-emerald-400 hover:to-amber-400 text-slate-950 font-black text-sm text-center shadow-lg shadow-emerald-900/30 transition">
-            進入遊戲 →
-          </a>
-        </div>
-      </article>
-
-      <!-- Game 4: Abyss Submarine -->
-      <article data-tags="dual-screen" class="game-card rounded-3xl bg-slate-900/80 border border-cyan-500/30 hover:border-cyan-400 hover:shadow-[0_18px_45px_rgba(6,182,212,0.18)] overflow-hidden flex flex-col">
-        <div class="h-44 bg-gradient-to-br from-slate-900 via-cyan-950 to-blue-900 p-6 flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-4 -bottom-4 text-8xl opacity-20 select-none">🌊</div>
-          <div class="flex items-center justify-between">
-            <span class="px-2.5 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[11px] font-bold text-cyan-200">3人協作預覽</span>
-            <span class="text-xs font-display text-cyan-200/90">CO-OP SIMULATOR</span>
-          </div>
-          <div>
-            <p class="text-xs font-display tracking-widest text-cyan-300 uppercase">Abyss Task Force</p>
-            <h3 class="text-2xl font-black text-white">深淵特遣隊：失控潛艇</h3>
-          </div>
-        </div>
-
-        <div class="p-6 flex-1 flex flex-col justify-between gap-5">
-          <div>
-            <h4 class="font-bold text-slate-100 mb-2">深海三人協作潛艇生存</h4>
-            <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-4">
-              支援手機掃描 QR Code 即時連線（舵手陀螺儀傾斜、機械臂觸控抓取、輪機長搖晃降溫與盲按聲納），亦內建右側模擬控制面板供單機預覽。
-            </p>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
-              <span class="px-2 py-0.5 rounded-md bg-cyan-950/80 text-cyan-300 border border-cyan-800/70">📱 QR 掃碼控制</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">🧭 舵手／🦾 機械臂</span>
-              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">📡 聲納震波</span>
-            </div>
-          </div>
-
-          <a href="./abyss-submarine/index.html" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm text-center shadow-lg shadow-cyan-900/30 transition">
-            進入遊戲 →
-          </a>
-        </div>
-      </article>
-
-    </section>
-
-    <!-- Quick Tips -->
-    <section class="mt-10 rounded-2xl bg-slate-900/60 border border-slate-800 p-5 sm:p-6">
-      <h3 class="text-sm font-black text-slate-200 mb-3 flex items-center gap-2">
-        <span>💡</span> 遊玩小提示
-      </h3>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-slate-400 leading-relaxed">
-        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
-          <strong class="text-sky-300 block mb-1">1. AERO SOL 3D</strong>
-          手機掃碼需在 HTTPS 網址下（例如部署後的 Vercel 網址）才能完整啟用手機陀螺儀與 WebCam。
-        </div>
-        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
-          <strong class="text-amber-300 block mb-1">2. 靈異顯影室</strong>
-          手機掃碼已升級 PeerJS 跨網連線；iOS 請點擊上方「啟用體感陀螺儀」按鈕，或直接滑動螢幕瞄準。
-        </div>
-        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
-          <strong class="text-emerald-300 block mb-1">3. 巨神之手 3D</strong>
-          推薦使用「手機處理手勢 → 傳座標給 3D 電腦畫面」分流模式，讓手機跑手勢 AI、電腦專注 3D 渲染最流暢！
-        </div>
-        <div class="bg-slate-950/60 rounded-xl p-3.5 border border-slate-800/80">
-          <strong class="text-cyan-300 block mb-1">4. 深淵特遣隊</strong>
-          鍵盤 ↑/↓（或 W/S）控制潛艇深度、滑鼠移動＋左鍵抓取水晶與觸手、R 降溫、Space 發射聲納。
+        <div class="flex gap-2">
+          <input id="modal-share-url" type="text" readonly class="flex-1 text-xs font-mono bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-600" />
+          <button id="btn-copy-url" type="button" class="px-4 py-2 rounded-xl bg-skyplay hover:bg-blue-600 text-white text-xs font-black btn-tactile shrink-0">
+            複製連結
+          </button>
         </div>
       </div>
-    </section>
-  </main>
+    </div>
 
-  <footer class="border-t border-slate-800/80 py-5 text-center text-xs text-slate-500">
-    體感互動遊戲入口網站 · Pure Frontend Static Portal
-  </footer>
+    <!-- =======================================================================
+         20 秒打靶挑戰結算彈窗
+         ======================================================================= -->
+    <div id="range-result-modal" class="hidden fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-8 shadow-2xl border-2 border-amber-200 text-center relative overflow-hidden">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black mb-2">
+          🏆 20 秒打靶挑戰結束！
+        </div>
+        <div id="range-result-rank" class="text-3xl font-black text-ink mt-1">神射手！</div>
+        <p class="text-xs text-slate-500 font-semibold mt-1">太精彩了！剛才的射擊成績如下：</p>
+
+        <div class="grid grid-cols-3 gap-2.5 my-5">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-emerald-700">總命中數</div>
+            <div id="res-total-hits" class="text-3xl font-black text-emerald-600 mt-0.5">0</div>
+          </div>
+          <div class="bg-orange-50 border border-orange-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-orange-700">總積分</div>
+            <div id="res-total-score" class="text-3xl font-black text-coral mt-0.5">0</div>
+          </div>
+          <div class="bg-sky-50 border border-sky-200 rounded-2xl p-3">
+            <div class="text-[11px] font-bold text-sky-700">最高連擊</div>
+            <div id="res-max-combo" class="text-3xl font-black text-skyplay mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div id="res-players-list" class="text-left space-y-1.5 mb-6 max-h-36 overflow-y-auto no-scrollbar"></div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-range-replay" type="button" class="flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-coral to-orange-500 text-white font-black text-sm shadow-lg btn-tactile">
+            🔥 再挑戰 20 秒！
+          </button>
+          <button id="btn-range-back-lobby" type="button" class="flex-1 py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink font-black text-sm btn-tactile">
+            🎮 恢復遊戲卡匣
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         單機開發 / 預覽用：右側浮動「虛擬光束槍模擬器」（快捷鍵 D）
+         ======================================================================= -->
+    <aside id="virtual-sim-drawer" class="hidden fixed right-4 bottom-4 top-24 z-[85] w-[320px] max-w-[calc(100vw-2rem)] bg-white/95 backdrop-blur-md rounded-[2rem] shadow-2xl border-2 border-slate-200 flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-base">📱</span>
+          <div>
+            <div class="text-xs font-black">單機虛擬手把模擬器</div>
+            <div class="text-[10px] text-slate-400">免實體手機即時測試一碼通關</div>
+          </div>
+        </div>
+        <button id="btn-close-sim" type="button" class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-xs font-black">✕</button>
+      </div>
+      <!-- 玩家頁籤切換（支援 P1 與 P2 雙虛擬手把） -->
+      <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center gap-1.5 shrink-0">
+        <button id="sim-tab-1" type="button" class="flex-1 py-1.5 rounded-xl text-xs font-black bg-white text-ink shadow-sm">P1 模擬手把</button>
+        <button id="sim-tab-2" type="button" class="flex-1 py-1.5 rounded-xl text-xs font-black text-slate-500 hover:bg-white/60">P2 模擬手把</button>
+      </div>
+      <!-- 模擬手機螢幕容器 -->
+      <div id="virtual-phone-mount" class="flex-1 min-h-0 overflow-hidden bg-cream"></div>
+    </aside>
+
+    <!-- =======================================================================
+         全螢幕光束射擊特效層（Canvas：雷射光束、爆裂粒子、得分飄字）
+         ======================================================================= -->
+    <canvas id="fx-canvas" class="fixed inset-0 z-[74] pointer-events-none block w-full h-full"></canvas>
+
+    <!-- =======================================================================
+         大廳多人光束槍準心層（支援所有已連線玩家同時顯示酷炫射擊準心）
+         ======================================================================= -->
+    <div id="laser-layer" class="fixed inset-0 z-[75] pointer-events-none overflow-hidden">
+      <div id="multi-cursors-container"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       B. 真實手機手把端（掃碼帶入 ?room=XXXX 時自動顯示）
+       ========================================================================= -->
+  <div id="mobile-app" class="hidden fixed inset-0 bg-cream overflow-hidden select-none touch-none"></div>
 
   <script>
-    const buttons = document.querySelectorAll('.filter-btn');
-    const cards = document.querySelectorAll('#games-grid article');
+    /* =========================================================================
+       1. 共用工具與遊戲註冊表
+       ========================================================================= */
+    const GAMES_REGISTRY = Array.isArray(window.GAMES_REGISTRY) ? window.GAMES_REGISTRY : [];
 
-    buttons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const filter = btn.dataset.filter;
-        buttons.forEach(b => {
-          const active = b === btn;
-          b.className = active
-            ? 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-sky-500 text-slate-950 transition'
-            : 'filter-btn px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:border-slate-500 transition';
-        });
+    const PLAYER_COLORS = ['#FF6B4A', '#2B8CEE', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899', '#06B6D4', '#84CC16'];
+    const FUN_NICKNAMES = ['閃電狐狸', '流星企鵝', '火箭柴犬', '超音速貓', '極光海豚', '旋風兔子', '霓虹熊貓', '光束恐龍'];
+    const CHEER_EMOJIS = ['🎉', '🔥', '⚡', '✨', '🙌', '🚀', '💯', '🎯'];
 
-        cards.forEach(card => {
-          const tags = (card.dataset.tags || '').split(' ');
-          const show = filter === 'all' || tags.includes(filter);
-          card.classList.toggle('hidden', !show);
-        });
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function generatePlayerId() {
+      return 'p_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    /* =========================================================================
+       2. 輕量提示吐司（取代 alert）與 Tone.js 合成音效引擎
+       ========================================================================= */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const styles = {
+        info: 'bg-ink text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-500 text-white border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-2xl border shadow-xl text-xs sm:text-sm font-black tracking-wide transition-all duration-300 opacity-0 translate-y-[-8px] ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('opacity-0', 'translate-y-[-8px]');
       });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-[-8px]');
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    const SoundFX = {
+      enabled: true,
+      synth: null,
+
+      ensureSynth() {
+        if (!this.enabled || typeof Tone === 'undefined') return null;
+        try {
+          if (Tone.context && Tone.context.state !== 'running') {
+            Tone.start().catch(() => {});
+          }
+          if (!this.synth) {
+            this.synth = new Tone.PolySynth(Tone.Synth, {
+              oscillator: { type: 'triangle' },
+              envelope: { attack: 0.008, decay: 0.08, sustain: 0.04, release: 0.14 }
+            }).toDestination();
+            this.synth.volume.value = -10;
+          }
+          return this.synth;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      play(type) {
+        const synth = this.ensureSynth();
+        if (!synth) return;
+        try {
+          const now = Tone.now();
+          if (type === 'hover') {
+            synth.triggerAttackRelease('C6', '32n', now);
+          } else if (type === 'laser') {
+            synth.triggerAttackRelease('A5', '32n', now);
+            synth.triggerAttackRelease('C5', '32n', now + 0.035);
+          } else if (type === 'hit') {
+            synth.triggerAttackRelease(['E5', 'B5'], '16n', now);
+          } else if (type === 'goldHit') {
+            synth.triggerAttackRelease('G5', '32n', now);
+            synth.triggerAttackRelease('B5', '32n', now + 0.05);
+            synth.triggerAttackRelease('D6', '16n', now + 0.10);
+          } else if (type === 'countdown') {
+            synth.triggerAttackRelease('G5', '32n', now);
+          } else if (type === 'roundEnd') {
+            synth.triggerAttackRelease('C5', '16n', now);
+            synth.triggerAttackRelease('E5', '16n', now + 0.09);
+            synth.triggerAttackRelease('G5', '16n', now + 0.18);
+            synth.triggerAttackRelease('C6', '4n', now + 0.27);
+          } else if (type === 'join') {
+            synth.triggerAttackRelease('C5', '16n', now);
+            synth.triggerAttackRelease('G5', '16n', now + 0.08);
+          } else if (type === 'launch') {
+            synth.triggerAttackRelease('D5', '16n', now);
+            synth.triggerAttackRelease('F#5', '16n', now + 0.07);
+            synth.triggerAttackRelease('A5', '8n', now + 0.14);
+          } else if (type === 'exit') {
+            synth.triggerAttackRelease('G5', '16n', now);
+            synth.triggerAttackRelease('C5', '16n', now + 0.08);
+          }
+        } catch (err) {}
+      }
+    };
+
+    function getModeLabel(mode) {
+      const map = {
+        LOBBY_POINTER: '光束槍瞄準模式',
+        AIM_TRIGGER: '瞄準射擊板機',
+        SWING_BAT: '舉手揮動搶答',
+        STEER_WHEEL: '雙手平衡方向盤',
+        DUAL_BUTTON: 'A / B 互動手把'
+      };
+      return map[mode] || mode;
+    }
+
+    /* =========================================================================
+       3. 全螢幕射擊光束與粒子特效畫布引擎（FXEngine）
+       ========================================================================= */
+    const FXEngine = {
+      canvas: null,
+      ctx: null,
+      beams: [],
+      particles: [],
+      rings: [],
+      floatTexts: [],
+
+      init() {
+        this.canvas = document.getElementById('fx-canvas');
+        if (!this.canvas) return;
+        this.ctx = this.canvas.getContext('2d');
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        this.loop();
+      },
+
+      resize() {
+        if (!this.canvas) return;
+        this.canvas.width = window.innerWidth;
+        this.canvas.height = window.innerHeight;
+      },
+
+      fireBeam(x, y, color = '#FF6B4A', seatIndex = 1) {
+        if (!this.canvas) return;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const offset = ((seatIndex - 1) % 4 - 1.5) * (w * 0.14);
+        const startX = clamp(w * 0.5 + offset, w * 0.15, w * 0.85);
+        const startY = h + 12;
+
+        this.beams.push({ x1: startX, y1: startY, x2: x, y2: y, color, life: 1.0 });
+        this.rings.push({ x, y, r: 8, maxR: 48, color, life: 1.0 });
+
+        for (let i = 0; i < 12; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.5 + Math.random() * 6.5;
+          this.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 3 + Math.random() * 4,
+            color: i % 3 === 0 ? '#FFFFFF' : color,
+            life: 1.0
+          });
+        }
+      },
+
+      spawnHitBurst(x, y, text, color = '#F59E0B', big = false) {
+        const count = big ? 24 : 15;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = (big ? 4 : 2.5) + Math.random() * (big ? 8.5 : 5.5);
+          this.particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: (big ? 5 : 3.5) + Math.random() * 4,
+            color: i % 2 === 0 ? color : '#FBBF24',
+            life: 1.0
+          });
+        }
+        this.rings.push({ x, y, r: 12, maxR: big ? 84 : 62, color, life: 1.0 });
+        if (text) {
+          this.floatTexts.push({ x, y: y - 10, text, color, life: 1.0, big });
+        }
+      },
+
+      loop() {
+        const ctx = this.ctx;
+        if (ctx && this.canvas) {
+          ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+          for (let i = this.beams.length - 1; i >= 0; i--) {
+            const b = this.beams[i];
+            b.life -= 0.085;
+            if (b.life <= 0) { this.beams.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = b.life;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = b.color;
+            ctx.lineWidth = 14 * b.life;
+            ctx.shadowColor = b.color;
+            ctx.shadowBlur = 18;
+            ctx.beginPath();
+            ctx.moveTo(b.x1, b.y1);
+            ctx.lineTo(b.x2, b.y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 5 * b.life;
+            ctx.shadowBlur = 0;
+            ctx.beginPath();
+            ctx.moveTo(b.x1, b.y1);
+            ctx.lineTo(b.x2, b.y2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          for (let i = this.rings.length - 1; i >= 0; i--) {
+            const r = this.rings[i];
+            r.life -= 0.065;
+            if (r.life <= 0) { this.rings.splice(i, 1); continue; }
+            const radius = r.r + (r.maxR - r.r) * (1 - r.life);
+            ctx.save();
+            ctx.globalAlpha = r.life * 0.9;
+            ctx.strokeStyle = r.color;
+            ctx.lineWidth = 4 * r.life;
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.18;
+            p.life -= 0.042;
+            if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          for (let i = this.floatTexts.length - 1; i >= 0; i--) {
+            const ft = this.floatTexts[i];
+            ft.y -= 1.8;
+            ft.life -= 0.025;
+            if (ft.life <= 0) { this.floatTexts.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+            ctx.font = `900 ${ft.big ? 30 : 22}px Inter, "Noto Sans TC", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.strokeText(ft.text, ft.x, ft.y);
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+          }
+        }
+        requestAnimationFrame(() => this.loop());
+      }
+    };
+
+    /* =========================================================================
+       4. 20 秒大廳變身打靶挑戰引擎（TargetRangeGame）
+       ========================================================================= */
+    const TARGET_TYPES = [
+      {
+        kind: 'classic',
+        label: '經典圓靶',
+        points: 10,
+        color: '#EF4444',
+        size: 108,
+        speed: 0.9,
+        weight: 45,
+        renderSVG: () => `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <circle cx="60" cy="60" r="54" fill="#EF4444" stroke="#FFFFFF" stroke-width="5"/>
+            <circle cx="60" cy="60" r="38" fill="#FFFFFF"/>
+            <circle cx="60" cy="60" r="24" fill="#EF4444"/>
+            <circle cx="60" cy="60" r="10" fill="#FBBF24"/>
+          </svg>`
+      },
+      {
+        kind: 'star',
+        label: '動感星靶',
+        points: 20,
+        color: '#2B8CEE',
+        size: 96,
+        speed: 1.65,
+        weight: 30,
+        renderSVG: () => `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-lg">
+            <circle cx="60" cy="60" r="52" fill="#2B8CEE" stroke="#FFFFFF" stroke-width="5"/>
+            <circle cx="60" cy="60" r="36" fill="#E0F2FE"/>
+            <polygon points="60,22 70,47 96,49 76,66 82,92 60,78 38,92 44,66 24,49 50,47" fill="#2B8CEE" stroke="#1D4ED8" stroke-width="3"/>
+            <circle cx="60" cy="60" r="8" fill="#FFFFFF"/>
+          </svg>`
+      },
+      {
+        kind: 'golden',
+        label: '閃電金靶',
+        points: 30,
+        color: '#F59E0B',
+        size: 84,
+        speed: 2.35,
+        weight: 18,
+        renderSVG: () => `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-xl">
+            <circle cx="60" cy="60" r="52" fill="#F59E0B" stroke="#FEF08A" stroke-width="6"/>
+            <circle cx="60" cy="60" r="34" fill="#FEF3C7"/>
+            <circle cx="60" cy="60" r="18" fill="#F59E0B"/>
+            <text x="60" y="69" text-anchor="middle" font-size="28" font-weight="900" fill="#FFFFFF">⚡</text>
+          </svg>`
+      },
+      {
+        kind: 'diamond',
+        label: '極速鑽石靶',
+        points: 40,
+        color: '#8B5CF6',
+        size: 82,
+        speed: 2.65,
+        weight: 7,
+        renderSVG: () => `
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-xl">
+            <polygon points="60,8 112,60 60,112 8,60" fill="#8B5CF6" stroke="#FFFFFF" stroke-width="5"/>
+            <polygon points="60,26 94,60 60,94 26,60" fill="#EDE9FE"/>
+            <polygon points="60,42 78,60 60,78 42,60" fill="#7C3AED"/>
+          </svg>`
+      }
+    ];
+
+    const TargetRangeGame = {
+      active: false,
+      durationSec: 20,
+      endTime: 0,
+      lastWholeSec: 20,
+      hits: 0,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      bestHits: 0,
+      playerStats: {},
+      slots: [],
+      rafId: null,
+
+      pickRandomType() {
+        const total = TARGET_TYPES.reduce((s, t) => s + t.weight, 0);
+        let r = Math.random() * total;
+        for (const t of TARGET_TYPES) {
+          r -= t.weight;
+          if (r <= 0) return t;
+        }
+        return TARGET_TYPES[0];
+      },
+
+      start() {
+        if (HostEngine.state !== 'LOBBY') return;
+        this.active = true;
+        this.hits = 0;
+        this.score = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.playerStats = {};
+        this.lastWholeSec = this.durationSec;
+        this.endTime = performance.now() + this.durationSec * 1000;
+
+        document.getElementById('range-result-modal').classList.add('hidden');
+        document.getElementById('lobby-hero-section').classList.add('hidden');
+        document.getElementById('range-hud').classList.remove('hidden');
+
+        document.getElementById('grid-section-title').textContent = '🔥 20 秒瘋狂打靶場（卡匣已變身動態靶！）';
+        document.getElementById('game-count-badge').textContent = '瞄準各種標靶開火！';
+        document.getElementById('grid-section-hint').textContent = '射中金靶 +30 分、鑽石靶 +40 分，連續命中可疊加連擊！';
+
+        SoundFX.play('launch');
+        HostEngine.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: 'LOBBY_POINTER',
+          gameId: 'range-challenge',
+          gameTitle: '🎯 20秒打靶挑戰中！',
+          hintText: '🔥 瘋狂開火射擊大螢幕上的移動靶子！'
+        });
+        HostEngine.broadcastToAll({ type: 'HAPTIC', pattern: [40, 30, 60] });
+
+        this.buildTargetLanes();
+        this.updateHUD();
+        this.loop();
+      },
+
+      buildTargetLanes() {
+        const grid = document.getElementById('games-grid');
+        grid.className = 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5';
+        this.slots.forEach(s => clearTimeout(s.respawnTimer));
+        this.slots = [];
+
+        grid.innerHTML = [0, 1, 2, 3].map((idx) => `
+          <div
+            data-lane-index="${idx}"
+            class="range-lane-bg relative h-[310px] sm:h-[340px] rounded-[2rem] border-2 border-slate-300 shadow-inner overflow-hidden select-none cursor-crosshair flex flex-col justify-between p-4"
+          >
+            <div class="flex items-center justify-between text-[11px] font-black text-slate-400 pointer-events-none z-10">
+              <span class="px-2.5 py-0.5 rounded-full bg-white/90 border border-slate-200 text-slate-600">TARGET LANE 0${idx + 1}</span>
+              <span class="lane-type-tag text-coral">準備中</span>
+            </div>
+            <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 h-2 rounded-full bg-slate-200/80 pointer-events-none"></div>
+            <div class="lane-stage relative flex-1 w-full"></div>
+            <div class="h-3 w-full rounded-full bg-gradient-to-r from-amber-200 via-amber-300 to-amber-200 opacity-75 pointer-events-none"></div>
+          </div>
+        `).join('');
+
+        grid.querySelectorAll('[data-lane-index]').forEach((laneEl, idx) => {
+          const slot = {
+            index: idx,
+            laneEl,
+            stageEl: laneEl.querySelector('.lane-stage'),
+            tagEl: laneEl.querySelector('.lane-type-tag'),
+            targetEl: null,
+            type: null,
+            alive: false,
+            xPct: 50,
+            yPct: 50,
+            vx: 0.7,
+            vy: 0.4,
+            phase: Math.random() * Math.PI * 2,
+            respawnTimer: null
+          };
+          this.slots.push(slot);
+          this.spawnTargetInSlot(slot, idx * 90);
+        });
+      },
+
+      spawnTargetInSlot(slot, delayMs = 260) {
+        clearTimeout(slot.respawnTimer);
+        slot.respawnTimer = setTimeout(() => {
+          if (!this.active) return;
+          const type = this.pickRandomType();
+          slot.type = type;
+          slot.alive = true;
+          slot.xPct = 22 + Math.random() * 56;
+          slot.yPct = 24 + Math.random() * 52;
+          slot.vx = (Math.random() < 0.5 ? -1 : 1) * (0.45 + type.speed * 0.46);
+          slot.vy = (Math.random() < 0.5 ? -1 : 1) * (0.25 + type.speed * 0.26);
+          slot.tagEl.textContent = `${type.label} +${type.points}`;
+          slot.tagEl.style.color = type.color;
+
+          slot.stageEl.innerHTML = '';
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.dataset.rangeTargetSlot = String(slot.index);
+          el.className = 'range-target-btn absolute target-popup focus:outline-none cursor-crosshair';
+          el.style.width = `${type.size}px`;
+          el.style.height = `${type.size}px`;
+          el.style.left = `${slot.xPct}%`;
+          el.style.top = `${slot.yPct}%`;
+          el.innerHTML = `
+            <div class="relative w-full h-full pointer-events-none">
+              ${type.renderSVG()}
+              <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-ink text-white text-[10px] font-black shadow whitespace-nowrap">
+                +${type.points}
+              </span>
+            </div>
+          `;
+          slot.stageEl.appendChild(el);
+          slot.targetEl = el;
+        }, delayMs);
+      },
+
+      handleShotAt(clientX, clientY, shooter) {
+        if (!this.active) return false;
+        let hitSlot = null;
+
+        for (const slot of this.slots) {
+          if (!slot.alive || !slot.targetEl) continue;
+          const rect = slot.targetEl.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const radius = rect.width * 0.5 + 16;
+          if (Math.hypot(clientX - cx, clientY - cy) <= radius) {
+            hitSlot = slot;
+            break;
+          }
+        }
+
+        if (hitSlot) {
+          hitSlot.alive = false;
+          const t = hitSlot.type;
+          this.hits++;
+          this.combo++;
+          if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+          const comboBonus = this.combo >= 5 ? 10 : (this.combo >= 3 ? 5 : 0);
+          const gained = t.points + comboBonus;
+          this.score += gained;
+
+          const pid = shooter ? shooter.playerId : 'teacher-mouse';
+          if (!this.playerStats[pid]) {
+            this.playerStats[pid] = {
+              name: shooter ? `P${shooter.seatIndex} ${shooter.name}` : '大屏神射手（滑鼠）',
+              color: shooter ? shooter.color : '#1E293B',
+              hits: 0,
+              score: 0
+            };
+          }
+          this.playerStats[pid].hits++;
+          this.playerStats[pid].score += gained;
+
+          const rect = hitSlot.targetEl.getBoundingClientRect();
+          const hx = rect.left + rect.width / 2;
+          const hy = rect.top + rect.height / 2;
+          hitSlot.targetEl.classList.remove('target-popup');
+          hitSlot.targetEl.classList.add('target-knockdown');
+
+          const isHigh = t.points >= 30;
+          SoundFX.play(isHigh ? 'goldHit' : 'hit');
+          FXEngine.spawnHitBurst(hx, hy, comboBonus ? `+${gained} 🔥` : `+${gained}`, t.color, isHigh);
+
+          if (shooter && shooter.playerId) {
+            const pObj = HostEngine.players.get(shooter.playerId);
+            if (pObj) HostEngine.sendToPlayer(pObj, { type: 'HAPTIC', pattern: isHigh ? [40, 20, 60] : [30] });
+          }
+
+          this.updateHUD();
+          this.spawnTargetInSlot(hitSlot, 300);
+          return true;
+        } else {
+          this.combo = 0;
+          this.updateHUD();
+          return false;
+        }
+      },
+
+      updateHUD() {
+        document.getElementById('range-hits').textContent = String(this.hits);
+        document.getElementById('range-score').textContent = String(this.score);
+        document.getElementById('range-combo').textContent = this.combo > 1 ? `x${this.combo} 🔥` : 'x1';
+      },
+
+      loop() {
+        if (!this.active) return;
+        const now = performance.now();
+        const remainMs = Math.max(0, this.endTime - now);
+        const remainSec = remainMs / 1000;
+
+        document.getElementById('range-timer').textContent = `${remainSec.toFixed(1)}s`;
+        const pct = (remainMs / (this.durationSec * 1000)) * 100;
+        document.getElementById('range-time-bar').style.width = `${pct}%`;
+
+        const ceilSec = Math.ceil(remainSec);
+        if (ceilSec <= 5 && ceilSec > 0 && ceilSec < this.lastWholeSec) {
+          this.lastWholeSec = ceilSec;
+          SoundFX.play('countdown');
+        }
+
+        for (const slot of this.slots) {
+          if (!slot.alive || !slot.targetEl) continue;
+          slot.phase += 0.06;
+          slot.xPct += slot.vx;
+          slot.yPct += slot.vy + Math.sin(slot.phase) * 0.18;
+
+          if (slot.xPct < 18 || slot.xPct > 82) {
+            slot.vx *= -1;
+            slot.xPct = clamp(slot.xPct, 18, 82);
+          }
+          if (slot.yPct < 20 || slot.yPct > 80) {
+            slot.vy *= -1;
+            slot.yPct = clamp(slot.yPct, 20, 80);
+          }
+          slot.targetEl.style.left = `${slot.xPct}%`;
+          slot.targetEl.style.top = `${slot.yPct}%`;
+        }
+
+        if (remainMs <= 0) {
+          this.finish();
+          return;
+        }
+        this.rafId = requestAnimationFrame(() => this.loop());
+      },
+
+      finish() {
+        this.active = false;
+        cancelAnimationFrame(this.rafId);
+        this.slots.forEach(s => clearTimeout(s.respawnTimer));
+        SoundFX.play('roundEnd');
+
+        if (this.hits > this.bestHits) {
+          this.bestHits = this.hits;
+          document.getElementById('range-best-badge').textContent = `最高 ${this.bestHits} 靶`;
+        }
+
+        let rankTitle = '🎯 見習光束手';
+        if (this.hits >= 30) rankTitle = '👑 傳說級光速神射手！';
+        else if (this.hits >= 20) rankTitle = '⚡ 全場百步穿楊王！';
+        else if (this.hits >= 12) rankTitle = '🔥 精準快槍俠！';
+        else if (this.hits >= 6) rankTitle = '⭐ 潛力射擊新星！';
+
+        document.getElementById('range-result-rank').textContent = rankTitle;
+        document.getElementById('res-total-hits').textContent = String(this.hits);
+        document.getElementById('res-total-score').textContent = String(this.score);
+        document.getElementById('res-max-combo').textContent = String(this.maxCombo);
+
+        const listEl = document.getElementById('res-players-list');
+        const ranked = Object.values(this.playerStats).sort((a, b) => b.hits - a.hits || b.score - a.score);
+        listEl.innerHTML = ranked.length
+          ? ranked.map((p, idx) => `
+              <div class="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-extrabold">
+                <div class="flex items-center gap-2">
+                  <span class="text-amber-500 font-black">#${idx + 1}</span>
+                  <span class="w-3 h-3 rounded-full" style="background:${p.color}"></span>
+                  <span class="text-ink">${p.name}</span>
+                </div>
+                <div class="text-slate-600">命中 <strong class="text-emerald-600">${p.hits}</strong> 個 · <strong class="text-coral">${p.score}</strong> 分</div>
+              </div>
+            `).join('')
+          : '<div class="text-center text-xs text-slate-400 font-bold py-2">這次還沒開火命中，再來一場試試看！</div>';
+
+        document.getElementById('range-result-modal').classList.remove('hidden');
+      },
+
+      stopAndRestoreLobby() {
+        this.active = false;
+        cancelAnimationFrame(this.rafId);
+        this.slots.forEach(s => clearTimeout(s.respawnTimer));
+        this.slots = [];
+
+        document.getElementById('range-result-modal').classList.add('hidden');
+        document.getElementById('range-hud').classList.add('hidden');
+        document.getElementById('lobby-hero-section').classList.remove('hidden');
+
+        document.getElementById('grid-section-title').textContent = '🎯 瞄準射擊選擇卡匣';
+        document.getElementById('game-count-badge').textContent = `${GAMES_REGISTRY.length} 款可即時遊玩`;
+        document.getElementById('grid-section-hint').textContent = '提示：舉起光束槍瞄準卡匣射擊（或直接滑鼠開火），切換遊戲全程不斷線';
+
+        HostEngine.renderGameCartridges();
+        HostEngine.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: 'LOBBY_POINTER',
+          gameId: null,
+          gameTitle: '動感課堂射擊大廳',
+          hintText: '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！'
+        });
+      }
+    };
+
+    /* =========================================================================
+       5. 大屏主機引擎（HostEngine）
+       ========================================================================= */
+    const HostEngine = {
+      roomCode: generateRoomCode(),
+      peer: null,
+      state: 'LOBBY', // 'LOBBY' | 'IN_GAME'
+      activeGame: null,
+      leaderId: null,
+      players: new Map(),
+      dwellTargetId: null,
+      dwellStartTs: 0,
+      DWELL_MS: 1200,
+      dwellRaf: null,
+      loadingTimeout: null,
+
+      init() {
+        document.getElementById('host-app').classList.remove('hidden');
+        document.getElementById('header-room-code').textContent = this.roomCode;
+        document.getElementById('mini-room-code').textContent = this.roomCode;
+        document.getElementById('modal-room-code').textContent = this.roomCode;
+
+        FXEngine.init();
+        this.renderGameCartridges();
+        this.setupQRCodes();
+        this.bindHostEvents();
+        this.initPeerHost();
+        this.startDwellLoop();
+        this.startHeartbeatMonitor();
+      },
+
+      getShareUrl() {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('room', this.roomCode);
+          return url.toString();
+        } catch (err) {
+          return `?room=${this.roomCode}`;
+        }
+      },
+
+      setupQRCodes() {
+        const shareUrl = this.getShareUrl();
+        const urlInput = document.getElementById('modal-share-url');
+        if (urlInput) urlInput.value = shareUrl;
+
+        const miniEl = document.getElementById('mini-qrcode');
+        const modalEl = document.getElementById('modal-qrcode');
+        if (typeof QRCode !== 'undefined') {
+          try {
+            if (miniEl) {
+              miniEl.innerHTML = '';
+              new QRCode(miniEl, { text: shareUrl, width: 80, height: 80, colorDark: '#1E293B', colorLight: '#F8FAFC' });
+            }
+            if (modalEl) {
+              modalEl.innerHTML = '';
+              new QRCode(modalEl, { text: shareUrl, width: 200, height: 200, colorDark: '#1E293B', colorLight: '#FFFFFF' });
+            }
+          } catch (err) {
+            if (miniEl) miniEl.innerHTML = '<span class="text-[10px] font-bold text-slate-400">QR 預覽</span>';
+          }
+        }
+      },
+
+      initPeerHost() {
+        const statusEl = document.getElementById('peer-status-text');
+        if (typeof Peer === 'undefined') {
+          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>離線預覽模式（可使用按鍵 D 虛擬手把完整體驗）</span>';
+          return;
+        }
+        try {
+          const peerId = `motionclass-${this.roomCode}`;
+          this.peer = new Peer(peerId);
+
+          this.peer.on('open', () => {
+            statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>房間 <strong>${this.roomCode}</strong> 已就緒，開放掃碼連線（1–8 人）</span>`;
+          });
+
+          this.peer.on('connection', (conn) => {
+            conn.on('data', (msg) => this.handleClientMessage(msg, conn, null));
+            conn.on('close', () => {
+              for (const [pid, p] of this.players.entries()) {
+                if (p.conn === conn) {
+                  // 標記斷線時間，保留 5 秒重連寬限期（切背景返場恢復原座位）
+                  p.disconnectedAt = Date.now();
+                  p.conn = null;
+                  break;
+                }
+              }
+            });
+          });
+
+          this.peer.on('error', () => {
+            statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>雲端配對伺服器暫時忙碌（仍可使用按鍵 D 虛擬手把測試）</span>';
+          });
+        } catch (err) {
+          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>單機展示模式（按 D 開啟虛擬手把）</span>';
+        }
+      },
+
+      renderGameCartridges() {
+        const grid = document.getElementById('games-grid');
+        grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
+        document.getElementById('game-count-badge').textContent = `${GAMES_REGISTRY.length} 款可即時遊玩`;
+
+        grid.innerHTML = GAMES_REGISTRY.map(game => `
+          <article
+            data-game-id="${game.id}"
+            style="--card-accent: ${game.themeColor};"
+            class="cartridge-card group cursor-crosshair bg-white rounded-[2rem] border-2 border-slate-200/90 shadow-console overflow-hidden flex flex-col justify-between select-none relative"
+          >
+            <div class="relative h-40 bg-gradient-to-br ${game.gradient} p-5 flex flex-col justify-between text-white overflow-hidden">
+              <div class="flex items-center justify-between relative z-10">
+                <span class="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur-sm text-[11px] font-extrabold tracking-wide">
+                  ${game.subjectTag || '體感互動'}
+                </span>
+                <span class="px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-sm text-[11px] font-bold">
+                  🎯 ${game.playersLabel}
+                </span>
+              </div>
+              <div class="flex items-end justify-between relative z-10">
+                <div class="text-5xl drop-shadow-md transform group-hover:scale-110 transition-transform duration-300">
+                  ${game.emoji || '🎮'}
+                </div>
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity px-2.5 py-1 rounded-xl bg-white/95 text-ink text-[11px] font-black shadow">
+                  🔫 射擊啟動
+                </span>
+              </div>
+              <div class="absolute -right-8 -bottom-8 w-32 h-32 rounded-full border-[10px] border-white/15"></div>
+            </div>
+
+            <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+              <div>
+                <h4 class="text-lg font-black text-ink group-hover:text-skyplay transition-colors">${game.title}</h4>
+                <p class="mt-1.5 text-xs sm:text-sm text-slate-500 font-medium leading-relaxed">
+                  ${game.subtitle}
+                </p>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl">
+                  <span>🎮</span> ${game.gripLabel}
+                </span>
+                <span class="w-9 h-9 rounded-2xl flex items-center justify-center text-white font-black shadow-sm transition-transform group-hover:scale-110" style="background: ${game.themeColor}">
+                  🎯
+                </span>
+              </div>
+            </div>
+          </article>
+        `).join('');
+
+        grid.querySelectorAll('.cartridge-card').forEach(card => {
+          card.addEventListener('click', (e) => {
+            if (TargetRangeGame.active) return;
+            const gameId = card.dataset.gameId;
+            FXEngine.fireBeam(e.clientX, e.clientY, card.style.getPropertyValue('--card-accent') || '#FF6B4A', 1);
+            FXEngine.spawnHitBurst(e.clientX, e.clientY, 'START!', '#FF6B4A', true);
+            SoundFX.play('laser');
+            setTimeout(() => this.launchGame(gameId), 140);
+          });
+        });
+      },
+
+      handleClientMessage(msg, conn, virtualClient) {
+        if (!msg || !msg.type) return;
+
+        if (msg.type === 'JOIN') {
+          this.registerPlayer(msg, conn, virtualClient);
+          return;
+        }
+
+        const player = this.players.get(msg.playerId);
+        if (!player) return;
+        player.lastSeen = Date.now();
+        player.disconnectedAt = null;
+
+        if (msg.type === 'PING') return;
+
+        if (msg.type === 'SENSOR_FRAME') {
+          if (msg.pointer) {
+            player.nx = clamp(msg.pointer.nx, 0, 1);
+            player.ny = clamp(msg.pointer.ny, 0, 1);
+          }
+          if (this.state === 'LOBBY') {
+            this.updatePlayerCrosshair(player);
+          } else if (this.state === 'IN_GAME') {
+            this.forwardToGameIframe('SENSOR_FRAME', msg);
+          }
+          return;
+        }
+
+        if (msg.type === 'ACTION') {
+          if (msg.action === 'HOME_HOLD') {
+            if (this.state === 'IN_GAME') {
+              showToast(`P${player.seatIndex} ${player.name} 已返回主選單大廳`, 'info');
+              this.exitGameToLobby();
+            } else if (TargetRangeGame.active) {
+              TargetRangeGame.stopAndRestoreLobby();
+              showToast(`P${player.seatIndex} ${player.name} 已結束打靶返回選單`, 'info');
+            }
+            return;
+          }
+
+          if (this.state === 'LOBBY') {
+            if (msg.action === 'SHAKE') {
+              this.triggerLobbyAvatarCheer(player.playerId);
+            } else if (msg.action === 'TRIGGER_DOWN') {
+              this.firePlayerBlaster(player);
+            }
+          } else if (this.state === 'IN_GAME') {
+            this.forwardToGameIframe('ACTION', msg);
+          }
+        }
+      },
+
+      registerPlayer(msg, conn, virtualClient) {
+        let player = this.players.get(msg.playerId);
+        if (player) {
+          player.conn = conn;
+          player.virtualClient = virtualClient;
+          player.lastSeen = Date.now();
+          player.disconnectedAt = null;
+          if (msg.name) player.name = msg.name.slice(0, 10);
+          showToast(`🔄 P${player.seatIndex} ${player.name} 已自動重連回原座位`, 'success');
+        } else {
+          const usedSeats = new Set([...this.players.values()].map(p => p.seatIndex));
+          let seatIndex = 1;
+          if (msg.preferredSeat && !usedSeats.has(msg.preferredSeat) && msg.preferredSeat >= 1 && msg.preferredSeat <= 8) {
+            seatIndex = msg.preferredSeat;
+          } else {
+            while (usedSeats.has(seatIndex)) seatIndex++;
+          }
+          const color = PLAYER_COLORS[(seatIndex - 1) % PLAYER_COLORS.length];
+
+          player = {
+            playerId: msg.playerId,
+            seatIndex,
+            name: (msg.name || FUN_NICKNAMES[(seatIndex - 1) % FUN_NICKNAMES.length]).slice(0, 10),
+            color,
+            hasGyro: !!msg.hasGyro,
+            conn,
+            virtualClient,
+            lastSeen: Date.now(),
+            disconnectedAt: null,
+            nx: 0.5,
+            ny: 0.5,
+            smoothX: window.innerWidth * 0.5,
+            smoothY: window.innerHeight * 0.5
+          };
+          this.players.set(player.playerId, player);
+          SoundFX.play('join');
+          showToast(`🔫 P${seatIndex} ${player.name} 已拔出光束槍加入！`, 'success');
+        }
+
+        if (!this.leaderId || !this.players.has(this.leaderId)) {
+          this.leaderId = player.playerId;
+        }
+
+        const currentMode = this.state === 'IN_GAME' && this.activeGame ? this.activeGame.controllerMode : 'LOBBY_POINTER';
+        this.sendToPlayer(player, {
+          type: 'WELCOME',
+          playerId: player.playerId,
+          seatIndex: player.seatIndex,
+          color: player.color,
+          isLeader: player.playerId === this.leaderId,
+          state: this.state,
+          activeGame: this.activeGame ? this.activeGame.id : null,
+          mode: currentMode,
+          gameTitle: this.activeGame
+            ? this.activeGame.title
+            : (TargetRangeGame.active ? '🎯 20秒打靶挑戰中！' : '動感課堂射擊大廳'),
+          hintText: this.activeGame
+            ? this.activeGame.hintText
+            : '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！'
+        });
+
+        this.renderPlayersDock();
+        this.broadcastRoomUpdate();
+        if (this.state === 'LOBBY') {
+          this.updatePlayerCrosshair(player);
+        } else if (this.state === 'IN_GAME') {
+          this.syncPlayersToIframe();
+        }
+      },
+
+      removePlayer(playerId) {
+        const p = this.players.get(playerId);
+        if (!p) return;
+        this.players.delete(playerId);
+        this.removePlayerCrosshair(playerId);
+        showToast(`P${p.seatIndex} ${p.name} 已離線`, 'warn');
+
+        if (this.leaderId === playerId) {
+          const next = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex)[0];
+          this.leaderId = next ? next.playerId : null;
+          if (!this.leaderId) {
+            this.hideAllCrosshairs();
+          } else {
+            showToast(`👑 主控權已自動順延給 P${next.seatIndex} ${next.name}`, 'info');
+          }
+        }
+        this.renderPlayersDock();
+        this.broadcastRoomUpdate();
+        if (this.state === 'IN_GAME') this.syncPlayersToIframe();
+      },
+
+      sendToPlayer(player, payload) {
+        try {
+          if (player.virtualClient) {
+            player.virtualClient.handleHostMessage(payload);
+          } else if (player.conn && player.conn.open) {
+            player.conn.send(payload);
+          }
+        } catch (err) {}
+      },
+
+      broadcastToAll(payload) {
+        this.players.forEach(p => this.sendToPlayer(p, payload));
+      },
+
+      broadcastRoomUpdate() {
+        const list = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex).map(p => ({
+          playerId: p.playerId,
+          seatIndex: p.seatIndex,
+          name: p.name,
+          color: p.color
+        }));
+        this.broadcastToAll({ type: 'ROOM_UPDATE', leaderId: this.leaderId, players: list });
+      },
+
+      renderPlayersDock() {
+        const dock = document.getElementById('players-dock');
+        const list = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex);
+        if (!list.length) {
+          dock.innerHTML = `
+            <span class="text-xs font-semibold text-slate-400 px-2 flex items-center gap-1.5 whitespace-nowrap">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+              等待玩家掃碼加入（或按 D 開啟虛擬光束槍）
+            </span>`;
+          this.hideAllCrosshairs();
+          return;
+        }
+        dock.innerHTML = list.map(p => `
+          <div id="avatar-pill-${p.playerId}" class="relative shrink-0 inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full bg-white border-2 shadow-sm text-xs font-black" style="border-color:${p.color}">
+            <span class="w-6 h-6 rounded-full text-white flex items-center justify-center text-[11px] font-black" style="background:${p.color}">P${p.seatIndex}</span>
+            <span class="text-ink">${p.name}</span>
+            ${p.playerId === this.leaderId ? '<span title="大廳主控">👑</span>' : ''}
+          </div>
+        `).join('');
+      },
+
+      triggerLobbyAvatarCheer(playerId) {
+        const pill = document.getElementById(`avatar-pill-${playerId}`);
+        if (!pill) return;
+        pill.classList.remove('animate-avatar-cheer');
+        void pill.offsetWidth;
+        pill.classList.add('animate-avatar-cheer');
+
+        const bubble = document.createElement('span');
+        bubble.className = 'cheer-bubble absolute -top-2 left-1/2 text-lg pointer-events-none';
+        bubble.textContent = CHEER_EMOJIS[Math.floor(Math.random() * CHEER_EMOJIS.length)];
+        pill.appendChild(bubble);
+        SoundFX.play('hover');
+        setTimeout(() => bubble.remove(), 1100);
+      },
+
+      /* 多人光束槍準心管理 */
+      ensureCrosshairEl(player) {
+        const container = document.getElementById('multi-cursors-container');
+        let el = document.getElementById(`crosshair-${player.playerId}`);
+        if (!el) {
+          el = document.createElement('div');
+          el.id = `crosshair-${player.playerId}`;
+          el.className = 'fixed top-0 left-0 will-change-transform pointer-events-none';
+          el.innerHTML = `
+            <div class="relative flex items-center justify-center -translate-x-1/2 -translate-y-1/2">
+              <svg class="w-20 h-20 -rotate-90 drop-shadow-md" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="30" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="4"></circle>
+                <circle class="crosshair-dwell-ring" cx="40" cy="40" r="30" fill="none" stroke="${player.color}" stroke-width="5"
+                  stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5"></circle>
+              </svg>
+              <svg class="absolute w-14 h-14 reticle-spin" viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="20" fill="none" stroke="${player.color}" stroke-width="3" stroke-dasharray="14 8"/>
+                <line x1="32" y1="4" x2="32" y2="16" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
+                <line x1="32" y1="48" x2="32" y2="60" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
+                <line x1="4" y1="32" x2="16" y2="32" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
+                <line x1="48" y1="32" x2="60" y2="32" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
+              </svg>
+              <div class="absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-md" style="background:${player.color}; box-shadow:0 0 14px ${player.color}"></div>
+              <div class="absolute top-14 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-ink/90 text-white text-[10px] font-black shadow-md whitespace-nowrap flex items-center gap-1">
+                <span class="w-2 h-2 rounded-full" style="background:${player.color}"></span>
+                <span>P${player.seatIndex} ${player.name}</span>
+              </div>
+            </div>
+          `;
+          container.appendChild(el);
+        }
+        return el;
+      },
+
+      removePlayerCrosshair(playerId) {
+        const el = document.getElementById(`crosshair-${playerId}`);
+        if (el) el.remove();
+      },
+
+      hideAllCrosshairs() {
+        const container = document.getElementById('multi-cursors-container');
+        if (container) container.innerHTML = '';
+        this.dwellTargetId = null;
+        this.dwellStartTs = 0;
+        document.querySelectorAll('.cartridge-card').forEach(c => c.classList.remove('laser-focused'));
+      },
+
+      updatePlayerCrosshair(player) {
+        const el = this.ensureCrosshairEl(player);
+        const targetX = player.nx * window.innerWidth;
+        const targetY = player.ny * window.innerHeight;
+        if (typeof player.smoothX !== 'number') {
+          player.smoothX = targetX;
+          player.smoothY = targetY;
+        } else {
+          player.smoothX += (targetX - player.smoothX) * 0.48;
+          player.smoothY += (targetY - player.smoothY) * 0.48;
+        }
+        el.style.transform = `translate3d(${player.smoothX}px, ${player.smoothY}px, 0)`;
+
+        if (!TargetRangeGame.active && player.playerId === this.leaderId) {
+          const elUnder = document.elementFromPoint(player.smoothX, player.smoothY);
+          const card = elUnder ? elUnder.closest('.cartridge-card') : null;
+          const hoveredId = card ? (card.dataset.gameId || card.dataset.shootable) : null;
+
+          document.querySelectorAll('.cartridge-card').forEach(c => {
+            const cid = c.dataset.gameId || c.dataset.shootable;
+            c.classList.toggle('laser-focused', cid === hoveredId);
+          });
+
+          if (hoveredId !== this.dwellTargetId) {
+            this.dwellTargetId = hoveredId;
+            this.dwellStartTs = hoveredId ? performance.now() : 0;
+            if (hoveredId) SoundFX.play('hover');
+          }
+        }
+      },
+
+      startDwellLoop() {
+        const circumference = 188.5;
+        const tick = () => {
+          if (this.state === 'LOBBY' && !TargetRangeGame.active && this.leaderId) {
+            const leaderEl = document.getElementById(`crosshair-${this.leaderId}`);
+            const ring = leaderEl ? leaderEl.querySelector('.crosshair-dwell-ring') : null;
+            if (ring) {
+              if (this.dwellTargetId && this.dwellStartTs > 0) {
+                const elapsed = performance.now() - this.dwellStartTs;
+                const progress = clamp(elapsed / this.DWELL_MS, 0, 1);
+                ring.setAttribute('stroke-dashoffset', String(circumference * (1 - progress)));
+                if (progress >= 1) {
+                  const targetKey = this.dwellTargetId;
+                  this.dwellTargetId = null;
+                  this.dwellStartTs = 0;
+                  ring.setAttribute('stroke-dashoffset', String(circumference));
+                  if (targetKey === 'range-trigger') {
+                    TargetRangeGame.start();
+                  } else {
+                    this.launchGame(targetKey);
+                  }
+                }
+              } else {
+                ring.setAttribute('stroke-dashoffset', String(circumference));
+              }
+            }
+          }
+          this.dwellRaf = requestAnimationFrame(tick);
+        };
+        this.dwellRaf = requestAnimationFrame(tick);
+      },
+
+      firePlayerBlaster(player) {
+        const x = typeof player.smoothX === 'number' ? player.smoothX : player.nx * window.innerWidth;
+        const y = typeof player.smoothY === 'number' ? player.smoothY : player.ny * window.innerHeight;
+
+        FXEngine.fireBeam(x, y, player.color, player.seatIndex);
+        SoundFX.play('laser');
+        this.triggerStageRecoil();
+
+        if (TargetRangeGame.active) {
+          TargetRangeGame.handleShotAt(x, y, player);
+          return;
+        }
+
+        const elUnder = document.elementFromPoint(x, y);
+        if (!elUnder) return;
+
+        const rangeBtn = elUnder.closest('[data-shootable="range-trigger"]');
+        if (rangeBtn) {
+          FXEngine.spawnHitBurst(x, y, 'GO! 20s', '#EF4444', true);
+          TargetRangeGame.start();
+          return;
+        }
+
+        const card = elUnder.closest('.cartridge-card[data-game-id]');
+        if (card) {
+          const gameId = card.dataset.gameId;
+          FXEngine.spawnHitBurst(x, y, 'LAUNCH!', player.color, true);
+          setTimeout(() => this.launchGame(gameId), 150);
+        }
+      },
+
+      triggerStageRecoil() {
+        const main = document.getElementById('lobby-stage-main');
+        if (!main) return;
+        main.classList.remove('stage-recoil');
+        void main.offsetWidth;
+        main.classList.add('stage-recoil');
+      },
+
+      /* 一碼通關：掛載子遊戲 iframe 並廣播全場手把無縫變形 */
+      launchGame(gameId) {
+        const game = GAMES_REGISTRY.find(g => g.id === gameId);
+        if (!game) return;
+        if (TargetRangeGame.active) TargetRangeGame.stopAndRestoreLobby();
+
+        this.state = 'IN_GAME';
+        this.activeGame = game;
+        this.hideAllCrosshairs();
+        SoundFX.play('launch');
+
+        document.getElementById('stage-game-emoji').textContent = game.emoji || '🎮';
+        document.getElementById('stage-game-title').textContent = game.title;
+        document.getElementById('stage-mode-badge').textContent = `手把已變形：${getModeLabel(game.controllerMode)}`;
+        document.getElementById('game-stage-overlay').classList.remove('hidden');
+
+        const mask = document.getElementById('game-loading-mask');
+        if (mask) mask.classList.remove('hidden');
+        clearTimeout(this.loadingTimeout);
+        this.loadingTimeout = setTimeout(() => {
+          if (mask) mask.classList.add('hidden');
+        }, 1600);
+
+        const iframe = document.getElementById('game-iframe');
+        iframe.removeAttribute('srcdoc');
+        iframe.src = game.url;
+
+        this.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: game.controllerMode,
+          gameId: game.id,
+          gameTitle: game.title,
+          hintText: game.hintText
+        });
+      },
+
+      exitGameToLobby() {
+        if (this.state !== 'IN_GAME') return;
+        this.state = 'LOBBY';
+        this.activeGame = null;
+        clearTimeout(this.loadingTimeout);
+        SoundFX.play('exit');
+
+        const iframe = document.getElementById('game-iframe');
+        iframe.removeAttribute('srcdoc');
+        iframe.src = 'about:blank';
+        document.getElementById('game-stage-overlay').classList.add('hidden');
+        const mask = document.getElementById('game-loading-mask');
+        if (mask) mask.classList.add('hidden');
+
+        this.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: 'LOBBY_POINTER',
+          gameId: null,
+          gameTitle: '動感課堂射擊大廳',
+          hintText: '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！'
+        });
+
+        this.players.forEach(p => this.updatePlayerCrosshair(p));
+      },
+
+      forwardToGameIframe(event, payload) {
+        const iframe = document.getElementById('game-iframe');
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.postMessage({ source: 'MOTION_PORTAL', event, payload }, '*');
+        }
+      },
+
+      syncPlayersToIframe() {
+        const list = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex).map(p => ({
+          playerId: p.playerId,
+          seatIndex: p.seatIndex,
+          name: p.name,
+          color: p.color
+        }));
+        this.forwardToGameIframe('PLAYERS_SYNC', list);
+      },
+
+      startHeartbeatMonitor() {
+        setInterval(() => {
+          const now = Date.now();
+          for (const [pid, p] of this.players.entries()) {
+            if (p.virtualClient) continue;
+            // 若主控玩家斷線超過 5 秒，順延主控權；超過 15 秒未回傳心跳則移出
+            if (p.disconnectedAt && now - p.disconnectedAt > 5000) {
+              this.removePlayer(pid);
+            } else if (now - p.lastSeen > 15000) {
+              this.removePlayer(pid);
+            }
+          }
+        }, 2000);
+      },
+
+      bindHostEvents() {
+        const qrModal = document.getElementById('qr-modal');
+        const toggleQR = (show) => {
+          const shouldShow = typeof show === 'boolean' ? show : qrModal.classList.contains('hidden');
+          qrModal.classList.toggle('hidden', !shouldShow);
+        };
+
+        document.getElementById('btn-open-qr').addEventListener('click', () => toggleQR(true));
+        document.getElementById('mini-qr-card').addEventListener('click', () => toggleQR(true));
+        document.getElementById('btn-close-qr').addEventListener('click', () => toggleQR(false));
+        qrModal.addEventListener('click', (e) => { if (e.target === qrModal) toggleQR(false); });
+
+        document.getElementById('btn-copy-url').addEventListener('click', () => {
+          const input = document.getElementById('modal-share-url');
+          input.select();
+          input.setSelectionRange(0, 99999);
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(input.value).catch(() => document.execCommand('copy'));
+            } else {
+              document.execCommand('copy');
+            }
+            showToast('已複製連線連結！可直接傳給手機開啟', 'success');
+          } catch (err) {
+            showToast('請手動全選複製上方連結', 'warn');
+          }
+        });
+
+        document.getElementById('btn-toggle-sim').addEventListener('click', () => VirtualSimulator.toggle());
+        document.getElementById('btn-stage-sim').addEventListener('click', () => VirtualSimulator.toggle());
+        document.getElementById('btn-exit-game').addEventListener('click', () => this.exitGameToLobby());
+
+        const rangeTrigger = document.getElementById('range-trigger-target');
+        rangeTrigger.addEventListener('click', (e) => {
+          FXEngine.fireBeam(e.clientX, e.clientY, '#EF4444', 1);
+          FXEngine.spawnHitBurst(e.clientX, e.clientY, '20s GO!', '#EF4444', true);
+          SoundFX.play('laser');
+          setTimeout(() => TargetRangeGame.start(), 120);
+        });
+
+        document.getElementById('games-grid').addEventListener('pointerdown', (e) => {
+          if (!TargetRangeGame.active) return;
+          FXEngine.fireBeam(e.clientX, e.clientY, '#FF6B4A', 1);
+          SoundFX.play('laser');
+          this.triggerStageRecoil();
+          TargetRangeGame.handleShotAt(e.clientX, e.clientY, null);
+        });
+
+        document.getElementById('btn-stop-range').addEventListener('click', () => TargetRangeGame.stopAndRestoreLobby());
+        document.getElementById('btn-range-replay').addEventListener('click', () => TargetRangeGame.start());
+        document.getElementById('btn-range-back-lobby').addEventListener('click', () => TargetRangeGame.stopAndRestoreLobby());
+
+        document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+          SoundFX.enabled = !SoundFX.enabled;
+          document.getElementById('sound-icon').textContent = SoundFX.enabled ? '🔊' : '🔇';
+          showToast(SoundFX.enabled ? '已開啟主機音效' : '已靜音', 'info');
+        });
+
+        // 接收子遊戲 iframe 傳回的事件（GAME_READY / REQUEST_HAPTIC / EXIT_TO_LOBBY）
+        window.addEventListener('message', (e) => {
+          const d = e.data;
+          if (!d || d.source !== 'MOTION_GAME') return;
+          if (d.event === 'GAME_READY') {
+            clearTimeout(this.loadingTimeout);
+            const mask = document.getElementById('game-loading-mask');
+            if (mask) mask.classList.add('hidden');
+            this.syncPlayersToIframe();
+          } else if (d.event === 'REQUEST_HAPTIC') {
+            const { playerId, pattern } = d.payload || {};
+            if (playerId && this.players.has(playerId)) {
+              this.sendToPlayer(this.players.get(playerId), { type: 'HAPTIC', pattern: pattern || [35] });
+            } else if (!playerId) {
+              this.broadcastToAll({ type: 'HAPTIC', pattern: pattern || [35] });
+            }
+          } else if (d.event === 'EXIT_TO_LOBBY') {
+            this.exitGameToLobby();
+          }
+        });
+
+        // 控場快捷鍵：ESC 返廳、Q 開關 QR、D 開關虛擬手把
+        window.addEventListener('keydown', (e) => {
+          if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+          if (e.key === 'Escape') {
+            if (!qrModal.classList.contains('hidden')) {
+              toggleQR(false);
+            } else if (TargetRangeGame.active || !document.getElementById('range-result-modal').classList.contains('hidden')) {
+              TargetRangeGame.stopAndRestoreLobby();
+            } else if (this.state === 'IN_GAME') {
+              this.exitGameToLobby();
+            }
+          } else if (e.key.toLowerCase() === 'q') {
+            toggleQR();
+          } else if (e.key.toLowerCase() === 'd') {
+            VirtualSimulator.toggle();
+          }
+        });
+      }
+    };
+
+    /* =========================================================================
+       6. 手機體感光束槍控制器類別（MotionController）
+          同時驅動「真實手機掃碼端」與「單機虛擬手把模擬器」
+       ========================================================================= */
+    class MotionController {
+      constructor({ mountEl, roomCode, isVirtual = false, defaultName = '' }) {
+        this.mountEl = mountEl;
+        this.roomCode = roomCode;
+        this.isVirtual = isVirtual;
+
+        // 透過 sessionStorage 保留 roomId / playerId / seatIndex，切背景返場自動恢復原座位
+        if (!isVirtual) {
+          const savedRoom = sessionStorage.getItem('mc_room');
+          if (savedRoom !== roomCode) {
+            sessionStorage.setItem('mc_room', roomCode);
+            sessionStorage.removeItem('mc_seat');
+          }
+          this.playerId = sessionStorage.getItem('mc_pid') || generatePlayerId();
+          sessionStorage.setItem('mc_pid', this.playerId);
+          this.preferredSeat = Number(sessionStorage.getItem('mc_seat')) || null;
+          this.name = defaultName || sessionStorage.getItem('mc_name') || FUN_NICKNAMES[Math.floor(Math.random() * FUN_NICKNAMES.length)];
+        } else {
+          this.playerId = generatePlayerId();
+          this.preferredSeat = null;
+          this.name = defaultName || FUN_NICKNAMES[Math.floor(Math.random() * FUN_NICKNAMES.length)];
+        }
+
+        this.seatIndex = this.preferredSeat || 1;
+        this.color = '#FF6B4A';
+        this.connected = false;
+        this.hasStarted = false;
+        this.mode = 'LOBBY_POINTER';
+        this.gameTitle = '動感課堂射擊大廳';
+        this.hintText = '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！';
+
+        this.peer = null;
+        this.conn = null;
+        this.sensorsBound = false;
+        this.heartbeatTimer = null;
+        this.useGyro = false;
+        this.baseAlpha = null;
+        this.baseBeta = null;
+        this.pointer = { nx: 0.5, ny: 0.5 };
+        this.lastAccel = { x: 0, y: 0, z: 0 };
+        this.lastSendTs = 0;
+        this.lastShakeTs = 0;
+        this.homeHoldTimer = null;
+
+        if (!isVirtual) {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && this.hasStarted && !this.connected) {
+              showToast('偵測到返回畫面，正在自動重連原座位...', 'info');
+              this.connectToHost(null, null);
+            }
+          });
+        }
+
+        this.renderWelcome();
+      }
+
+      renderWelcome() {
+        this.mountEl.innerHTML = `
+          <div class="h-full w-full flex flex-col justify-between p-5 bg-cream select-none">
+            <div class="flex items-center justify-between text-xs font-extrabold text-slate-400">
+              <span>📡 房間碼 ${this.roomCode}</span>
+              <span>${this.isVirtual ? '虛擬模式' : '手機體感'}</span>
+            </div>
+
+            <div class="my-auto text-center space-y-5">
+              <div class="w-20 h-20 mx-auto rounded-[1.75rem] bg-gradient-to-br from-coral to-amber-500 text-white text-4xl flex items-center justify-center shadow-lg">
+                🔫
+              </div>
+              <div>
+                <h2 class="text-2xl font-black text-ink">掃碼秒變體感手把</h2>
+                <p class="text-xs text-slate-500 font-medium mt-1.5 px-2 leading-relaxed">
+                  按下啟動鈕同步完成感測器授權與防休眠鎖定！舉起手機即可隔空選關並一碼暢玩所有遊戲。
+                </p>
+              </div>
+
+              <div class="text-left max-w-xs mx-auto">
+                <label class="block text-[11px] font-extrabold text-slate-500 mb-1.5 ml-1">你的玩家暱稱</label>
+                <input
+                  type="text"
+                  maxlength="10"
+                  value="${this.name}"
+                  class="ctrl-name-input w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 focus:border-skyplay focus:outline-none text-center font-black text-ink text-base shadow-sm"
+                />
+              </div>
+
+              <button type="button" class="ctrl-start-btn w-full max-w-xs mx-auto py-4 px-6 rounded-3xl bg-gradient-to-r from-coral to-orange-500 text-white font-black text-lg shadow-xl shadow-orange-500/25 btn-tactile flex items-center justify-center gap-2">
+                <span>⚡ 啟動體感手把！</span>
+              </button>
+              <div class="ctrl-status-text text-xs font-bold text-slate-400 min-h-[18px]"></div>
+            </div>
+
+            <div class="text-center text-[11px] text-slate-400 font-semibold">一碼通關 · 切換遊戲自動變形免重掃</div>
+          </div>
+        `;
+
+        const nameInput = this.mountEl.querySelector('.ctrl-name-input');
+        const startBtn = this.mountEl.querySelector('.ctrl-start-btn');
+        const statusText = this.mountEl.querySelector('.ctrl-status-text');
+
+        startBtn.addEventListener('click', async () => {
+          this.name = (nameInput.value || this.name).trim().slice(0, 10) || '神射手';
+          if (!this.isVirtual) sessionStorage.setItem('mc_name', this.name);
+          this.hasStarted = true;
+          startBtn.disabled = true;
+          statusText.textContent = '正在授權感測器並連線主機...';
+
+          if (!this.isVirtual) {
+            await this.requestMobilePermissions();
+          }
+          this.connectToHost(statusText, startBtn);
+        });
+      }
+
+      async requestMobilePermissions() {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res === 'granted') this.useGyro = true;
+          } else if (typeof window.DeviceOrientationEvent !== 'undefined') {
+            this.useGyro = true;
+          }
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            await DeviceMotionEvent.requestPermission().catch(() => {});
+          }
+          if (navigator.wakeLock && navigator.wakeLock.request) {
+            navigator.wakeLock.request('screen').catch(() => {});
+          }
+        } catch (err) {
+          this.useGyro = false;
+        }
+      }
+
+      connectToHost(statusText, startBtn) {
+        if (this.isVirtual) {
+          this.connected = true;
+          HostEngine.handleClientMessage({
+            type: 'JOIN',
+            playerId: this.playerId,
+            name: this.name,
+            hasGyro: false
+          }, null, this);
+          return;
+        }
+
+        if (typeof Peer === 'undefined') {
+          if (statusText) statusText.textContent = '無法載入連線模組，請檢查網路狀態';
+          if (startBtn) startBtn.disabled = false;
+          return;
+        }
+
+        try {
+          if (this.peer) {
+            try { this.peer.destroy(); } catch (_) {}
+          }
+          this.peer = new Peer();
+          this.peer.on('open', () => {
+            this.conn = this.peer.connect(`motionclass-${this.roomCode}`, { reliable: true });
+            this.conn.on('open', () => {
+              this.connected = true;
+              this.sendToHost({
+                type: 'JOIN',
+                playerId: this.playerId,
+                name: this.name,
+                preferredSeat: this.preferredSeat,
+                hasGyro: this.useGyro
+              });
+              this.startMobileSensors();
+              clearInterval(this.heartbeatTimer);
+              this.heartbeatTimer = setInterval(() => {
+                if (this.connected) this.sendToHost({ type: 'PING', playerId: this.playerId });
+              }, 3000);
+            });
+            this.conn.on('data', (msg) => this.handleHostMessage(msg));
+            this.conn.on('close', () => {
+              this.connected = false;
+              showToast('與大屏連線中斷，切回前景將自動嘗試重連', 'warn');
+            });
+          });
+          this.peer.on('error', () => {
+            if (statusText) statusText.textContent = '找不到此房間碼，請確認大屏是否已開啟';
+            if (startBtn) startBtn.disabled = false;
+          });
+        } catch (err) {
+          if (statusText) statusText.textContent = '連線失敗，請稍後再試';
+          if (startBtn) startBtn.disabled = false;
+        }
+      }
+
+      startMobileSensors() {
+        if (this.sensorsBound) return;
+        this.sensorsBound = true;
+
+        window.addEventListener('deviceorientation', (e) => {
+          if (!this.connected || !this.useGyro) return;
+          if (e.alpha === null || e.beta === null) return;
+          if (this.baseAlpha === null) {
+            this.baseAlpha = e.alpha;
+            this.baseBeta = e.beta;
+          }
+          // 最短角距公式避免 0°/360° 突變（±35° 對應 nx，±25° 對應 ny）
+          const deltaAlpha = ((e.alpha - this.baseAlpha + 540) % 360) - 180;
+          const deltaBeta = e.beta - this.baseBeta;
+
+          const targetNx = clamp(0.5 - deltaAlpha / 70, 0, 1);
+          const targetNy = clamp(0.5 - deltaBeta / 50, 0, 1);
+
+          // 指數平滑濾波（smoothing = 0.25）與微小死區（deadzone = 0.003）
+          if (Math.abs(targetNx - this.pointer.nx) > 0.003) {
+            this.pointer.nx += (targetNx - this.pointer.nx) * 0.25;
+          }
+          if (Math.abs(targetNy - this.pointer.ny) > 0.003) {
+            this.pointer.ny += (targetNy - this.pointer.ny) * 0.25;
+          }
+          this.emitSensorThrottled({ alpha: e.alpha, beta: e.beta, gamma: e.gamma || 0 });
+        });
+
+        window.addEventListener('devicemotion', (e) => {
+          if (!this.connected) return;
+          const a = e.accelerationIncludingGravity;
+          if (!a) return;
+          this.lastAccel = { x: a.x || 0, y: a.y || 0, z: a.z || 0 };
+          const mag = Math.hypot(this.lastAccel.x, this.lastAccel.y, this.lastAccel.z);
+          const now = Date.now();
+          if (mag > 21 && now - this.lastShakeTs > 420) {
+            this.lastShakeTs = now;
+            this.sendAction('SHAKE');
+            this.triggerLocalFeedback([30]);
+          }
+        });
+      }
+
+      emitSensorThrottled(orientation = { alpha: 0, beta: 0, gamma: 0 }) {
+        const now = performance.now();
+        if (now - this.lastSendTs < 33) return; // 節流至 30Hz
+        this.lastSendTs = now;
+        this.sendToHost({
+          type: 'SENSOR_FRAME',
+          playerId: this.playerId,
+          ts: Date.now(),
+          pointer: { nx: this.pointer.nx, ny: this.pointer.ny },
+          orientation,
+          accel: this.lastAccel
+        });
+        const dot = this.mountEl.querySelector('.ctrl-pad-dot');
+        if (dot) {
+          dot.style.left = `${this.pointer.nx * 100}%`;
+          dot.style.top = `${this.pointer.ny * 100}%`;
+        }
+      }
+
+      sendToHost(payload) {
+        if (this.isVirtual) {
+          HostEngine.handleClientMessage(payload, null, this);
+        } else if (this.conn && this.conn.open) {
+          this.conn.send(payload);
+        }
+      }
+
+      sendAction(action) {
+        this.sendToHost({ type: 'ACTION', playerId: this.playerId, action });
+      }
+
+      handleHostMessage(msg) {
+        if (!msg || !msg.type) return;
+        if (msg.type === 'WELCOME') {
+          this.seatIndex = msg.seatIndex;
+          this.preferredSeat = msg.seatIndex;
+          if (!this.isVirtual) sessionStorage.setItem('mc_seat', String(msg.seatIndex));
+          this.color = msg.color;
+          this.mode = msg.mode || 'LOBBY_POINTER';
+          this.gameTitle = msg.gameTitle || '動感課堂射擊大廳';
+          this.hintText = msg.hintText || '';
+          this.renderActiveController();
+        } else if (msg.type === 'SWITCH_CONTROLLER') {
+          this.mode = msg.mode || 'LOBBY_POINTER';
+          this.gameTitle = msg.gameTitle || '動感課堂射擊大廳';
+          this.hintText = msg.hintText || '';
+          this.renderActiveController();
+        } else if (msg.type === 'HAPTIC') {
+          this.triggerLocalFeedback(msg.pattern || [35]);
+        }
+      }
+
+      triggerLocalFeedback(pattern = [35]) {
+        try {
+          if (!this.isVirtual && navigator.vibrate) navigator.vibrate(pattern);
+        } catch (err) {}
+        const shell = this.mountEl.querySelector('.ctrl-shell');
+        if (shell) {
+          shell.classList.remove('haptic-flash');
+          void shell.offsetWidth;
+          shell.classList.add('haptic-flash');
+        }
+      }
+
+      renderActiveController() {
+        this.mountEl.innerHTML = `
+          <div class="ctrl-shell h-full w-full flex flex-col bg-cream select-none touch-none overflow-hidden">
+            <!-- 頂部固定狀態與校正工具列 -->
+            <div class="px-3.5 py-2.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-full text-white text-[11px] font-black shrink-0" style="background:${this.color}">P${this.seatIndex}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-black text-ink truncate">${this.gameTitle}</div>
+                  <div class="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 已連線 · ${this.name}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" class="ctrl-recenter-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black btn-tactile" title="對準大屏置中校正">
+                  🎯 校正
+                </button>
+                <button type="button" class="ctrl-home-btn px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-black btn-tactile" title="長按返回大廳">
+                  🏠 返廳
+                </button>
+              </div>
+            </div>
+
+            <!-- 動態變形手把主操作區 -->
+            <div class="ctrl-mode-body flex-1 min-h-0 p-3.5 flex flex-col gap-3 overflow-hidden"></div>
+          </div>
+        `;
+
+        // 置中校正按鈕
+        this.mountEl.querySelector('.ctrl-recenter-btn').addEventListener('click', () => {
+          this.baseAlpha = null;
+          this.baseBeta = null;
+          this.pointer = { nx: 0.5, ny: 0.5 };
+          this.emitSensorThrottled();
+          this.sendAction('RECENTER');
+          this.triggerLocalFeedback([20]);
+        });
+
+        // 返廳按鈕（手機長按 1.5 秒防誤觸；虛擬手把 0.7 秒方便測試）
+        const homeBtn = this.mountEl.querySelector('.ctrl-home-btn');
+        const holdMs = this.isVirtual ? 700 : 1500;
+        const startHold = () => {
+          homeBtn.textContent = '⏳ 長按返廳...';
+          this.homeHoldTimer = setTimeout(() => {
+            this.sendAction('HOME_HOLD');
+            this.triggerLocalFeedback([50]);
+            homeBtn.textContent = '🏠 返廳';
+          }, holdMs);
+        };
+        const cancelHold = () => {
+          clearTimeout(this.homeHoldTimer);
+          homeBtn.textContent = '🏠 返廳';
+        };
+        homeBtn.addEventListener('pointerdown', startHold);
+        homeBtn.addEventListener('pointerup', cancelHold);
+        homeBtn.addEventListener('pointerleave', cancelHold);
+        homeBtn.addEventListener('pointercancel', cancelHold);
+
+        this.renderModeBody();
+      }
+
+      renderModeBody() {
+        const body = this.mountEl.querySelector('.ctrl-mode-body');
+        if (!body) return;
+
+        // 1. 大廳光束槍（LOBBY_POINTER） / 2. 射擊與互動板機（AIM_TRIGGER）
+        if (this.mode === 'LOBBY_POINTER' || this.mode === 'AIM_TRIGGER') {
+          const isAim = this.mode === 'AIM_TRIGGER';
+          body.innerHTML = `
+            <div class="flex items-center justify-between text-[11px] font-extrabold">
+              <span class="px-2.5 py-1 rounded-full ${isAim ? 'bg-orange-100 text-coral' : 'bg-rose-100 text-rose-600'}">
+                ${isAim ? '🎯 瞄準互動板機' : '🔫 體感光束槍 · READY'}
+              </span>
+              ${!this.isVirtual ? `
+                <button type="button" class="ctrl-input-toggle px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600">
+                  ${this.useGyro ? '📡 陀螺儀瞄準' : '👆 觸控瞄準'}
+                </button>
+              ` : '<span class="text-slate-400">👆 滑動瞄準盤控制方向</span>'}
+            </div>
+
+            <!-- 光束槍雷達瞄準盤 -->
+            <div class="ctrl-touchpad relative flex-1 rounded-3xl bg-gradient-to-b from-slate-900 to-slate-800 border-[3px] border-slate-700 shadow-inner overflow-hidden flex items-center justify-center touch-none cursor-crosshair">
+              <div class="absolute inset-0 opacity-25 pointer-events-none"
+                style="background-image: linear-gradient(to right, #38BDF8 1px, transparent 1px), linear-gradient(to bottom, #38BDF8 1px, transparent 1px); background-size: 28px 28px;"></div>
+              <div class="w-28 h-28 rounded-full border-2 border-dashed border-sky-400/40 pointer-events-none"></div>
+
+              <div class="absolute bottom-2.5 inset-x-3 text-center pointer-events-none">
+                <div class="text-[11px] font-bold text-sky-200/85 truncate">${this.hintText}</div>
+              </div>
+
+              <div class="ctrl-pad-dot absolute w-8 h-8 rounded-full border-[3px] border-white shadow-lg pointer-events-none -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+                style="left: ${this.pointer.nx * 100}%; top: ${this.pointer.ny * 100}%; background: ${this.color}; box-shadow: 0 0 18px ${this.color}">
+                <div class="w-2 h-2 rounded-full bg-white"></div>
+              </div>
+            </div>
+
+            <!-- 主板機與輔助動作鍵 -->
+            <div class="space-y-2 shrink-0">
+              <div class="flex items-center justify-between text-[10px] font-black text-slate-400 px-1">
+                <span>⚡ 光束核心就緒 100%</span>
+                <span class="ctrl-shot-counter text-coral">已觸發 0 次</span>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" class="ctrl-trigger-btn flex-1 py-4 rounded-3xl text-white font-black text-lg shadow-xl btn-tactile flex items-center justify-center gap-2 border-b-4 border-black/20"
+                  style="background: linear-gradient(135deg, ${isAim ? '#FF6B4A, #EF4444' : `${this.color}, #FF6B4A`})">
+                  <span>${isAim ? '⚡ 板機 / 抓取' : '🔫 發射光束！'}</span>
+                </button>
+                <button type="button" class="ctrl-shake-btn px-3.5 py-4 rounded-3xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-black text-xs btn-tactile flex flex-col items-center justify-center leading-tight" title="模擬甩動 / 歡呼">
+                  <span class="text-base">${isAim ? '🌀' : '👋'}</span>
+                  <span>${isAim ? '甩動' : '歡呼'}</span>
+                </button>
+              </div>
+            </div>
+          `;
+
+          this.bindTouchpad(body.querySelector('.ctrl-touchpad'), body.querySelector('.ctrl-pad-dot'));
+
+          let localShots = 0;
+          const shotCounter = body.querySelector('.ctrl-shot-counter');
+          const trig = body.querySelector('.ctrl-trigger-btn');
+          trig.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            localShots++;
+            if (shotCounter) shotCounter.textContent = `已觸發 ${localShots} 次`;
+            this.sendAction('TRIGGER_DOWN');
+            this.triggerLocalFeedback([35]);
+          });
+          trig.addEventListener('pointerup', () => this.sendAction('TRIGGER_UP'));
+          trig.addEventListener('pointercancel', () => this.sendAction('TRIGGER_UP'));
+          trig.addEventListener('pointerleave', () => this.sendAction('TRIGGER_UP'));
+
+          const shakeBtn = body.querySelector('.ctrl-shake-btn');
+          if (shakeBtn) {
+            shakeBtn.addEventListener('click', () => {
+              this.sendAction('SHAKE');
+              this.triggerLocalFeedback([25]);
+            });
+          }
+
+          const toggleBtn = body.querySelector('.ctrl-input-toggle');
+          if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+              this.useGyro = !this.useGyro;
+              this.renderModeBody();
+            });
+          }
+          return;
+        }
+
+        // 3. 舉手揮動搶答模式（SWING_BAT）
+        if (this.mode === 'SWING_BAT') {
+          body.innerHTML = `
+            <div class="text-center text-xs font-extrabold text-skyplay bg-sky-50 border border-sky-200 rounded-2xl py-2 px-3">
+              ⚡ ${this.hintText}
+            </div>
+            <button type="button" class="ctrl-swing-btn flex-1 rounded-[2rem] bg-gradient-to-br from-sky-400 via-skyplay to-indigo-600 text-white shadow-xl flex flex-col items-center justify-center gap-3 btn-tactile border-b-4 border-indigo-800/30">
+              <span class="text-6xl">⚡</span>
+              <span class="text-2xl font-black">快速揮動或狂點！</span>
+              <span class="text-xs font-bold text-sky-100">實體手機直接上下揮動即可觸發</span>
+            </button>
+          `;
+          body.querySelector('.ctrl-swing-btn').addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.sendAction('SHAKE');
+            this.triggerLocalFeedback([30]);
+          });
+          return;
+        }
+
+        // 4. 雙手平衡方向盤模式（STEER_WHEEL：適用深淵潛艇等傾斜控深／方向盤遊戲）
+        if (this.mode === 'STEER_WHEEL') {
+          body.innerHTML = `
+            <div class="text-center text-xs font-extrabold text-cyan-800 bg-cyan-50 border border-cyan-200 rounded-2xl py-2 px-3">
+              🌊 ${this.hintText}
+            </div>
+            <div class="ctrl-touchpad relative flex-1 rounded-3xl bg-gradient-to-b from-slate-900 to-cyan-950 border-[3px] border-cyan-700 shadow-inner overflow-hidden flex items-center justify-center touch-none cursor-crosshair">
+              <div class="absolute inset-0 opacity-20 pointer-events-none"
+                style="background-image: linear-gradient(to right, #22D3EE 1px, transparent 1px), linear-gradient(to bottom, #22D3EE 1px, transparent 1px); background-size: 28px 28px;"></div>
+              <div class="text-center pointer-events-none">
+                <div class="text-3xl mb-1">🧭</div>
+                <div class="text-[11px] font-bold text-cyan-200">滑動或傾斜控制深度與機械臂</div>
+              </div>
+              <div class="ctrl-pad-dot absolute w-8 h-8 rounded-full border-[3px] border-white shadow-lg pointer-events-none -translate-x-1/2 -translate-y-1/2"
+                style="left: ${this.pointer.nx * 100}%; top: ${this.pointer.ny * 100}%; background: #06B6D4; box-shadow: 0 0 18px #22D3EE"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 shrink-0">
+              <button type="button" class="ctrl-trigger-btn py-3.5 rounded-2xl bg-cyan-600 text-white font-black text-xs shadow btn-tactile">
+                🦾 抓取
+              </button>
+              <button type="button" class="ctrl-btn-a py-3.5 rounded-2xl bg-sky-600 text-white font-black text-xs shadow btn-tactile">
+                📡 聲納
+              </button>
+              <button type="button" class="ctrl-shake-btn py-3.5 rounded-2xl bg-amber-500 text-white font-black text-xs shadow btn-tactile">
+                ❄️ 降溫
+              </button>
+            </div>
+          `;
+          this.bindTouchpad(body.querySelector('.ctrl-touchpad'), body.querySelector('.ctrl-pad-dot'));
+          body.querySelector('.ctrl-trigger-btn').addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.sendAction('TRIGGER_DOWN');
+            this.triggerLocalFeedback([30]);
+          });
+          body.querySelector('.ctrl-btn-a').addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.sendAction('BTN_A');
+            this.triggerLocalFeedback([40]);
+          });
+          body.querySelector('.ctrl-shake-btn').addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.sendAction('SHAKE');
+            this.triggerLocalFeedback([25]);
+          });
+          return;
+        }
+
+        // 5. A / B 紅藍雙鍵互動模式（DUAL_BUTTON）
+        body.innerHTML = `
+          <div class="text-center text-xs font-extrabold text-amber-700 bg-amber-50 border border-amber-200 rounded-2xl py-2 px-3">
+            🚩 ${this.hintText}
+          </div>
+          <div class="flex-1 grid grid-cols-1 gap-3">
+            <button type="button" class="ctrl-btn-a rounded-3xl bg-gradient-to-br from-rose-500 to-red-600 text-white font-black text-2xl shadow-lg btn-tactile border-b-4 border-red-800/30">
+              🔴 A 鍵動作
+            </button>
+            <button type="button" class="ctrl-btn-b rounded-3xl bg-gradient-to-br from-sky-500 to-blue-600 text-white font-black text-2xl shadow-lg btn-tactile border-b-4 border-blue-800/30">
+              🔵 B 鍵動作
+            </button>
+          </div>
+        `;
+        body.querySelector('.ctrl-btn-a').addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.sendAction('BTN_A');
+          this.triggerLocalFeedback([20]);
+        });
+        body.querySelector('.ctrl-btn-b').addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.sendAction('BTN_B');
+          this.triggerLocalFeedback([20]);
+        });
+      }
+
+      bindTouchpad(padEl, dotEl) {
+        if (!padEl) return;
+        let dragging = false;
+        const updateFromEvent = (e) => {
+          const rect = padEl.getBoundingClientRect();
+          const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+          const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+          this.pointer.nx = nx;
+          this.pointer.ny = ny;
+          if (dotEl) {
+            dotEl.style.left = `${nx * 100}%`;
+            dotEl.style.top = `${ny * 100}%`;
+          }
+          this.emitSensorThrottled();
+        };
+
+        padEl.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          dragging = true;
+          padEl.setPointerCapture(e.pointerId);
+          updateFromEvent(e);
+        });
+        padEl.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          updateFromEvent(e);
+        });
+        padEl.addEventListener('pointerup', () => { dragging = false; });
+        padEl.addEventListener('pointercancel', () => { dragging = false; });
+      }
+    }
+
+    /* =========================================================================
+       7. 單機虛擬手把模擬器管理（支援 P1 / P2 雙光束槍免實體手機測試）
+       ========================================================================= */
+    const VirtualSimulator = {
+      activeTab: 1,
+      instances: {},
+      containers: {},
+
+      toggle(forceState) {
+        const drawer = document.getElementById('virtual-sim-drawer');
+        const show = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+        drawer.classList.toggle('hidden', !show);
+        if (show) this.selectTab(this.activeTab);
+      },
+
+      selectTab(tabNum) {
+        this.activeTab = tabNum;
+        const mount = document.getElementById('virtual-phone-mount');
+        const tab1 = document.getElementById('sim-tab-1');
+        const tab2 = document.getElementById('sim-tab-2');
+
+        tab1.className = `flex-1 py-1.5 rounded-xl text-xs font-black transition ${tabNum === 1 ? 'bg-white text-ink shadow-sm' : 'text-slate-500 hover:bg-white/60'}`;
+        tab2.className = `flex-1 py-1.5 rounded-xl text-xs font-black transition ${tabNum === 2 ? 'bg-white text-ink shadow-sm' : 'text-slate-500 hover:bg-white/60'}`;
+
+        if (!this.instances[tabNum]) {
+          const box = document.createElement('div');
+          box.className = 'w-full h-full';
+          mount.appendChild(box);
+          this.containers[tabNum] = box;
+          this.instances[tabNum] = new MotionController({
+            mountEl: box,
+            roomCode: HostEngine.roomCode,
+            isVirtual: true,
+            defaultName: tabNum === 1 ? '閃電狐狸' : '火箭柴犬'
+          });
+        }
+
+        [1, 2].forEach(n => {
+          if (this.containers[n]) {
+            this.containers[n].classList.toggle('hidden', n !== tabNum);
+          }
+        });
+      },
+
+      init() {
+        document.getElementById('btn-close-sim').addEventListener('click', () => this.toggle(false));
+        document.getElementById('sim-tab-1').addEventListener('click', () => this.selectTab(1));
+        document.getElementById('sim-tab-2').addEventListener('click', () => this.selectTab(2));
+      }
+    };
+
+    /* =========================================================================
+       8. 系統自動分流啟動（無 ?room 進入大屏主機；有 ?room 進入手機手把）
+       ========================================================================= */
+    window.addEventListener('load', () => {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+
+      if (roomParam) {
+        const mobileApp = document.getElementById('mobile-app');
+        mobileApp.classList.remove('hidden');
+        new MotionController({
+          mountEl: mobileApp,
+          roomCode: roomParam.trim().toUpperCase(),
+          isVirtual: false
+        });
+      } else {
+        HostEngine.init();
+        VirtualSimulator.init();
+      }
     });
   </script>
 </body>

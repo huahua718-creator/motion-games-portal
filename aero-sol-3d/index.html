@@ -21,6 +21,8 @@
 
   <!-- PeerJS (WebRTC P2P Cross-Device Sync) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- MotionBridge SDK (一碼通關入口橋接) -->
+  <script src="../game-bridge.js"></script>
 
   <style>
     :root {
@@ -4013,6 +4015,39 @@
       }
 
       await initSyncEngine();
+      if (window.MotionBridge && window.MotionBridge.isEmbedded() && state.role === 'bigscreen') {
+        const pairModal = document.getElementById('pairing-modal');
+        if (pairModal) pairModal.classList.add('hidden');
+        startFlightNow('☀️ 一碼通關連線就緒・晴空起飛！');
+        window.MotionBridge.init({
+          onPlayers(list) {
+            if (list && list.length > 0) {
+              state.connected = true;
+              updateConnectionUI(true);
+            }
+          },
+          onSensor(msg) {
+            if (!msg || !msg.pointer) return;
+            state.input.x = clamp((msg.pointer.nx - 0.5) * 2, -1, 1);
+            state.input.y = clamp((0.5 - msg.pointer.ny) * 2, -1, 1);
+            state.input.sourceMode = 'A';
+          },
+          onAction(msg) {
+            if (!msg) return;
+            if (msg.action === 'TRIGGER_DOWN') {
+              if (state.game.ended) resetFlightGame();
+              else state.input.fire = true;
+            } else if (msg.action === 'TRIGGER_UP') {
+              state.input.fire = false;
+            } else if (msg.action === 'SHAKE') {
+              triggerTurboBarrelRoll();
+            } else if (msg.action === 'BTN_B') {
+              state.input.boost = true;
+              setTimeout(() => { state.input.boost = false; }, 900);
+            }
+          }
+        });
+      }
       animate();
     };
   </script>

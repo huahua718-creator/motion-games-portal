@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>體感氣球靶場｜MotionBridge Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./game-bridge.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+      background: linear-gradient(180deg, #FFFDF7 0%, #FFF7ED 55%, #FFEDD5 100%);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部 HUD -->
+  <div class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto bg-white/95 backdrop-blur-md border-2 border-orange-200 rounded-full px-4 py-2 shadow-lg flex items-center gap-3">
+      <span class="text-xl">🎈</span>
+      <div>
+        <div class="text-xs sm:text-sm font-black text-slate-800 leading-tight">體感氣球靶場</div>
+        <div class="text-[10px] font-bold text-slate-400">舉起手機瞄準氣球扣板機（或直接點擊螢幕）</div>
+      </div>
+      <div class="h-6 w-px bg-slate-200"></div>
+      <div class="text-center">
+        <div class="text-[10px] font-bold text-orange-500">總分</div>
+        <div id="total-score" class="text-lg font-black text-slate-900 leading-none tabular-nums">0</div>
+      </div>
+      <div class="text-center">
+        <div class="text-[10px] font-bold text-emerald-600">命中</div>
+        <div id="total-hits" class="text-lg font-black text-emerald-600 leading-none tabular-nums">0</div>
+      </div>
+    </div>
+
+    <!-- 各玩家即時積分膠囊 -->
+    <div id="player-scores" class="flex flex-wrap items-center gap-1.5 justify-center"></div>
+
+    <!-- 返回大廳按鈕（嵌入主殼時顯示） -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button id="btn-reset" type="button" class="px-3.5 py-2 rounded-full bg-white/95 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-black shadow">
+        🔄 重置分數
+      </button>
+      <button id="btn-exit" type="button" class="hidden px-4 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-black shadow-md">
+        🏠 返回大廳
+      </button>
+    </div>
+  </div>
+
+  <canvas id="stage"></canvas>
+
+  <script>
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    const PALETTE = [
+      { color: '#F97316', label: '+10', pts: 10, r: 44 },
+      { color: '#3B82F6', label: '+10', pts: 10, r: 42 },
+      { color: '#10B981', label: '+15', pts: 15, r: 38 },
+      { color: '#EC4899', label: '+15', pts: 15, r: 38 },
+      { color: '#8B5CF6', label: '+20', pts: 20, r: 35 },
+      { color: '#F59E0B', label: '★+30', pts: 30, r: 32, gold: true }
+    ];
+
+    let totalScore = 0;
+    let totalHits = 0;
+    let balloons = [];
+    let particles = [];
+    let beams = [];
+    let floatTexts = [];
+    const players = new Map();
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function spawnBalloon() {
+      const isGold = Math.random() < 0.14;
+      const spec = isGold ? PALETTE[5] : PALETTE[Math.floor(Math.random() * 5)];
+      balloons.push({
+        x: 70 + Math.random() * Math.max(120, canvas.width - 140),
+        y: canvas.height + 60,
+        r: spec.r,
+        vy: (isGold ? 2.6 : 1.35) + Math.random() * 1.45,
+        phase: Math.random() * Math.PI * 2,
+        amp: 0.4 + Math.random() * 0.8,
+        color: spec.color,
+        label: spec.label,
+        pts: spec.pts,
+        gold: !!spec.gold
+      });
+    }
+
+    for (let i = 0; i < 6; i++) {
+      spawnBalloon();
+      balloons[i].y = canvas.height * (0.28 + Math.random() * 0.65);
+    }
+    setInterval(() => {
+      if (balloons.length < 9) spawnBalloon();
+    }, 780);
+
+    function renderPlayerScores() {
+      const el = document.getElementById('player-scores');
+      const list = [...players.values()].sort((a, b) => b.score - a.score || a.seatIndex - b.seatIndex);
+      el.innerHTML = list.map((p) => `
+        <div class="bg-white/95 border-2 rounded-full px-3 py-1 shadow-sm flex items-center gap-1.5 text-xs font-black" style="border-color:${p.color}">
+          <span class="w-2.5 h-2.5 rounded-full" style="background:${p.color}"></span>
+          <span class="text-slate-800">P${p.seatIndex} ${p.name}</span>
+          <span class="text-orange-600 tabular-nums">${p.score}</span>
+        </div>
+      `).join('');
+    }
+
+    function updateHUD() {
+      document.getElementById('total-score').textContent = totalScore;
+      document.getElementById('total-hits').textContent = totalHits;
+      renderPlayerScores();
+    }
+
+    function burst(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 2.5 + Math.random() * 6.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 1.2,
+          size: 3 + Math.random() * 4,
+          color: i % 3 === 0 ? '#FFFFFF' : color,
+          life: 1
+        });
+      }
+    }
+
+    function shootAt(x, y, color = '#F97316', playerId = null, seatIndex = 1) {
+      const offset = ((seatIndex - 1) % 4 - 1.5) * (canvas.width * 0.14);
+      const sx = Math.max(canvas.width * 0.15, Math.min(canvas.width * 0.85, canvas.width * 0.5 + offset));
+      beams.push({ x1: sx, y1: canvas.height + 10, x2: x, y2: y, color, life: 1 });
+
+      for (let i = balloons.length - 1; i >= 0; i--) {
+        const b = balloons[i];
+        if (Math.hypot(x - b.x, y - b.y) <= b.r + 16) {
+          totalScore += b.pts;
+          totalHits++;
+          if (playerId && players.has(playerId)) {
+            players.get(playerId).score += b.pts;
+          }
+          burst(b.x, b.y, b.color, b.gold ? 26 : 16);
+          floatTexts.push({ x: b.x, y: b.y - 10, text: b.label, color: b.color, life: 1, big: b.gold });
+          balloons.splice(i, 1);
+          updateHUD();
+          if (window.MotionBridge) {
+            MotionBridge.vibrate(playerId, b.gold ? [40, 25, 65] : [35]);
+          }
+          break;
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      shootAt(e.clientX, e.clientY, '#F97316', null, 1);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      totalScore = 0;
+      totalHits = 0;
+      players.forEach((p) => { p.score = 0; });
+      updateHUD();
+    });
+
+    const exitBtn = document.getElementById('btn-exit');
+    if (window.MotionBridge && MotionBridge.isEmbedded()) {
+      exitBtn.classList.remove('hidden');
+      exitBtn.addEventListener('click', () => MotionBridge.exitToLobby());
+    }
+
+    if (window.MotionBridge) {
+      MotionBridge.init({
+        onPlayers(list) {
+          const nextIds = new Set(list.map((p) => p.playerId));
+          for (const pid of players.keys()) {
+            if (!nextIds.has(pid)) players.delete(pid);
+          }
+          list.forEach((p) => {
+            const existing = players.get(p.playerId);
+            players.set(p.playerId, {
+              ...p,
+              x: existing ? existing.x : canvas.width * 0.5,
+              y: existing ? existing.y : canvas.height * 0.5,
+              score: existing ? existing.score : 0
+            });
+          });
+          renderPlayerScores();
+        },
+        onSensor(msg) {
+          if (!msg || !msg.pointer) return;
+          const p = players.get(msg.playerId);
+          if (!p) return;
+          p.x = msg.pointer.nx * canvas.width;
+          p.y = msg.pointer.ny * canvas.height;
+        },
+        onAction(msg) {
+          if (!msg) return;
+          const p = players.get(msg.playerId);
+          if (msg.action === 'TRIGGER_DOWN' && p) {
+            shootAt(p.x, p.y, p.color, p.playerId, p.seatIndex);
+          }
+        }
+      });
+    }
+
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Balloons
+      for (let i = balloons.length - 1; i >= 0; i--) {
+        const b = balloons[i];
+        b.y -= b.vy;
+        b.phase += 0.04;
+        b.x += Math.sin(b.phase) * b.amp;
+        if (b.y < -80) {
+          balloons.splice(i, 1);
+          continue;
+        }
+        // String
+        ctx.strokeStyle = 'rgba(100,116,139,0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y + b.r);
+        ctx.quadraticCurveTo(b.x + Math.sin(b.phase) * 8, b.y + b.r + 18, b.x, b.y + b.r + 36);
+        ctx.stroke();
+
+        // Balloon body
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        ctx.lineWidth = b.gold ? 5 : 4;
+        ctx.strokeStyle = b.gold ? '#FEF08A' : '#FFFFFF';
+        ctx.stroke();
+
+        // Highlight
+        ctx.beginPath();
+        ctx.arc(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.18, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fill();
+
+        // Points label
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 16px Inter, "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(b.label, b.x, b.y + 6);
+      }
+
+      // Laser beams
+      for (let i = beams.length - 1; i >= 0; i--) {
+        const bm = beams[i];
+        bm.life -= 0.095;
+        if (bm.life <= 0) { beams.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = bm.life;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = bm.color;
+        ctx.lineWidth = 12 * bm.life;
+        ctx.beginPath();
+        ctx.moveTo(bm.x1, bm.y1);
+        ctx.lineTo(bm.x2, bm.y2);
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4 * bm.life;
+        ctx.beginPath();
+        ctx.moveTo(bm.x1, bm.y1);
+        ctx.lineTo(bm.x2, bm.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vy += 0.16;
+        pt.life -= 0.04;
+        if (pt.life <= 0) { particles.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size * pt.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Float texts
+      for (let i = floatTexts.length - 1; i >= 0; i--) {
+        const ft = floatTexts[i];
+        ft.y -= 1.6;
+        ft.life -= 0.028;
+        if (ft.life <= 0) { floatTexts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = `900 ${ft.big ? 28 : 20}px Inter, "Noto Sans TC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      // Player Reticles
+      players.forEach((p) => {
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(p.x - 28, p.y); ctx.lineTo(p.x - 12, p.y);
+        ctx.moveTo(p.x + 12, p.y); ctx.lineTo(p.x + 28, p.y);
+        ctx.moveTo(p.x, p.y - 28); ctx.lineTo(p.x, p.y - 12);
+        ctx.moveTo(p.x, p.y + 12); ctx.lineTo(p.x, p.y + 28);
+        ctx.stroke();
+
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '900 12px Inter, "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0F172A';
+        ctx.fillText(`P${p.seatIndex} ${p.name}`, p.x, p.y + 36);
+        ctx.restore();
+      });
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>

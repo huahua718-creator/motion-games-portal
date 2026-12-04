@@ -6,6 +6,7 @@
   <title>深淵特遣隊：失控潛艇 - 雙屏 QR 體感版</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="../game-bridge.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -2190,6 +2191,34 @@
     const urlRoomParam = new URLSearchParams(window.location.search).get('room');
     if (urlRoomParam && urlRoomParam.trim().length === 4) {
       initMobileController(urlRoomParam.trim());
+    } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+      initHostQR();
+      startGame();
+      let grabReleaseTimer = null;
+      window.MotionBridge.init({
+        onSensor(msg) {
+          if (!msg || !msg.pointer) return;
+          handlePhonePacket({ type: 'helm', angle: (msg.pointer.ny - 0.5) * 76 });
+          handlePhonePacket({ type: 'claw', nx: msg.pointer.nx, ny: msg.pointer.ny });
+        },
+        onAction(msg) {
+          if (!msg) return;
+          if (msg.action === 'TRIGGER_DOWN') {
+            if (!gameRunning) startGame();
+            handlePhonePacket({ type: 'claw', grabbing: true });
+            clearTimeout(grabReleaseTimer);
+            grabReleaseTimer = setTimeout(() => {
+              handlePhonePacket({ type: 'claw', grabbing: false });
+            }, 450);
+          } else if (msg.action === 'BTN_A') {
+            handlePhonePacket({ type: 'engineer', action: 'SONAR' });
+            window.MotionBridge.vibrate(msg.playerId, [45]);
+          } else if (msg.action === 'SHAKE') {
+            handlePhonePacket({ type: 'engineer', action: 'SHAKE' });
+            window.MotionBridge.vibrate(msg.playerId, [30]);
+          }
+        }
+      });
     } else {
       initHostQR();
     }

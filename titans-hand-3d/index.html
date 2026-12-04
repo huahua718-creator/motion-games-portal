@@ -12,6 +12,8 @@
   <!-- QRCode.js & PeerJS (WebRTC P2P Cross-Device Gesture Offloading) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- MotionBridge SDK (一碼通關入口橋接) -->
+  <script src="../game-bridge.js"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3673,6 +3675,46 @@
         handleResize();
         initThreeAndCannon();
         initHands();
+        if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+          const portalPtr = { nx: 0.5, ny: 0.5, grabbing: false };
+          setInputMode('remote');
+          startGame();
+          window.MotionBridge.init({
+            onSensor(msg) {
+              if (!msg || !msg.pointer) return;
+              portalPtr.nx = msg.pointer.nx;
+              portalPtr.ny = msg.pointer.ny;
+              applyRemotePacket({
+                hands: [{
+                  idx: 0,
+                  nx: portalPtr.nx,
+                  ny: portalPtr.ny,
+                  gesture: portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm'
+                }]
+              });
+            },
+            onAction(msg) {
+              if (!msg) return;
+              if (msg.action === 'TRIGGER_DOWN') {
+                if (!game.running) startGame();
+                portalPtr.grabbing = true;
+                applyRemotePacket({
+                  hands: [{ idx: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture: 'Closed_Fist' }]
+                });
+              } else if (msg.action === 'TRIGGER_UP') {
+                portalPtr.grabbing = false;
+                applyRemotePacket({
+                  hands: [{ idx: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture: 'Open_Palm' }]
+                });
+              } else if (msg.action === 'SHAKE') {
+                applyRemotePacket({
+                  hands: [{ idx: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture: 'Air_Swipe', swipeDir: 1 }]
+                });
+                window.MotionBridge.vibrate(msg.playerId, [40]);
+              }
+            }
+          });
+        }
         requestAnimationFrame(animate);
       } catch (err) {
         console.error('3D Bootstrap Error:', err);
