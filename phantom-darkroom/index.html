@@ -2080,6 +2080,14 @@
       });
 
       document.getElementById('result-overlay').classList.remove('hidden');
+      if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+        window.MotionBridge.reportScore({
+          gameId: 'phantom-darkroom',
+          gameTitle: '靈異顯影室',
+          score: state.score,
+          detail: `${rank} · 顯影 ${state.photos.length} 張`
+        });
+      }
 
       // 將靈異拍立得照片與合成紀念照傳送至手機端
       const souvenirUrl = buildSouvenirPolaroidDataUrl();
@@ -2728,9 +2736,11 @@
         launchMobileMode(urlRoom, urlRole);
       } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
         switchView('HOST');
-        startGame(false);
         const bridgeRoleMap = new Map();
         window.MotionBridge.init({
+          onGameStart() {
+            startGame(bridgeRoleMap.size >= 2);
+          },
           onPlayers(list) {
             bridgeRoleMap.clear();
             list.forEach((p, idx) => bridgeRoleMap.set(p.playerId, idx === 1 ? 'p2' : 'p1'));

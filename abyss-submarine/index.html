@@ -1234,6 +1234,14 @@
         document.getElementById('endStats').textContent = `總分：${state.score} ｜ 剩餘船體：${Math.max(0, Math.round(state.hull))}%`;
         document.getElementById('endSummary').textContent = `吸收水晶：${state.crystalsCollected} 顆 ｜ 清除觸手：${state.tentaclesCleared} 條`;
         document.getElementById('endOverlay').classList.remove('hidden');
+        if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+          window.MotionBridge.reportScore({
+            gameId: 'abyss-submarine',
+            gameTitle: '深淵特遣隊：失控潛艇',
+            score: state.score,
+            detail: `${win ? '浮出水面' : '深淵失聯'} · 水晶 ${state.crystalsCollected} 顆`
+          });
+        }
       }
     }
 
@@ -2193,9 +2201,11 @@
       initMobileController(urlRoomParam.trim());
     } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
       initHostQR();
-      startGame();
       let grabReleaseTimer = null;
       window.MotionBridge.init({
+        onGameStart() {
+          if (!gameRunning) startGame();
+        },
         onSensor(msg) {
           if (!msg || !msg.pointer) return;
           handlePhonePacket({ type: 'helm', angle: (msg.pointer.ny - 0.5) * 76 });

@@ -2557,6 +2557,14 @@
       document.getElementById('statDisasters').textContent = game.disastersCleared;
       document.getElementById('statCitizens').textContent = game.citizensSaved;
       document.getElementById('statUlts').textContent = game.ultUsedCount;
+      if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+        window.MotionBridge.reportScore({
+          gameId: 'titans-hand-3d',
+          gameTitle: '巨神之手 3D',
+          score: game.score,
+          detail: `${rank} 級「${title}」· 拯救 ${game.citizensSaved} 人`
+        });
+      }
     }
 
     // =========================================================================
@@ -3678,8 +3686,10 @@
         if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
           const portalPtr = { nx: 0.5, ny: 0.5, grabbing: false };
           setInputMode('remote');
-          startGame();
           window.MotionBridge.init({
+            onGameStart() {
+              if (!game.running) startGame();
+            },
             onSensor(msg) {
               if (!msg || !msg.pointer) return;
               portalPtr.nx = msg.pointer.nx;

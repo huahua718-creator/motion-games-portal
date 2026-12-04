@@ -52,8 +52,11 @@
     <!-- 各玩家即時積分膠囊 -->
     <div id="player-scores" class="flex flex-wrap items-center gap-1.5 justify-center"></div>
 
-    <!-- 返回大廳按鈕（嵌入主殼時顯示） -->
+    <!-- 返回大廳與結算登榜按鈕（嵌入主殼時顯示） -->
     <div class="pointer-events-auto flex items-center gap-2">
+      <button id="btn-submit-lb" type="button" class="hidden px-3.5 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-md">
+        🏆 結算登榜
+      </button>
       <button id="btn-reset" type="button" class="px-3.5 py-2 rounded-full bg-white/95 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-black shadow">
         🔄 重置分數
       </button>
@@ -188,13 +191,27 @@
     });
 
     const exitBtn = document.getElementById('btn-exit');
+    const submitLbBtn = document.getElementById('btn-submit-lb');
+    let gameActive = !(window.MotionBridge && MotionBridge.isEmbedded());
     if (window.MotionBridge && MotionBridge.isEmbedded()) {
       exitBtn.classList.remove('hidden');
       exitBtn.addEventListener('click', () => MotionBridge.exitToLobby());
+      submitLbBtn.classList.remove('hidden');
+      submitLbBtn.addEventListener('click', () => {
+        MotionBridge.reportScore({
+          gameId: 'balloon-pop',
+          gameTitle: '體感氣球靶場',
+          score: totalScore,
+          detail: `擊破 ${totalHits} 顆氣球`
+        });
+      });
     }
 
     if (window.MotionBridge) {
       MotionBridge.init({
+        onGameStart() {
+          gameActive = true;
+        },
         onPlayers(list) {
           const nextIds = new Set(list.map((p) => p.playerId));
           for (const pid of players.keys()) {
@@ -219,7 +236,7 @@
           p.y = msg.pointer.ny * canvas.height;
         },
         onAction(msg) {
-          if (!msg) return;
+          if (!msg || !gameActive) return;
           const p = players.get(msg.playerId);
           if (msg.action === 'TRIGGER_DOWN' && p) {
             shootAt(p.x, p.y, p.color, p.playerId, p.seatIndex);

@@ -2643,6 +2643,14 @@
 
       document.getElementById('flight-result-modal').classList.remove('hidden');
       if (state.connected) sendHapticFeedback(victory ? [60, 40, 60, 40, 120] : [140, 60, 140], victory ? 'ring' : 'hit');
+      if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+        window.MotionBridge.reportScore({
+          gameId: 'aero-sol-3d',
+          gameTitle: 'AERO SOL 3D',
+          score: g.score,
+          detail: `${rank} 級「${pilotTitle}」· ${Math.round(g.distance)}m`
+        });
+      }
     }
 
     function resetFlightGame() {
@@ -4018,8 +4026,13 @@
       if (window.MotionBridge && window.MotionBridge.isEmbedded() && state.role === 'bigscreen') {
         const pairModal = document.getElementById('pairing-modal');
         if (pairModal) pairModal.classList.add('hidden');
-        startFlightNow('☀️ 一碼通關連線就緒・晴空起飛！');
         window.MotionBridge.init({
+          onGameStart(info) {
+            const label = info && info.controlType === 'GESTURE' ? '🖐️ AI 手勢模式就緒・晴空起飛！'
+              : info && info.controlType === 'GYRO' ? '📱 陀螺儀模式就緒・晴空起飛！'
+              : '☀️ 一碼通關就緒・晴空起飛！';
+            startFlightNow(label);
+          },
           onPlayers(list) {
             if (list && list.length > 0) {
               state.connected = true;

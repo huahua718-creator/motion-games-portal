@@ -73,6 +73,14 @@
       box-shadow: 0 0 0 4px rgba(255, 107, 74, 0.18), 0 20px 36px -12px rgba(30, 41, 59, 0.16);
     }
 
+    /* 手機遙控準心鎖定一般網頁按鈕時的發光焦點 */
+    .remote-focused {
+      outline: 3px solid #FF6B4A !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(255, 107, 74, 0.28) !important;
+      transform: scale(1.04);
+    }
+
     /* 按壓實體按鈕回饋 */
     .btn-tactile {
       transition: transform 0.1s ease, box-shadow 0.1s ease;
@@ -210,6 +218,10 @@
 
         <!-- 右側主控工具 -->
         <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-open-leaderboard" type="button" class="px-3 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs sm:text-sm font-black transition btn-tactile flex items-center gap-1.5">
+            <span>🏆</span>
+            <span class="hidden md:inline">排行榜 (L)</span>
+          </button>
           <button id="btn-sound-toggle" type="button" title="切換音效" class="w-10 h-10 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink flex items-center justify-center text-lg transition btn-tactile">
             <span id="sound-icon">🔊</span>
           </button>
@@ -397,8 +409,32 @@
         <!-- 載入過場動畫（收到子遊戲 GAME_READY 或超時自動移除） -->
         <div id="game-loading-mask" class="hidden absolute inset-0 z-10 bg-cream/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
           <div class="w-12 h-12 rounded-full border-4 border-orange-200 border-t-coral animate-spin"></div>
-          <div class="text-sm font-black text-ink">正在載入遊戲卡匣並同步手把介面...</div>
+          <div class="text-sm font-black text-ink">正在載入遊戲卡匣...</div>
         </div>
+
+        <!-- 等待玩家於手機選擇控制方式（陀螺儀 / AI 手勢 / 觸控） -->
+        <div id="control-wait-overlay" class="hidden absolute inset-0 z-20 bg-slate-900/75 backdrop-blur-md flex items-center justify-center p-4">
+          <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-8 shadow-2xl border-2 border-sky-200 text-center space-y-4">
+            <div id="wait-game-emoji" class="text-5xl animate-bounce">🎮</div>
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-skyplay text-xs font-extrabold">
+              📱 請查看您的手機畫面
+            </div>
+            <h3 id="wait-game-title" class="text-2xl font-black text-ink">選擇控制方式</h3>
+            <p class="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed">
+              請在手機上選擇本局要使用的操控模式（如陀螺儀體感、AI 相機手勢或觸控模式），設定完成後將自動同步開始遊戲！
+            </p>
+            <div id="wait-options-preview" class="flex flex-wrap justify-center gap-2"></div>
+            <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+              <button id="btn-skip-control-wait" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-skyplay to-indigo-600 text-white font-black text-xs sm:text-sm shadow-md btn-tactile">
+                ⚡ 直接開始（鍵盤 / 滑鼠）
+              </button>
+              <button id="btn-wait-exit-lobby" type="button" class="py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink font-black text-xs sm:text-sm btn-tactile">
+                🏠 返回大廳
+              </button>
+            </div>
+          </div>
+        </div>
+
         <iframe id="game-iframe" title="體感子遊戲舞台" allow="camera; microphone; accelerometer; gyroscope; fullscreen" class="w-full h-full border-0 block"></iframe>
       </div>
     </div>
@@ -461,14 +497,102 @@
           </div>
         </div>
 
-        <div id="res-players-list" class="text-left space-y-1.5 mb-6 max-h-36 overflow-y-auto no-scrollbar"></div>
+        <div id="res-players-list" class="text-left space-y-1.5 mb-4 max-h-28 overflow-y-auto no-scrollbar"></div>
 
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <button id="btn-range-replay" type="button" class="flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-coral to-orange-500 text-white font-black text-sm shadow-lg btn-tactile">
-            🔥 再挑戰 20 秒！
+        <!-- 20 秒打靶登入排行榜區塊 -->
+        <div id="range-lb-box" class="bg-amber-50/90 border border-amber-200 rounded-2xl p-3 mb-4 text-left space-y-2">
+          <div class="text-[11px] font-black text-amber-800 flex items-center justify-between">
+            <span>🏆 登入 20 秒打靶排行榜</span>
+            <span id="range-lb-status" class="text-emerald-600"></span>
+          </div>
+          <div class="flex gap-2">
+            <input id="range-lb-name" type="text" maxlength="12" placeholder="輸入你的大名..." class="flex-1 px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-black text-ink focus:outline-none focus:border-coral" />
+            <button id="btn-range-lb-save" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black btn-tactile shrink-0">
+              ✍️ 登入
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <button id="btn-range-replay" type="button" class="flex-1 py-3 px-3 rounded-2xl bg-gradient-to-r from-coral to-orange-500 text-white font-black text-xs sm:text-sm shadow-lg btn-tactile">
+            🔥 再玩 20 秒
           </button>
-          <button id="btn-range-back-lobby" type="button" class="flex-1 py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink font-black text-sm btn-tactile">
-            🎮 恢復遊戲卡匣
+          <button id="btn-range-view-lb" type="button" class="py-3 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs sm:text-sm btn-tactile">
+            🏆 排行榜
+          </button>
+          <button id="btn-range-back-lobby" type="button" class="flex-1 py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink font-black text-xs sm:text-sm btn-tactile">
+            🎮 返回卡匣
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         子遊戲挑戰完成：輸入姓名登入排行榜彈窗
+         ======================================================================= -->
+    <div id="score-submit-modal" class="hidden fixed inset-0 z-[100] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-8 shadow-2xl border-2 border-amber-300 text-center space-y-4">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">
+          🏆 挑戰完成・成績登錄
+        </div>
+        <h3 id="sub-game-title" class="text-2xl font-black text-ink">遊戲名稱</h3>
+        <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 rounded-3xl py-4 px-5">
+          <div class="text-xs font-bold text-amber-700">本次挑戰積分</div>
+          <div id="sub-game-score" class="text-4xl font-black text-coral tabular-nums my-1">0</div>
+          <div id="sub-game-detail" class="text-xs font-bold text-slate-500"></div>
+        </div>
+        <div class="text-left space-y-1.5">
+          <label class="block text-xs font-black text-slate-600 ml-1">輸入姓名登入排行榜（也可直接於手機輸入送出）</label>
+          <div class="flex gap-2">
+            <input id="sub-player-name" type="text" maxlength="12" placeholder="輸入你的姓名..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-coral focus:outline-none text-sm font-black text-ink" />
+            <button id="btn-sub-save" type="button" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-coral text-white font-black text-sm shadow-md btn-tactile shrink-0">
+              ✍️ 登榜
+            </button>
+          </div>
+          <div id="sub-save-status" class="text-xs font-bold text-emerald-600 min-h-[16px] ml-1"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button id="btn-sub-replay" type="button" class="py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-skyplay border border-sky-200 font-black text-xs btn-tactile">
+            🔄 再玩一次
+          </button>
+          <button id="btn-sub-view-lb" type="button" class="py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs btn-tactile">
+            🏆 排行榜
+          </button>
+          <button id="btn-sub-exit" type="button" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-ink font-black text-xs btn-tactile">
+            🏠 回大廳
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         全域排行榜彈窗（支援各遊戲分類切換、手機遙控點選）
+         ======================================================================= -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-[98] bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-[2rem] max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 flex flex-col max-h-[88vh]">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-10 h-10 rounded-2xl bg-amber-100 text-2xl flex items-center justify-center">🏆</span>
+            <div>
+              <h3 class="text-xl font-black text-ink">榮耀排行榜</h3>
+              <p class="text-[11px] font-bold text-slate-400">完成各項體感挑戰即可輸入姓名登錄</p>
+            </div>
+          </div>
+          <button id="btn-close-leaderboard" type="button" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-base btn-tactile">✕</button>
+        </div>
+
+        <!-- 分類篩選頁籤 -->
+        <div id="lb-tabs" class="flex flex-wrap gap-1.5 mb-4"></div>
+
+        <!-- 排行清單 -->
+        <div id="lb-list" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[220px]"></div>
+
+        <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button id="btn-lb-clear" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-black btn-tactile">
+            🗑️ 清除此分類紀錄
+          </button>
+          <button id="btn-lb-done" type="button" class="px-5 py-2.5 rounded-xl bg-ink hover:bg-slate-800 text-white text-xs font-black btn-tactile">
+            關閉排行榜
           </button>
         </div>
       </div>
@@ -500,12 +624,12 @@
     <!-- =======================================================================
          全螢幕光束射擊特效層（Canvas：雷射光束、爆裂粒子、得分飄字）
          ======================================================================= -->
-    <canvas id="fx-canvas" class="fixed inset-0 z-[74] pointer-events-none block w-full h-full"></canvas>
+    <canvas id="fx-canvas" class="fixed inset-0 z-[114] pointer-events-none block w-full h-full"></canvas>
 
     <!-- =======================================================================
-         大廳多人光束槍準心層（支援所有已連線玩家同時顯示酷炫射擊準心）
+         大廳與全域彈窗多人光束槍準心層（置於所有彈窗之上，可遙控點選所有按鈕）
          ======================================================================= -->
-    <div id="laser-layer" class="fixed inset-0 z-[75] pointer-events-none overflow-hidden">
+    <div id="laser-layer" class="fixed inset-0 z-[115] pointer-events-none overflow-hidden">
       <div id="multi-cursors-container"></div>
     </div>
   </div>
@@ -1144,6 +1268,31 @@
           : '<div class="text-center text-xs text-slate-400 font-bold py-2">這次還沒開火命中，再來一場試試看！</div>';
 
         document.getElementById('range-result-modal').classList.remove('hidden');
+
+        // 預填排行榜姓名欄位（優先取第 1 名玩家暱稱）並重置登入狀態
+        const lbNameInput = document.getElementById('range-lb-name');
+        const lbSaveBtn = document.getElementById('btn-range-lb-save');
+        const lbStatus = document.getElementById('range-lb-status');
+        if (lbNameInput) {
+          const topPlayer = ranked[0];
+          const leader = HostEngine.leaderId ? HostEngine.players.get(HostEngine.leaderId) : null;
+          const cleanName = topPlayer ? topPlayer.name.replace(/^P\d+\s+/, '') : (leader ? leader.name : '神射手');
+          lbNameInput.value = cleanName.slice(0, 12);
+        }
+        if (lbSaveBtn) {
+          lbSaveBtn.disabled = false;
+          lbSaveBtn.textContent = '✍️ 登入';
+        }
+        if (lbStatus) lbStatus.textContent = '';
+
+        // 通知手機切換至大廳遙控模式，讓玩家可以直接用手機點選「登入排行榜 / 再玩 20 秒 / 返回卡匣」
+        HostEngine.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: 'LOBBY_POINTER',
+          gameId: 'range-result',
+          gameTitle: '🎯 20秒打靶結算',
+          hintText: '舉起手機遙控點選大屏上的「登入 / 再玩 20 秒 / 返回」按鈕！'
+        });
       },
 
       stopAndRestoreLobby() {
@@ -1172,6 +1321,210 @@
     };
 
     /* =========================================================================
+       4B. 榮耀排行榜管理器（LeaderboardManager · localStorage 持久化）
+       ========================================================================= */
+    const LeaderboardManager = {
+      STORAGE_KEY: 'motionclass_leaderboard_v1',
+      activeFilter: 'all',
+      pendingScore: null,
+      clearArmed: false,
+      clearTimer: null,
+
+      getCategories() {
+        return [
+          { id: 'all', label: '🌟 全部' },
+          { id: 'range-20s', label: '🎯 20秒打靶' },
+          ...GAMES_REGISTRY.map(g => ({ id: g.id, label: `${g.emoji || '🎮'} ${g.title}` }))
+        ];
+      },
+
+      loadAll() {
+        try {
+          const raw = localStorage.getItem(this.STORAGE_KEY);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) {
+          return [];
+        }
+      },
+
+      saveAll(records) {
+        try {
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(records.slice(0, 200)));
+        } catch (_) {}
+      },
+
+      addEntry({ gameId, gameTitle, name, score, detail = '' }) {
+        const cleanName = (String(name || '').trim() || '匿名高手').slice(0, 12);
+        const entry = {
+          id: 'lb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          gameId: gameId || 'range-20s',
+          gameTitle: gameTitle || '20秒打靶挑戰',
+          name: cleanName,
+          score: Math.round(Number(score) || 0),
+          detail: String(detail || ''),
+          ts: Date.now()
+        };
+        const list = this.loadAll();
+        list.push(entry);
+        list.sort((a, b) => b.score - a.score || b.ts - a.ts);
+        this.saveAll(list);
+        SoundFX.play('goldHit');
+        showToast(`🏆 ${cleanName} 已登入【${entry.gameTitle}】排行榜（${entry.score} 分）！`, 'success');
+        return entry;
+      },
+
+      open(filterId = 'all') {
+        this.activeFilter = filterId || 'all';
+        this.clearArmed = false;
+        const clearBtn = document.getElementById('btn-lb-clear');
+        if (clearBtn) clearBtn.textContent = '🗑️ 清除此分類紀錄';
+        this.renderModal();
+        document.getElementById('leaderboard-modal').classList.remove('hidden');
+        HostEngine.ensureCrosshairsVisibleForUI();
+      },
+
+      close() {
+        document.getElementById('leaderboard-modal').classList.add('hidden');
+      },
+
+      renderModal() {
+        const tabsEl = document.getElementById('lb-tabs');
+        const listEl = document.getElementById('lb-list');
+        if (!tabsEl || !listEl) return;
+
+        const cats = this.getCategories();
+        tabsEl.innerHTML = cats.map(c => {
+          const active = c.id === this.activeFilter;
+          return `<button type="button" data-lb-tab="${c.id}" class="px-3 py-1.5 rounded-xl text-xs font-black transition btn-tactile ${active ? 'bg-ink text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'}">${c.label}</button>`;
+        }).join('');
+
+        tabsEl.querySelectorAll('[data-lb-tab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.activeFilter = btn.dataset.lbTab;
+            this.clearArmed = false;
+            const clearBtn = document.getElementById('btn-lb-clear');
+            if (clearBtn) clearBtn.textContent = '🗑️ 清除此分類紀錄';
+            this.renderModal();
+          });
+        });
+
+        const all = this.loadAll();
+        const filtered = (this.activeFilter === 'all' ? all : all.filter(r => r.gameId === this.activeFilter))
+          .sort((a, b) => b.score - a.score || b.ts - a.ts)
+          .slice(0, 12);
+
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="text-center py-12 text-slate-400 space-y-2">
+              <div class="text-4xl">🏅</div>
+              <div class="text-sm font-black text-slate-500">目前尚無登錄紀錄</div>
+              <div class="text-xs font-semibold">完成 20 秒打靶或任一款體感遊戲挑戰即可輸入姓名上榜！</div>
+            </div>`;
+          return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        listEl.innerHTML = filtered.map((r, idx) => {
+          const dt = new Date(r.ts);
+          const timeStr = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+          return `
+            <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl ${idx === 0 ? 'bg-amber-50 border-2 border-amber-300' : 'bg-slate-50 border border-slate-200'}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 text-center text-lg font-black ${idx < 3 ? '' : 'text-slate-400 text-sm'}">${medals[idx] || `#${idx + 1}`}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-black text-ink text-sm truncate">${r.name}</span>
+                    ${this.activeFilter === 'all' ? `<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-500">${r.gameTitle}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] font-semibold text-slate-400">${r.detail ? `${r.detail} · ` : ''}${timeStr}</div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-lg font-black text-coral tabular-nums">${r.score.toLocaleString()}</div>
+                <div class="text-[10px] font-bold text-slate-400">分</div>
+              </div>
+            </div>`;
+        }).join('');
+      },
+
+      openScoreSubmit({ gameId, gameTitle, score, detail = '' }) {
+        this.pendingScore = { gameId, gameTitle, score: Math.round(Number(score) || 0), detail, saved: false };
+        document.getElementById('sub-game-title').textContent = gameTitle || '體感挑戰';
+        document.getElementById('sub-game-score').textContent = this.pendingScore.score.toLocaleString();
+        document.getElementById('sub-game-detail').textContent = detail || '';
+
+        const leader = HostEngine.leaderId ? HostEngine.players.get(HostEngine.leaderId) : null;
+        const nameInput = document.getElementById('sub-player-name');
+        if (nameInput) nameInput.value = leader ? leader.name : '體感高手';
+        const saveBtn = document.getElementById('btn-sub-save');
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = '✍️ 登榜';
+        }
+        document.getElementById('sub-save-status').textContent = '';
+        document.getElementById('score-submit-modal').classList.remove('hidden');
+
+        // 切換手機至「登榜／遙控」模式，讓玩家既可在手機輸入姓名送出，也可直接遙控點選大屏按鈕
+        HostEngine.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: 'LEADERBOARD_SUBMIT',
+          gameId,
+          gameTitle,
+          score: this.pendingScore.score,
+          detail,
+          hintText: '輸入姓名登入排行榜，或切換遙控器點選大屏按鈕！'
+        });
+        HostEngine.ensureCrosshairsVisibleForUI();
+      },
+
+      submitPendingScore(customName = null) {
+        if (!this.pendingScore || this.pendingScore.saved) return;
+        const input = document.getElementById('sub-player-name');
+        const chosenName = (customName !== null ? customName : (input ? input.value : '')).trim() || '體感高手';
+        if (input) input.value = chosenName;
+        this.addEntry({ ...this.pendingScore, name: chosenName });
+        this.pendingScore.saved = true;
+        const saveBtn = document.getElementById('btn-sub-save');
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = '✅ 已登榜';
+        }
+        const statusEl = document.getElementById('sub-save-status');
+        if (statusEl) statusEl.textContent = `✅ 「${chosenName}」已成功登入排行榜！`;
+      },
+
+      closeScoreSubmit() {
+        document.getElementById('score-submit-modal').classList.add('hidden');
+        this.pendingScore = null;
+      },
+
+      handleClearClick() {
+        const btn = document.getElementById('btn-lb-clear');
+        if (!this.clearArmed) {
+          this.clearArmed = true;
+          if (btn) btn.textContent = '⚠️ 再按一次確認清除';
+          clearTimeout(this.clearTimer);
+          this.clearTimer = setTimeout(() => {
+            this.clearArmed = false;
+            if (btn) btn.textContent = '🗑️ 清除此分類紀錄';
+          }, 3500);
+          return;
+        }
+        this.clearArmed = false;
+        if (btn) btn.textContent = '🗑️ 清除此分類紀錄';
+        if (this.activeFilter === 'all') {
+          this.saveAll([]);
+        } else {
+          const kept = this.loadAll().filter(r => r.gameId !== this.activeFilter);
+          this.saveAll(kept);
+        }
+        showToast('已清除排行榜紀錄', 'info');
+        this.renderModal();
+      }
+    };
+
+    /* =========================================================================
        5. 大屏主機引擎（HostEngine）
        ========================================================================= */
     const HostEngine = {
@@ -1179,9 +1532,12 @@
       peer: null,
       state: 'LOBBY', // 'LOBBY' | 'IN_GAME'
       activeGame: null,
+      waitingForControl: false,
+      gameIframeReady: false,
+      selectedControlType: null,
       leaderId: null,
       players: new Map(),
-      dwellTargetId: null,
+      dwellTargetEl: null,
       dwellStartTs: 0,
       DWELL_MS: 1200,
       dwellRaf: null,
@@ -1348,14 +1704,31 @@
 
         if (msg.type === 'PING') return;
 
+        if (msg.type === 'CONTROL_SELECTED') {
+          this.handlePlayerControlSelected(player, msg.controlType);
+          return;
+        }
+
+        if (msg.type === 'SUBMIT_SCORE_NAME') {
+          if (LeaderboardManager.pendingScore && !LeaderboardManager.pendingScore.saved) {
+            LeaderboardManager.submitPendingScore(msg.name || player.name);
+          } else if (!document.getElementById('range-result-modal').classList.contains('hidden')) {
+            const inp = document.getElementById('range-lb-name');
+            if (inp) inp.value = (msg.name || player.name).slice(0, 12);
+            const btn = document.getElementById('btn-range-lb-save');
+            if (btn && !btn.disabled) btn.click();
+          }
+          return;
+        }
+
         if (msg.type === 'SENSOR_FRAME') {
           if (msg.pointer) {
             player.nx = clamp(msg.pointer.nx, 0, 1);
             player.ny = clamp(msg.pointer.ny, 0, 1);
           }
-          if (this.state === 'LOBBY') {
+          if (this.shouldShowRemotePointer()) {
             this.updatePlayerCrosshair(player);
-          } else if (this.state === 'IN_GAME') {
+          } else if (this.state === 'IN_GAME' && !this.waitingForControl) {
             this.forwardToGameIframe('SENSOR_FRAME', msg);
           }
           return;
@@ -1369,20 +1742,61 @@
             } else if (TargetRangeGame.active) {
               TargetRangeGame.stopAndRestoreLobby();
               showToast(`P${player.seatIndex} ${player.name} 已結束打靶返回選單`, 'info');
+            } else if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) {
+              LeaderboardManager.close();
+            } else if (!document.getElementById('qr-modal').classList.contains('hidden')) {
+              document.getElementById('qr-modal').classList.add('hidden');
             }
             return;
           }
 
-          if (this.state === 'LOBBY') {
-            if (msg.action === 'SHAKE') {
+          if (this.shouldShowRemotePointer()) {
+            if (msg.action === 'SHAKE' && this.state === 'LOBBY' && !TargetRangeGame.active) {
               this.triggerLobbyAvatarCheer(player.playerId);
             } else if (msg.action === 'TRIGGER_DOWN') {
               this.firePlayerBlaster(player);
             }
-          } else if (this.state === 'IN_GAME') {
+          } else if (this.state === 'IN_GAME' && !this.waitingForControl) {
             this.forwardToGameIframe('ACTION', msg);
           }
         }
+      },
+
+      isAnyOverlayModalOpen() {
+        const ids = ['leaderboard-modal', 'score-submit-modal', 'qr-modal', 'range-result-modal'];
+        return ids.some(id => {
+          const el = document.getElementById(id);
+          return el && !el.classList.contains('hidden');
+        });
+      },
+
+      shouldShowRemotePointer() {
+        return this.state === 'LOBBY' || this.waitingForControl || this.isAnyOverlayModalOpen();
+      },
+
+      ensureCrosshairsVisibleForUI() {
+        this.players.forEach(p => this.updatePlayerCrosshair(p));
+      },
+
+      handlePlayerControlSelected(player, controlType) {
+        if (this.state !== 'IN_GAME' || !this.activeGame) return;
+        this.waitingForControl = false;
+        this.selectedControlType = controlType || 'TOUCH';
+        document.getElementById('control-wait-overlay').classList.add('hidden');
+
+        const labels = {
+          GYRO: '📱 陀螺儀體感',
+          GESTURE: '🖐️ AI 相機手勢',
+          TOUCH: '👆 觸控模式',
+          PC: '⌨️ 鍵盤 / 滑鼠'
+        };
+        document.getElementById('stage-mode-badge').textContent = `操控方式：${labels[this.selectedControlType] || this.selectedControlType}`;
+        if (!this.isAnyOverlayModalOpen()) this.hideAllCrosshairs();
+        showToast(`✅ ${player ? `P${player.seatIndex} ${player.name}` : '玩家'} 已啟用【${labels[this.selectedControlType] || this.selectedControlType}】，遊戲開始！`, 'success');
+        this.forwardToGameIframe('GAME_START', {
+          controlType: this.selectedControlType,
+          playerId: player ? player.playerId : null
+        });
       },
 
       registerPlayer(msg, conn, virtualClient) {
@@ -1428,7 +1842,9 @@
           this.leaderId = player.playerId;
         }
 
-        const currentMode = this.state === 'IN_GAME' && this.activeGame ? this.activeGame.controllerMode : 'LOBBY_POINTER';
+        const currentMode = this.state === 'IN_GAME' && this.activeGame
+          ? (this.waitingForControl ? 'SELECT_CONTROL' : this.activeGame.controllerMode)
+          : 'LOBBY_POINTER';
         this.sendToPlayer(player, {
           type: 'WELCOME',
           playerId: player.playerId,
@@ -1438,12 +1854,14 @@
           state: this.state,
           activeGame: this.activeGame ? this.activeGame.id : null,
           mode: currentMode,
+          targetMode: this.activeGame ? this.activeGame.controllerMode : 'LOBBY_POINTER',
+          controlOptions: this.activeGame ? (this.activeGame.controlOptions || []) : [],
           gameTitle: this.activeGame
             ? this.activeGame.title
             : (TargetRangeGame.active ? '🎯 20秒打靶挑戰中！' : '動感課堂射擊大廳'),
           hintText: this.activeGame
             ? this.activeGame.hintText
-            : '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！'
+            : '舉起光束槍瞄準遊戲卡匣或網頁按鈕開火！'
         });
 
         this.renderPlayersDock();
@@ -1578,9 +1996,31 @@
       hideAllCrosshairs() {
         const container = document.getElementById('multi-cursors-container');
         if (container) container.innerHTML = '';
-        this.dwellTargetId = null;
+        this.dwellTargetEl = null;
         this.dwellStartTs = 0;
-        document.querySelectorAll('.cartridge-card').forEach(c => c.classList.remove('laser-focused'));
+        document.querySelectorAll('.laser-focused').forEach(c => c.classList.remove('laser-focused'));
+        document.querySelectorAll('.remote-focused').forEach(c => c.classList.remove('remote-focused'));
+      },
+
+      findRemoteInteractiveTarget(x, y) {
+        const elUnder = document.elementFromPoint(x, y);
+        if (!elUnder) return null;
+        // 忽略右側虛擬手把模擬器內部的按鈕，避免自己點到自己
+        if (elUnder.closest('#virtual-sim-drawer')) return null;
+
+        const rangeTrigger = elUnder.closest('[data-shootable="range-trigger"]');
+        if (rangeTrigger) return rangeTrigger;
+
+        const card = elUnder.closest('.cartridge-card[data-game-id]');
+        if (card) return card;
+
+        const btn = elUnder.closest('button:not(:disabled), a[href], [data-remote-clickable]');
+        if (btn && !btn.classList.contains('range-target-btn')) return btn;
+
+        const input = elUnder.closest('input[type="text"]');
+        if (input) return input;
+
+        return null;
       },
 
       updatePlayerCrosshair(player) {
@@ -1597,44 +2037,73 @@
         el.style.transform = `translate3d(${player.smoothX}px, ${player.smoothY}px, 0)`;
 
         if (!TargetRangeGame.active && player.playerId === this.leaderId) {
-          const elUnder = document.elementFromPoint(player.smoothX, player.smoothY);
-          const card = elUnder ? elUnder.closest('.cartridge-card') : null;
-          const hoveredId = card ? (card.dataset.gameId || card.dataset.shootable) : null;
+          const hitEl = this.findRemoteInteractiveTarget(player.smoothX, player.smoothY);
 
-          document.querySelectorAll('.cartridge-card').forEach(c => {
-            const cid = c.dataset.gameId || c.dataset.shootable;
-            c.classList.toggle('laser-focused', cid === hoveredId);
+          document.querySelectorAll('.laser-focused').forEach(c => {
+            if (c !== hitEl) c.classList.remove('laser-focused');
+          });
+          document.querySelectorAll('.remote-focused').forEach(c => {
+            if (c !== hitEl) c.classList.remove('remote-focused');
           });
 
-          if (hoveredId !== this.dwellTargetId) {
-            this.dwellTargetId = hoveredId;
-            this.dwellStartTs = hoveredId ? performance.now() : 0;
-            if (hoveredId) SoundFX.play('hover');
+          if (hitEl) {
+            if (hitEl.classList.contains('cartridge-card')) {
+              hitEl.classList.add('laser-focused');
+            } else {
+              hitEl.classList.add('remote-focused');
+            }
+          }
+
+          if (hitEl !== this.dwellTargetEl) {
+            this.dwellTargetEl = hitEl;
+            this.dwellStartTs = (hitEl && hitEl.tagName !== 'INPUT') ? performance.now() : 0;
+            if (hitEl) SoundFX.play('hover');
           }
         }
+      },
+
+      activateRemoteTarget(targetEl, x, y, player) {
+        if (!targetEl) return;
+        if (targetEl.matches('[data-shootable="range-trigger"]')) {
+          FXEngine.spawnHitBurst(x, y, 'GO! 20s', '#EF4444', true);
+          TargetRangeGame.start();
+          return;
+        }
+        if (targetEl.matches('.cartridge-card[data-game-id]')) {
+          const gameId = targetEl.dataset.gameId;
+          FXEngine.spawnHitBurst(x, y, 'LAUNCH!', player ? player.color : '#FF6B4A', true);
+          setTimeout(() => this.launchGame(gameId), 150);
+          return;
+        }
+        if (targetEl.tagName === 'INPUT') {
+          targetEl.focus();
+          return;
+        }
+        // 一般按鈕或連結：直接觸發點擊，讓手機可完整控制所有網頁內容！
+        FXEngine.spawnHitBurst(x, y, 'CLICK!', player ? player.color : '#2B8CEE', false);
+        targetEl.click();
       },
 
       startDwellLoop() {
         const circumference = 188.5;
         const tick = () => {
-          if (this.state === 'LOBBY' && !TargetRangeGame.active && this.leaderId) {
+          if (this.shouldShowRemotePointer() && !TargetRangeGame.active && this.leaderId) {
             const leaderEl = document.getElementById(`crosshair-${this.leaderId}`);
             const ring = leaderEl ? leaderEl.querySelector('.crosshair-dwell-ring') : null;
             if (ring) {
-              if (this.dwellTargetId && this.dwellStartTs > 0) {
+              if (this.dwellTargetEl && this.dwellStartTs > 0 && document.body.contains(this.dwellTargetEl)) {
                 const elapsed = performance.now() - this.dwellStartTs;
                 const progress = clamp(elapsed / this.DWELL_MS, 0, 1);
                 ring.setAttribute('stroke-dashoffset', String(circumference * (1 - progress)));
                 if (progress >= 1) {
-                  const targetKey = this.dwellTargetId;
-                  this.dwellTargetId = null;
+                  const targetEl = this.dwellTargetEl;
+                  const leader = this.players.get(this.leaderId);
+                  this.dwellTargetEl = null;
                   this.dwellStartTs = 0;
                   ring.setAttribute('stroke-dashoffset', String(circumference));
-                  if (targetKey === 'range-trigger') {
-                    TargetRangeGame.start();
-                  } else {
-                    this.launchGame(targetKey);
-                  }
+                  const rx = leader ? leader.smoothX : window.innerWidth * 0.5;
+                  const ry = leader ? leader.smoothY : window.innerHeight * 0.5;
+                  this.activateRemoteTarget(targetEl, rx, ry, leader);
                 }
               } else {
                 ring.setAttribute('stroke-dashoffset', String(circumference));
@@ -1655,25 +2124,23 @@
         this.triggerStageRecoil();
 
         if (TargetRangeGame.active) {
+          // 在 20 秒打靶進行中，若準心指著「結束打靶」或任何按鈕，優先觸發按鈕！
+          const elUnder = document.elementFromPoint(x, y);
+          const ctrlBtn = elUnder && !elUnder.closest('#virtual-sim-drawer')
+            ? elUnder.closest('button:not(.range-target-btn):not(:disabled)')
+            : null;
+          if (ctrlBtn) {
+            FXEngine.spawnHitBurst(x, y, 'CLICK!', player.color, false);
+            ctrlBtn.click();
+            return;
+          }
           TargetRangeGame.handleShotAt(x, y, player);
           return;
         }
 
-        const elUnder = document.elementFromPoint(x, y);
-        if (!elUnder) return;
-
-        const rangeBtn = elUnder.closest('[data-shootable="range-trigger"]');
-        if (rangeBtn) {
-          FXEngine.spawnHitBurst(x, y, 'GO! 20s', '#EF4444', true);
-          TargetRangeGame.start();
-          return;
-        }
-
-        const card = elUnder.closest('.cartridge-card[data-game-id]');
-        if (card) {
-          const gameId = card.dataset.gameId;
-          FXEngine.spawnHitBurst(x, y, 'LAUNCH!', player.color, true);
-          setTimeout(() => this.launchGame(gameId), 150);
+        const targetEl = this.findRemoteInteractiveTarget(x, y);
+        if (targetEl) {
+          this.activateRemoteTarget(targetEl, x, y, player);
         }
       },
 
@@ -1685,53 +2152,88 @@
         main.classList.add('stage-recoil');
       },
 
-      /* 一碼通關：掛載子遊戲 iframe 並廣播全場手把無縫變形 */
+      /* 一碼通關：掛載子遊戲 iframe；若有手機連線則先讓玩家於手機選擇控制方式再開始 */
       launchGame(gameId) {
         const game = GAMES_REGISTRY.find(g => g.id === gameId);
         if (!game) return;
         if (TargetRangeGame.active) TargetRangeGame.stopAndRestoreLobby();
+        LeaderboardManager.close();
+        LeaderboardManager.closeScoreSubmit();
 
         this.state = 'IN_GAME';
         this.activeGame = game;
-        this.hideAllCrosshairs();
+        this.gameIframeReady = false;
+        this.selectedControlType = null;
+        this.waitingForControl = this.players.size > 0;
         SoundFX.play('launch');
 
         document.getElementById('stage-game-emoji').textContent = game.emoji || '🎮';
         document.getElementById('stage-game-title').textContent = game.title;
-        document.getElementById('stage-mode-badge').textContent = `手把已變形：${getModeLabel(game.controllerMode)}`;
+        document.getElementById('stage-mode-badge').textContent = this.waitingForControl
+          ? '⏳ 等待手機選擇控制方式'
+          : '⌨️ 單機鍵盤 / 滑鼠模式';
         document.getElementById('game-stage-overlay').classList.remove('hidden');
+
+        // 顯示或隱藏「等待手機選控」遮罩
+        const waitOverlay = document.getElementById('control-wait-overlay');
+        if (this.waitingForControl) {
+          document.getElementById('wait-game-emoji').textContent = game.emoji || '🎮';
+          document.getElementById('wait-game-title').textContent = `${game.title} · 請選擇控制方式`;
+          const previewEl = document.getElementById('wait-options-preview');
+          if (previewEl) {
+            previewEl.innerHTML = (game.controlOptions || []).map(opt => `
+              <span class="px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-black text-slate-700">${opt.icon} ${opt.title}</span>
+            `).join('');
+          }
+          waitOverlay.classList.remove('hidden');
+          this.ensureCrosshairsVisibleForUI();
+        } else {
+          waitOverlay.classList.add('hidden');
+          this.hideAllCrosshairs();
+        }
 
         const mask = document.getElementById('game-loading-mask');
         if (mask) mask.classList.remove('hidden');
         clearTimeout(this.loadingTimeout);
         this.loadingTimeout = setTimeout(() => {
           if (mask) mask.classList.add('hidden');
+          if (!this.waitingForControl && !this.gameIframeReady) {
+            this.forwardToGameIframe('GAME_START', { controlType: 'PC', playerId: null });
+          }
         }, 1600);
 
         const iframe = document.getElementById('game-iframe');
         iframe.removeAttribute('srcdoc');
         iframe.src = game.url;
 
-        this.broadcastToAll({
-          type: 'SWITCH_CONTROLLER',
-          mode: game.controllerMode,
-          gameId: game.id,
-          gameTitle: game.title,
-          hintText: game.hintText
-        });
+        if (this.waitingForControl) {
+          this.broadcastToAll({
+            type: 'SWITCH_CONTROLLER',
+            mode: 'SELECT_CONTROL',
+            targetMode: game.controllerMode,
+            controlOptions: game.controlOptions || [],
+            gameId: game.id,
+            gameTitle: game.title,
+            hintText: game.hintText
+          });
+        }
       },
 
       exitGameToLobby() {
         if (this.state !== 'IN_GAME') return;
         this.state = 'LOBBY';
         this.activeGame = null;
+        this.waitingForControl = false;
+        this.selectedControlType = null;
         clearTimeout(this.loadingTimeout);
+        LeaderboardManager.closeScoreSubmit();
         SoundFX.play('exit');
 
         const iframe = document.getElementById('game-iframe');
         iframe.removeAttribute('srcdoc');
         iframe.src = 'about:blank';
         document.getElementById('game-stage-overlay').classList.add('hidden');
+        document.getElementById('control-wait-overlay').classList.add('hidden');
         const mask = document.getElementById('game-loading-mask');
         if (mask) mask.classList.add('hidden');
 
@@ -1740,7 +2242,7 @@
           mode: 'LOBBY_POINTER',
           gameId: null,
           gameTitle: '動感課堂射擊大廳',
-          hintText: '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！'
+          hintText: '舉起光束槍瞄準遊戲卡匣或網頁按鈕開火！'
         });
 
         this.players.forEach(p => this.updatePlayerCrosshair(p));
@@ -1829,6 +2331,61 @@
         document.getElementById('btn-stop-range').addEventListener('click', () => TargetRangeGame.stopAndRestoreLobby());
         document.getElementById('btn-range-replay').addEventListener('click', () => TargetRangeGame.start());
         document.getElementById('btn-range-back-lobby').addEventListener('click', () => TargetRangeGame.stopAndRestoreLobby());
+        document.getElementById('btn-range-view-lb').addEventListener('click', () => LeaderboardManager.open('range-20s'));
+        document.getElementById('btn-range-lb-save').addEventListener('click', () => {
+          const inp = document.getElementById('range-lb-name');
+          const btn = document.getElementById('btn-range-lb-save');
+          const st = document.getElementById('range-lb-status');
+          const name = (inp ? inp.value : '').trim() || '神射手';
+          LeaderboardManager.addEntry({
+            gameId: 'range-20s',
+            gameTitle: '20秒打靶挑戰',
+            name,
+            score: TargetRangeGame.score,
+            detail: `命中 ${TargetRangeGame.hits} 靶 · 最高連擊 x${TargetRangeGame.maxCombo}`
+          });
+          if (btn) { btn.disabled = true; btn.textContent = '✅ 已登榜'; }
+          if (st) st.textContent = `已登錄：${name}`;
+        });
+
+        // 排行榜彈窗與成績登錄彈窗事件
+        document.getElementById('btn-open-leaderboard').addEventListener('click', () => LeaderboardManager.open('all'));
+        document.getElementById('btn-close-leaderboard').addEventListener('click', () => LeaderboardManager.close());
+        document.getElementById('btn-lb-done').addEventListener('click', () => LeaderboardManager.close());
+        document.getElementById('btn-lb-clear').addEventListener('click', () => LeaderboardManager.handleClearClick());
+        document.getElementById('leaderboard-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'leaderboard-modal') LeaderboardManager.close();
+        });
+
+        document.getElementById('btn-sub-save').addEventListener('click', () => LeaderboardManager.submitPendingScore());
+        document.getElementById('btn-sub-view-lb').addEventListener('click', () => {
+          const gid = LeaderboardManager.pendingScore ? LeaderboardManager.pendingScore.gameId : 'all';
+          LeaderboardManager.open(gid);
+        });
+        document.getElementById('btn-sub-replay').addEventListener('click', () => {
+          const gid = this.activeGame ? this.activeGame.id : null;
+          LeaderboardManager.closeScoreSubmit();
+          if (gid) this.launchGame(gid);
+        });
+        document.getElementById('btn-sub-exit').addEventListener('click', () => {
+          LeaderboardManager.closeScoreSubmit();
+          this.exitGameToLobby();
+        });
+
+        // 等待手機選控遮罩上的略過與返回按鈕
+        document.getElementById('btn-skip-control-wait').addEventListener('click', () => {
+          this.handlePlayerControlSelected(null, 'PC');
+          if (this.activeGame) {
+            this.broadcastToAll({
+              type: 'SWITCH_CONTROLLER',
+              mode: this.activeGame.controllerMode,
+              gameId: this.activeGame.id,
+              gameTitle: this.activeGame.title,
+              hintText: this.activeGame.hintText
+            });
+          }
+        });
+        document.getElementById('btn-wait-exit-lobby').addEventListener('click', () => this.exitGameToLobby());
 
         document.getElementById('btn-sound-toggle').addEventListener('click', () => {
           SoundFX.enabled = !SoundFX.enabled;
@@ -1836,15 +2393,20 @@
           showToast(SoundFX.enabled ? '已開啟主機音效' : '已靜音', 'info');
         });
 
-        // 接收子遊戲 iframe 傳回的事件（GAME_READY / REQUEST_HAPTIC / EXIT_TO_LOBBY）
+        // 接收子遊戲 iframe 傳回的事件（GAME_READY / REQUEST_HAPTIC / REPORT_SCORE / EXIT_TO_LOBBY）
         window.addEventListener('message', (e) => {
           const d = e.data;
           if (!d || d.source !== 'MOTION_GAME') return;
           if (d.event === 'GAME_READY') {
+            this.gameIframeReady = true;
             clearTimeout(this.loadingTimeout);
             const mask = document.getElementById('game-loading-mask');
             if (mask) mask.classList.add('hidden');
             this.syncPlayersToIframe();
+            // 若無需等待手機選控（例如單機無手機連線），立即啟動遊戲
+            if (!this.waitingForControl) {
+              this.forwardToGameIframe('GAME_START', { controlType: this.selectedControlType || 'PC', playerId: null });
+            }
           } else if (d.event === 'REQUEST_HAPTIC') {
             const { playerId, pattern } = d.payload || {};
             if (playerId && this.players.has(playerId)) {
@@ -1852,16 +2414,29 @@
             } else if (!playerId) {
               this.broadcastToAll({ type: 'HAPTIC', pattern: pattern || [35] });
             }
+          } else if (d.event === 'REPORT_SCORE') {
+            const p = d.payload || {};
+            LeaderboardManager.openScoreSubmit({
+              gameId: p.gameId || (this.activeGame ? this.activeGame.id : 'unknown'),
+              gameTitle: p.gameTitle || (this.activeGame ? this.activeGame.title : '體感挑戰'),
+              score: p.score || 0,
+              detail: p.detail || ''
+            });
           } else if (d.event === 'EXIT_TO_LOBBY') {
             this.exitGameToLobby();
           }
         });
 
-        // 控場快捷鍵：ESC 返廳、Q 開關 QR、D 開關虛擬手把
+        // 控場快捷鍵：ESC 返廳、Q 開關 QR、D 開關虛擬手把、L 開關排行榜
         window.addEventListener('keydown', (e) => {
           if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
           if (e.key === 'Escape') {
-            if (!qrModal.classList.contains('hidden')) {
+            if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) {
+              LeaderboardManager.close();
+            } else if (!document.getElementById('score-submit-modal').classList.contains('hidden')) {
+              LeaderboardManager.closeScoreSubmit();
+              this.exitGameToLobby();
+            } else if (!qrModal.classList.contains('hidden')) {
               toggleQR(false);
             } else if (TargetRangeGame.active || !document.getElementById('range-result-modal').classList.contains('hidden')) {
               TargetRangeGame.stopAndRestoreLobby();
@@ -1872,6 +2447,12 @@
             toggleQR();
           } else if (e.key.toLowerCase() === 'd') {
             VirtualSimulator.toggle();
+          } else if (e.key.toLowerCase() === 'l') {
+            if (document.getElementById('leaderboard-modal').classList.contains('hidden')) {
+              LeaderboardManager.open('all');
+            } else {
+              LeaderboardManager.close();
+            }
           }
         });
       }
@@ -1909,8 +2490,13 @@
         this.connected = false;
         this.hasStarted = false;
         this.mode = 'LOBBY_POINTER';
+        this.targetMode = 'AIM_TRIGGER';
+        this.activeGameId = null;
+        this.controlOptions = [];
+        this.selectedControlType = null;
+        this.scorePayload = null;
         this.gameTitle = '動感課堂射擊大廳';
-        this.hintText = '舉起光束槍瞄準遊戲卡匣或紅白靶牌開火！';
+        this.hintText = '舉起光束槍瞄準遊戲卡匣或網頁按鈕開火！';
 
         this.peer = null;
         this.conn = null;
@@ -1924,6 +2510,15 @@
         this.lastSendTs = 0;
         this.lastShakeTs = 0;
         this.homeHoldTimer = null;
+
+        // AI 相機手勢狀態（MediaPipe Hands 按需載入）
+        this.gestureStream = null;
+        this.gestureRaf = null;
+        this.gestureHands = null;
+        this.gestureActive = false;
+        this.gestureFistDown = false;
+        this.gestureLastX = 0.5;
+        this.gestureLastSwipeTs = 0;
 
         if (!isVirtual) {
           document.addEventListener('visibilitychange', () => {
@@ -2146,21 +2741,52 @@
       handleHostMessage(msg) {
         if (!msg || !msg.type) return;
         if (msg.type === 'WELCOME') {
+          this.stopGestureCamera();
           this.seatIndex = msg.seatIndex;
           this.preferredSeat = msg.seatIndex;
           if (!this.isVirtual) sessionStorage.setItem('mc_seat', String(msg.seatIndex));
           this.color = msg.color;
           this.mode = msg.mode || 'LOBBY_POINTER';
+          this.targetMode = msg.targetMode || 'AIM_TRIGGER';
+          this.activeGameId = msg.activeGame || null;
+          this.controlOptions = Array.isArray(msg.controlOptions) ? msg.controlOptions : [];
           this.gameTitle = msg.gameTitle || '動感課堂射擊大廳';
           this.hintText = msg.hintText || '';
           this.renderActiveController();
         } else if (msg.type === 'SWITCH_CONTROLLER') {
+          if (msg.mode !== 'GESTURE_CAM') this.stopGestureCamera();
           this.mode = msg.mode || 'LOBBY_POINTER';
+          if (msg.targetMode) this.targetMode = msg.targetMode;
+          if (Array.isArray(msg.controlOptions)) this.controlOptions = msg.controlOptions;
+          this.activeGameId = msg.gameId || null;
+          if (msg.mode === 'LOBBY_POINTER') {
+            this.controlOptions = [];
+            this.selectedControlType = null;
+          }
+          if (msg.mode === 'LEADERBOARD_SUBMIT') {
+            this.scorePayload = { score: msg.score || 0, detail: msg.detail || '' };
+          }
           this.gameTitle = msg.gameTitle || '動感課堂射擊大廳';
           this.hintText = msg.hintText || '';
           this.renderActiveController();
         } else if (msg.type === 'HAPTIC') {
           this.triggerLocalFeedback(msg.pattern || [35]);
+        }
+      }
+
+      stopGestureCamera() {
+        this.gestureActive = false;
+        if (this.gestureRaf) {
+          cancelAnimationFrame(this.gestureRaf);
+          this.gestureRaf = null;
+        }
+        if (this.gestureStream) {
+          this.gestureStream.getTracks().forEach(t => t.stop());
+          this.gestureStream = null;
+        }
+        if (this.gestureFistDown) {
+          this.gestureFistDown = false;
+          this.sendAction('TRIGGER_UP');
         }
       }
 
@@ -2191,10 +2817,15 @@
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" class="ctrl-recenter-btn px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black btn-tactile" title="對準大屏置中校正">
+                ${this.controlOptions.length > 1 && this.mode !== 'SELECT_CONTROL' && this.mode !== 'LOBBY_POINTER' && this.mode !== 'LEADERBOARD_SUBMIT' ? `
+                  <button type="button" class="ctrl-switch-mode-btn px-2 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-skyplay border border-sky-200 text-[10px] font-black btn-tactile" title="切換控制方式">
+                    🎛️ 換控
+                  </button>
+                ` : ''}
+                <button type="button" class="ctrl-recenter-btn px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-black btn-tactile" title="對準大屏置中校正">
                   🎯 校正
                 </button>
-                <button type="button" class="ctrl-home-btn px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-black btn-tactile" title="長按返回大廳">
+                <button type="button" class="ctrl-home-btn px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-black btn-tactile" title="長按返回大廳">
                   🏠 返廳
                 </button>
               </div>
@@ -2204,6 +2835,15 @@
             <div class="ctrl-mode-body flex-1 min-h-0 p-3.5 flex flex-col gap-3 overflow-hidden"></div>
           </div>
         `;
+
+        const switchBtn = this.mountEl.querySelector('.ctrl-switch-mode-btn');
+        if (switchBtn) {
+          switchBtn.addEventListener('click', () => {
+            this.stopGestureCamera();
+            this.mode = 'SELECT_CONTROL';
+            this.renderActiveController();
+          });
+        }
 
         // 置中校正按鈕
         this.mountEl.querySelector('.ctrl-recenter-btn').addEventListener('click', () => {
@@ -2241,6 +2881,147 @@
       renderModeBody() {
         const body = this.mountEl.querySelector('.ctrl-mode-body');
         if (!body) return;
+
+        // 0A. 進入遊戲前：讓玩家在手機選擇本局控制方式（陀螺儀 / AI 手勢 / 觸控）
+        if (this.mode === 'SELECT_CONTROL') {
+          const opts = this.controlOptions.length ? this.controlOptions : [
+            { id: 'GYRO', icon: '📱', title: '陀螺儀體感', desc: '傾斜手機控制・按鍵互動' },
+            { id: 'TOUCH', icon: '👆', title: '觸控板模式', desc: '滑動觸控盤控制方向' }
+          ];
+          body.innerHTML = `
+            <div class="text-center space-y-1 shrink-0">
+              <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-skyplay text-[10px] font-black">
+                STEP 1 · 選擇操控方式
+              </div>
+              <div class="text-sm font-black text-ink">請選擇【${this.gameTitle}】的控制方式</div>
+              <div class="text-[11px] font-semibold text-slate-500">選定後立即同步開始遊戲</div>
+            </div>
+            <div class="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+              ${opts.map(opt => `
+                <button type="button" data-control-choice="${opt.id}" class="ctrl-choice-btn w-full text-left p-3.5 rounded-2xl bg-white hover:bg-sky-50 border-2 border-slate-200 hover:border-skyplay shadow-sm transition btn-tactile flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">${opt.icon}</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-black text-ink">${opt.title}</div>
+                    <div class="text-[11px] font-semibold text-slate-500 leading-snug mt-0.5">${opt.desc}</div>
+                  </div>
+                  <span class="text-skyplay font-black text-lg">›</span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+
+          body.querySelectorAll('.ctrl-choice-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const choice = btn.dataset.controlChoice;
+              this.selectedControlType = choice;
+              this.triggerLocalFeedback([30]);
+              if (choice === 'GESTURE') {
+                this.useGyro = false;
+                this.mode = 'GESTURE_CAM';
+                this.renderActiveController();
+              } else {
+                this.useGyro = (choice === 'GYRO');
+                this.baseAlpha = null;
+                this.baseBeta = null;
+                this.mode = this.targetMode || 'AIM_TRIGGER';
+                this.sendToHost({
+                  type: 'CONTROL_SELECTED',
+                  playerId: this.playerId,
+                  gameId: this.activeGameId,
+                  controlType: choice
+                });
+                this.renderActiveController();
+              }
+            });
+          });
+          return;
+        }
+
+        // 0B. AI 相機手勢控制模式（MediaPipe Hands 21 節點骨架 + 虛擬手勢備援）
+        if (this.mode === 'GESTURE_CAM') {
+          body.innerHTML = `
+            <div class="flex items-center justify-between text-[11px] font-extrabold shrink-0">
+              <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">🖐️ AI 手勢控制</span>
+              <span class="ctrl-gesture-status text-slate-500">啟動中...</span>
+            </div>
+            <div class="relative flex-1 rounded-3xl bg-white border-2 border-emerald-300 shadow-inner overflow-hidden flex items-center justify-center touch-none">
+              <video class="ctrl-gesture-video hidden" playsinline muted></video>
+              <canvas class="ctrl-gesture-canvas w-full h-full object-contain"></canvas>
+              <div class="ctrl-gesture-fallback hidden absolute inset-0 bg-gradient-to-b from-slate-900 to-emerald-950 flex flex-col items-center justify-center p-4 text-center cursor-crosshair touch-none">
+                <div class="text-3xl mb-1 pointer-events-none">🖐️</div>
+                <div class="text-xs font-black text-emerald-300 pointer-events-none">虛擬手勢感應區（無相機時自動啟用）</div>
+                <div class="text-[10px] font-semibold text-emerald-100/80 mt-1 pointer-events-none">滑動＝張掌移動・按住下方鍵＝握拳觸發</div>
+                <div class="ctrl-pad-dot absolute w-8 h-8 rounded-full border-[3px] border-white shadow-lg pointer-events-none -translate-x-1/2 -translate-y-1/2"
+                  style="left:${this.pointer.nx * 100}%; top:${this.pointer.ny * 100}%; background:#10B981; box-shadow:0 0 18px #10B981"></div>
+              </div>
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button type="button" class="ctrl-gesture-fist flex-1 py-3 rounded-2xl bg-emerald-600 text-white font-black text-xs shadow btn-tactile">
+                ✊ 握拳 / 觸發動作
+              </button>
+              <button type="button" class="ctrl-gesture-swipe px-4 py-3 rounded-2xl bg-amber-100 text-amber-800 font-black text-xs btn-tactile">
+                👋 揮手
+              </button>
+            </div>
+          `;
+
+          const fistBtn = body.querySelector('.ctrl-gesture-fist');
+          fistBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            this.sendAction('TRIGGER_DOWN');
+            this.triggerLocalFeedback([30]);
+          });
+          fistBtn.addEventListener('pointerup', () => this.sendAction('TRIGGER_UP'));
+          fistBtn.addEventListener('pointercancel', () => this.sendAction('TRIGGER_UP'));
+          body.querySelector('.ctrl-gesture-swipe').addEventListener('click', () => {
+            this.sendAction('SHAKE');
+            this.triggerLocalFeedback([25]);
+          });
+
+          this.startGestureCamera(body);
+          return;
+        }
+
+        // 0C. 挑戰完成：於手機輸入姓名登入排行榜，或切換回遙控器點選大屏按鈕
+        if (this.mode === 'LEADERBOARD_SUBMIT') {
+          const sc = this.scorePayload ? this.scorePayload.score : 0;
+          body.innerHTML = `
+            <div class="my-auto space-y-4 text-center">
+              <div class="text-4xl">🏆</div>
+              <div>
+                <div class="text-xs font-black text-amber-600">${this.gameTitle}</div>
+                <div class="text-3xl font-black text-coral tabular-nums mt-0.5">${sc.toLocaleString()} 分</div>
+              </div>
+              <div class="text-left space-y-1.5">
+                <label class="block text-[11px] font-black text-slate-500 ml-1">輸入姓名登入大屏排行榜</label>
+                <input type="text" maxlength="12" value="${this.name}" class="ctrl-lb-input w-full px-4 py-3 rounded-2xl bg-white border-2 border-amber-300 text-center font-black text-ink text-sm focus:outline-none focus:border-coral" />
+              </div>
+              <button type="button" class="ctrl-lb-submit w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-coral text-white font-black text-sm shadow-lg btn-tactile">
+                ✍️ 送出姓名登入排行榜
+              </button>
+              <button type="button" class="ctrl-lb-remote w-full py-3 rounded-2xl bg-white border-2 border-slate-200 text-ink font-black text-xs btn-tactile">
+                🔫 切換為大屏遙控器（點選再玩 / 返回）
+              </button>
+            </div>
+          `;
+          const inp = body.querySelector('.ctrl-lb-input');
+          const subBtn = body.querySelector('.ctrl-lb-submit');
+          subBtn.addEventListener('click', () => {
+            const finalName = (inp.value || this.name).trim().slice(0, 12) || '體感高手';
+            this.name = finalName;
+            if (!this.isVirtual) sessionStorage.setItem('mc_name', finalName);
+            this.sendToHost({ type: 'SUBMIT_SCORE_NAME', playerId: this.playerId, name: finalName });
+            subBtn.disabled = true;
+            subBtn.textContent = '✅ 已送出登榜！';
+            this.triggerLocalFeedback([40, 25, 60]);
+          });
+          body.querySelector('.ctrl-lb-remote').addEventListener('click', () => {
+            this.mode = 'LOBBY_POINTER';
+            this.hintText = '遙控點選大屏上的「再玩一次 / 排行榜 / 回大廳」！';
+            this.renderActiveController();
+          });
+          return;
+        }
 
         // 1. 大廳光束槍（LOBBY_POINTER） / 2. 射擊與互動板機（AIM_TRIGGER）
         if (this.mode === 'LOBBY_POINTER' || this.mode === 'AIM_TRIGGER') {
@@ -2447,6 +3228,159 @@
         });
         padEl.addEventListener('pointerup', () => { dragging = false; });
         padEl.addEventListener('pointercancel', () => { dragging = false; });
+      }
+
+      loadMediaPipeHandsScript() {
+        if (window.Hands) return Promise.resolve();
+        if (window._mpHandsLoadingPromise) return window._mpHandsLoadingPromise;
+        window._mpHandsLoadingPromise = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js';
+          s.crossOrigin = 'anonymous';
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error('MediaPipe Hands CDN load failed'));
+          document.head.appendChild(s);
+        });
+        return window._mpHandsLoadingPromise;
+      }
+
+      async startGestureCamera(bodyEl) {
+        const statusEl = bodyEl.querySelector('.ctrl-gesture-status');
+        const videoEl = bodyEl.querySelector('.ctrl-gesture-video');
+        const canvasEl = bodyEl.querySelector('.ctrl-gesture-canvas');
+        const fallbackEl = bodyEl.querySelector('.ctrl-gesture-fallback');
+        const ctx = canvasEl ? canvasEl.getContext('2d') : null;
+
+        const activateVirtualFallback = (reasonText) => {
+          if (statusEl) statusEl.textContent = reasonText;
+          if (fallbackEl) {
+            fallbackEl.classList.remove('hidden');
+            this.bindTouchpad(fallbackEl, fallbackEl.querySelector('.ctrl-pad-dot'));
+          }
+          this.sendToHost({
+            type: 'CONTROL_SELECTED',
+            playerId: this.playerId,
+            gameId: this.activeGameId,
+            controlType: 'GESTURE'
+          });
+        };
+
+        // 單機虛擬模擬器或不支援相機時，直接啟用虛擬手勢感應區並通知開局
+        if (this.isVirtual || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          activateVirtualFallback('虛擬手勢就緒');
+          return;
+        }
+
+        try {
+          if (statusEl) statusEl.textContent = '開啟前鏡頭...';
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: 320, height: 240 },
+            audio: false
+          });
+          this.gestureStream = stream;
+          videoEl.srcObject = stream;
+          await videoEl.play();
+
+          if (statusEl) statusEl.textContent = '載入 AI 手勢模型...';
+          await this.loadMediaPipeHandsScript();
+
+          if (!this.gestureHands) {
+            this.gestureHands = new window.Hands({
+              locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            this.gestureHands.setOptions({
+              maxNumHands: 1,
+              modelComplexity: 0,
+              minDetectionConfidence: 0.6,
+              minTrackingConfidence: 0.55
+            });
+          }
+
+          canvasEl.width = 320;
+          canvasEl.height = 240;
+          this.gestureActive = true;
+
+          this.gestureHands.onResults((results) => {
+            if (!this.gestureActive || !ctx) return;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+
+            const lms = results.multiHandLandmarks && results.multiHandLandmarks[0];
+            if (!lms) {
+              if (statusEl) statusEl.textContent = '請將手掌放入鏡頭前';
+              if (this.gestureFistDown) {
+                this.gestureFistDown = false;
+                this.sendAction('TRIGGER_UP');
+              }
+              return;
+            }
+
+            // 繪製白底 21 節點手部骨架（鏡像反轉）
+            ctx.fillStyle = '#0284C7';
+            lms.forEach((pt) => {
+              const px = (1 - pt.x) * canvasEl.width;
+              const py = pt.y * canvasEl.height;
+              ctx.beginPath();
+              ctx.arc(px, py, 4, 0, Math.PI * 2);
+              ctx.fill();
+            });
+
+            const palm = lms[9];
+            const nx = clamp(1 - palm.x, 0, 1);
+            const ny = clamp(palm.y, 0, 1);
+            this.pointer.nx += (nx - this.pointer.nx) * 0.35;
+            this.pointer.ny += (ny - this.pointer.ny) * 0.35;
+            this.emitSensorThrottled({ alpha: 0, beta: 0, gamma: 0 });
+
+            // 偵測握拳（4 根指尖皆收向手腕）
+            const wrist = lms[0];
+            const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+            const curled = [8, 12, 16, 20].filter((tipIdx, i) => {
+              const mcpIdx = [5, 9, 13, 17][i];
+              return dist(lms[tipIdx], wrist) < dist(lms[mcpIdx], wrist) * 1.15;
+            }).length;
+            const isFist = curled >= 3;
+
+            if (isFist && !this.gestureFistDown) {
+              this.gestureFistDown = true;
+              this.sendAction('TRIGGER_DOWN');
+              this.triggerLocalFeedback([25]);
+            } else if (!isFist && this.gestureFistDown) {
+              this.gestureFistDown = false;
+              this.sendAction('TRIGGER_UP');
+            }
+
+            // 偵測快速橫掃揮手
+            const now = Date.now();
+            if (Math.abs(nx - this.gestureLastX) > 0.16 && now - this.gestureLastSwipeTs > 600) {
+              this.gestureLastSwipeTs = now;
+              this.sendAction('SHAKE');
+            }
+            this.gestureLastX = nx;
+
+            if (statusEl) statusEl.textContent = isFist ? '✊ 握拳觸發中' : '🖐️ 張掌追蹤中';
+          });
+
+          // 通知主機手勢端已準備完成，雙端同步開始遊戲！
+          if (statusEl) statusEl.textContent = '✅ AI 手勢就緒';
+          this.sendToHost({
+            type: 'CONTROL_SELECTED',
+            playerId: this.playerId,
+            gameId: this.activeGameId,
+            controlType: 'GESTURE'
+          });
+
+          const pump = async () => {
+            if (!this.gestureActive) return;
+            if (videoEl.readyState >= 2) {
+              try { await this.gestureHands.send({ image: videoEl }); } catch (_) {}
+            }
+            this.gestureRaf = requestAnimationFrame(pump);
+          };
+          this.gestureRaf = requestAnimationFrame(pump);
+        } catch (err) {
+          activateVirtualFallback('未授權相機・已切虛擬手勢');
+        }
       }
     }
 
