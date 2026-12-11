@@ -2201,26 +2201,35 @@
       initMobileController(urlRoomParam.trim());
     } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
       initHostQR();
-      let grabReleaseTimer = null;
+      let crew = [];
       window.MotionBridge.init({
         onGameStart() {
           if (!gameRunning) startGame();
         },
+        onPlayers(players) {
+          crew = players;
+        },
         onSensor(msg) {
-          if (!msg || !msg.pointer) return;
-          handlePhonePacket({ type: 'helm', angle: (msg.pointer.ny - 0.5) * 76 });
-          handlePhonePacket({ type: 'claw', nx: msg.pointer.nx, ny: msg.pointer.ny });
+          if (!msg?.pointer) return;
+          const seat = crew.findIndex(player => player.playerId === msg.playerId);
+          if (seat === 0) handlePhonePacket({ type: 'helm', angle: (msg.pointer.ny - 0.5) * 76 });
+          if (seat === (crew.length === 1 ? 0 : 1)) {
+            handlePhonePacket({ type: 'claw', nx: msg.pointer.nx, ny: msg.pointer.ny });
+          }
         },
         onAction(msg) {
           if (!msg) return;
-          if (msg.action === 'TRIGGER_DOWN') {
-            if (!gameRunning) startGame();
-            handlePhonePacket({ type: 'claw', grabbing: true });
-            clearTimeout(grabReleaseTimer);
-            grabReleaseTimer = setTimeout(() => {
+          const seat = crew.findIndex(player => player.playerId === msg.playerId);
+          if (seat === (crew.length === 1 ? 0 : 1)) {
+            if (msg.action === 'TRIGGER_DOWN') {
+              if (!gameRunning) startGame();
+              handlePhonePacket({ type: 'claw', grabbing: true });
+            } else if (msg.action === 'TRIGGER_UP') {
               handlePhonePacket({ type: 'claw', grabbing: false });
-            }, 450);
-          } else if (msg.action === 'BTN_A') {
+            }
+          }
+          if (seat !== (crew.length < 3 ? 0 : 2)) return;
+          if (msg.action === 'BTN_A') {
             handlePhonePacket({ type: 'engineer', action: 'SONAR' });
             window.MotionBridge.vibrate(msg.playerId, [45]);
           } else if (msg.action === 'SHAKE') {

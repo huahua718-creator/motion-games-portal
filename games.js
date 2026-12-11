@@ -1,6 +1,6 @@
 /**
  * 體感互動遊戲註冊表（GAMES_REGISTRY）
- * 包含 5 款遊戲的「一碼通關」控制選項（controlOptions）與專屬 3D 嘉年華紙雕立牌（renderDioramaSVG）。
+ * 包含 5 款遊戲的「一碼通關」控制選項（controlOptions）與嘉年華紙雕立牌（renderDioramaSVG）。
  */
 window.GAMES_REGISTRY = [
   {
@@ -18,9 +18,9 @@ window.GAMES_REGISTRY = [
     playersLabel: '1 人主控',
     hintText: '操控滑翔機閃避九宮格光柵，發射光脈衝擊破飛碟！',
     controlOptions: [
-      { id: 'GYRO', icon: '📱', title: '陀螺儀體感', desc: '傾斜手機飛行・盲按板機連射・甩動翻滾' },
-      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌控制方向・握拳連續射擊・揮手翻滾' },
-      { id: 'TOUCH', icon: '👆', title: '觸控搖桿模式', desc: '手指滑動瞄準盤飛行・按鍵射擊與加速' }
+      { id: 'GYRO', icon: '📱', title: '陀螺儀體感', desc: '傾斜手機飛行・按鍵射擊與加速・甩動翻滾' },
+      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌控制方向・握拳射擊・捏合加速・揮手翻滾' },
+      { id: 'TOUCH', icon: '👆', title: '觸控搖桿模式', desc: '滑動飛行・按鍵射擊、加速與翻滾' }
     ],
     url: './aero-sol-3d/index.html',
     renderDioramaSVG: () => `
@@ -86,6 +86,7 @@ window.GAMES_REGISTRY = [
     hintText: '瞄準幽靈按下快門拍照，拍下後快速搖晃手機完成顯影！',
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀取景器', desc: '舉起手機瞄準暗房・按板機拍照・甩動顯影' },
+      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌取景・握拳拍照・揮手顯影' },
       { id: 'TOUCH', icon: '👆', title: '觸控取景模式', desc: '滑動螢幕移動取景框・點擊拍照與顯影' }
     ],
     url: './phantom-darkroom/index.html',
@@ -148,9 +149,9 @@ window.GAMES_REGISTRY = [
     playersLabel: '1 人操控',
     hintText: '移動巨神之手彈飛障礙物，握拳或按住板機拯救小人！',
     controlOptions: [
-      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢（推薦）', desc: '張掌移動巨手・握拳抓取小人・揮手橫掃' },
-      { id: 'GYRO', icon: '📱', title: '陀螺儀指揮', desc: '傾斜手機移動巨手・按住板機抓取小人' },
-      { id: 'TOUCH', icon: '👆', title: '觸控指揮模式', desc: '滑動觸控盤移動巨手・按住板機抓取' }
+      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢（推薦）', desc: '張掌移動・握拳抓取・捏合衝擊・揮手橫掃・合掌震波' },
+      { id: 'GYRO', icon: '📱', title: '陀螺儀指揮', desc: '轉動手機移動・按住抓取・甩動橫掃・按鍵衝擊與震波' },
+      { id: 'TOUCH', icon: '👆', title: '觸控指揮模式', desc: '滑動移動・按住抓取・按鍵橫掃、衝擊與震波' }
     ],
     url: './titans-hand-3d/index.html',
     renderDioramaSVG: () => `
@@ -210,9 +211,9 @@ window.GAMES_REGISTRY = [
     playersLabel: '1-3 人協作',
     hintText: '控制潛艇深度與機械臂抓取，按聲納震波、搖晃降溫！',
     controlOptions: [
-      { id: 'GYRO', icon: '📱', title: '陀螺儀舵手', desc: '傾斜手機控制潛艇深度・按鈕抓取與發射聲納' },
-      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '手掌升降控深・握拳抓取水晶・揮手降溫' },
-      { id: 'TOUCH', icon: '👆', title: '觸控艦橋模式', desc: '滑動控制深度與機械臂・點擊聲納與降溫' }
+      { id: 'GYRO', icon: '📱', title: '陀螺儀舵手', desc: '傾斜控制深度與機械臂・按鍵抓取及聲納・甩動降溫' },
+      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌控制深度與機械臂・握拳抓取・捏合聲納・揮手降溫' },
+      { id: 'TOUCH', icon: '👆', title: '觸控艦橋模式', desc: '滑動控制深度與機械臂・按鍵抓取、聲納與降溫' }
     ],
     url: './abyss-submarine/index.html',
     renderDioramaSVG: () => `
@@ -272,7 +273,7 @@ window.GAMES_REGISTRY = [
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀光束槍', desc: '舉起手機瞄準氣球・扣下板機射擊' },
       { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢射擊', desc: '張掌移動準心・握拳觸發光束射擊' },
-      { id: 'TOUCH', icon: '👆', title: '觸控瞄準盤', desc: '手指滑動準心・按板機連發射擊' }
+      { id: 'TOUCH', icon: '👆', title: '觸控瞄準盤', desc: '手指滑動準心・每按一次板機發射一發' }
     ],
     url: './demo-game.html',
     renderDioramaSVG: () => `

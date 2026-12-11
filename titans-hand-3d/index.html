@@ -3685,42 +3685,34 @@
         initHands();
         if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
           const portalPtr = { nx: 0.5, ny: 0.5, grabbing: false };
-          setInputMode('remote');
+          const applyPortalHand = (gesture, clap = false) => {
+            applyRemotePacket({ type: 'hands', hands: [{ id: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture }], clap });
+          };
           window.MotionBridge.init({
-            onGameStart() {
+            onGameStart({ controlType }) {
+              setInputMode(controlType === 'PC' ? 'mouse' : 'remote');
               if (!game.running) startGame();
             },
             onSensor(msg) {
-              if (!msg || !msg.pointer) return;
+              if (!msg?.pointer) return;
+              if (game.mode !== 'remote') setInputMode('remote');
               portalPtr.nx = msg.pointer.nx;
               portalPtr.ny = msg.pointer.ny;
-              applyRemotePacket({
-                hands: [{
-                  idx: 0,
-                  nx: portalPtr.nx,
-                  ny: portalPtr.ny,
-                  gesture: portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm'
-                }]
-              });
+              applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm');
             },
             onAction(msg) {
               if (!msg) return;
-              if (msg.action === 'TRIGGER_DOWN') {
-                if (!game.running) startGame();
-                portalPtr.grabbing = true;
-                applyRemotePacket({
-                  hands: [{ idx: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture: 'Closed_Fist' }]
-                });
-              } else if (msg.action === 'TRIGGER_UP') {
-                portalPtr.grabbing = false;
-                applyRemotePacket({
-                  hands: [{ idx: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture: 'Open_Palm' }]
-                });
+              if (msg.action === 'TRIGGER_DOWN' || msg.action === 'TRIGGER_UP') {
+                if (msg.action === 'TRIGGER_DOWN' && !game.running) startGame();
+                portalPtr.grabbing = msg.action === 'TRIGGER_DOWN';
+                applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm');
               } else if (msg.action === 'SHAKE') {
-                applyRemotePacket({
-                  hands: [{ idx: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture: 'Air_Swipe', swipeDir: 1 }]
-                });
+                applyPortalHand('Air_Swipe');
                 window.MotionBridge.vibrate(msg.playerId, [40]);
+              } else if (msg.action === 'BTN_A') {
+                applyPortalHand('Air_Pinch');
+              } else if (msg.action === 'BTN_B') {
+                applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm', true);
               }
             }
           });

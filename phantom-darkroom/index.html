@@ -2743,14 +2743,15 @@
           },
           onPlayers(list) {
             bridgeRoleMap.clear();
-            list.forEach((p, idx) => bridgeRoleMap.set(p.playerId, idx === 1 ? 'p2' : 'p1'));
+            list.slice(0, 2).forEach((p, idx) => bridgeRoleMap.set(p.playerId, idx === 1 ? 'p2' : 'p1'));
             if (list.length >= 2 && !state.coopMode) {
               state.coopMode = true;
             }
           },
           onSensor(msg) {
             if (!msg || !msg.pointer) return;
-            const role = bridgeRoleMap.get(msg.playerId) || 'p1';
+            const role = bridgeRoleMap.get(msg.playerId);
+            if (!role) return;
             handleHostIncomingPacket({
               type: 'sensor',
               role,
@@ -2761,8 +2762,12 @@
           },
           onAction(msg) {
             if (!msg) return;
-            const role = bridgeRoleMap.get(msg.playerId) || 'p1';
-            if (msg.action === 'TRIGGER_DOWN') {
+            const role = bridgeRoleMap.get(msg.playerId);
+            if (!role) return;
+            if (msg.action === 'HEARTBEAT') {
+              remotePlayerTs[role] = Date.now();
+              state.lastHeartbeat = remotePlayerTs[role];
+            } else if (msg.action === 'TRIGGER_DOWN') {
               if (state.phase === 'IDLE' || state.phase === 'RESULT') {
                 startGame(state.coopMode);
               } else if (state.phase === 'HUNT') {

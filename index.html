@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>3D 嘉年華紙雕輸送帶射擊攤｜動感課堂體感入口</title>
+  <title>3D 嘉年華紙雕射擊攤｜動感課堂體感入口</title>
 
   <!-- 圓潤溫馨字體：Fredoka + 思源黑體 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,7 +47,7 @@
 
   <style>
     /* ==========================================================================
-       3D 嘉年華紙雕輸送帶射擊攤核心視覺
+       3D 嘉年華紙雕射擊攤核心視覺
        ========================================================================== */
     html, body {
       margin: 0;
@@ -105,63 +105,44 @@
       box-shadow: 0 -8px 22px rgba(58, 32, 16, 0.3);
     }
 
-    /* 3D 傾斜透視木頭桌面與輸送帶 */
-    .stage-floor-perspective {
-      perspective: 760px;
-      perspective-origin: 50% 0%;
-    }
-    .conveyor-table-3d {
-      transform: rotateX(56deg);
-      transform-origin: center bottom;
-      background: linear-gradient(180deg, #B07246 0%, #965A34 52%, #7D4827 100%);
-      border-top: 5px solid #E5B488;
-      border-left: 8px solid #6E3E22;
-      border-right: 8px solid #6E3E22;
-      box-shadow:
-        inset 0 16px 32px rgba(46, 24, 10, 0.35),
-        0 20px 36px rgba(46, 24, 10, 0.42);
-    }
-    .conveyor-belt-channel {
-      background-color: #3B2314;
-      box-shadow:
-        inset 0 10px 18px rgba(0, 0, 0, 0.62),
-        inset 0 -4px 8px rgba(255, 224, 178, 0.16);
-      border-top: 3px solid #2A160B;
-      border-bottom: 3px solid #C68E5E;
-    }
-    .conveyor-belt-slats {
-      background-image:
-        repeating-linear-gradient(
-          90deg,
-          #5C3A24 0px,
-          #5C3A24 22px,
-          #3E2414 22px,
-          #3E2414 27px,
-          #7A5035 27px,
-          #7A5035 30px
-        );
-      background-size: 60px 100%;
-    }
-    .conveyor-center-rail {
-      background: linear-gradient(180deg, #1E1008 0%, #3A2012 100%);
-      box-shadow: inset 0 4px 6px rgba(0,0,0,0.8);
-    }
-    .table-front-lip {
-      background: linear-gradient(180deg, #8B5330 0%, #6A3C20 65%, #4A2814 100%);
-      border-top: 3px solid #D9A373;
-      border-bottom: 4px solid #3B1F0F;
-      box-shadow: 0 10px 22px rgba(46, 24, 10, 0.38);
+    .range-floor {
+      background:
+        linear-gradient(0deg, #96572a44, transparent 58%),
+        repeating-linear-gradient(0deg, transparent 0 22%, #96572a3b 22% 23%, transparent 23% 24%),
+        linear-gradient(180deg, #eac48c, #c58850);
+      border: 3px solid #e8bd86;
+      border-radius: 36% 36% 1.25rem 1.25rem / 16% 16% 1.25rem 1.25rem;
     }
 
-    .side-podium-3d { perspective: 520px; }
-    .side-podium-deck {
-      transform: rotateX(56deg);
-      transform-origin: center bottom;
-      background: linear-gradient(180deg, #C7895A 0%, #9C5E37 100%);
-      border-top: 4px solid #F0C69A;
-      border-left: 5px solid #6E3E22;
-      border-right: 5px solid #6E3E22;
-      box-shadow: inset 0 8px 18px rgba(46, 24, 10, 0.28);
+    .range-standee, #range-trigger-mount {
+      position: absolute;
+      left: var(--x);
+      bottom: var(--depth);
+      width: min(var(--width), clamp(88px, var(--height-cap, 24vh), 208px));
+      transform: translateX(-50%);
+      z-index: var(--layer);
+    }
+
+    .range-standee::before, #range-trigger-mount::before {
+      content: '';
+      position: absolute;
+      inset: auto 9% -1% 9%;
+      height: 12%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse, #41230dc0, transparent 72%);
+      transform: translate(10%, 15%);
+      pointer-events: none;
+    }
+
+    #lobby-3d-stage .standee-card-3d { pointer-events: none; }
+    #lobby-3d-stage .standee-card-3d svg [class*="animate-"] { animation: none; }
+
+    @media (max-width: 640px) {
+      .range-standee, #range-trigger-mount {
+        left: var(--mobile-x);
+        bottom: var(--mobile-depth);
+        width: min(var(--mobile-width), clamp(76px, 21vh, 144px));
+      }
     }
 
     /* 3D 厚紙卡立體立牌 */
@@ -172,37 +153,25 @@
         drop-shadow(0 12px 12px rgba(56, 30, 12, 0.28));
       transition: filter 0.2s ease;
     }
-    .conveyor-standee:hover .standee-card-3d,
-    .conveyor-standee.laser-focused .standee-card-3d,
-    .podium-standee:hover .standee-card-3d,
-    .podium-standee.laser-focused .standee-card-3d {
+    .range-standee:hover .standee-card-3d,
+    .podium-standee:hover .standee-card-3d {
       filter:
         drop-shadow(0 0 14px rgba(253, 224, 71, 0.72))
         drop-shadow(0 2px 0 #FFFDF7)
         drop-shadow(0 5px 0 #D4A96A)
         drop-shadow(0 18px 18px rgba(56, 30, 12, 0.36));
     }
-    .conveyor-standee .spotlight-cone,
+    .range-standee .spotlight-cone,
     .podium-standee .spotlight-cone {
       opacity: 0;
       transition: opacity 0.22s ease;
     }
-    .conveyor-standee:hover .spotlight-cone,
-    .conveyor-standee.laser-focused .spotlight-cone,
-    .podium-standee:hover .spotlight-cone,
-    .podium-standee.laser-focused .spotlight-cone {
+    .range-standee:hover .spotlight-cone,
+    .podium-standee:hover .spotlight-cone {
       opacity: 1;
     }
 
-    /* 手機遙控準心鎖定一般網頁按鈕時的發光焦點 */
-    .remote-focused {
-      outline: 3px solid #E84838 !important;
-      outline-offset: 2px;
-      box-shadow: 0 0 0 5px rgba(232, 72, 56, 0.32) !important;
-      transform: scale(1.04);
-    }
-
-    .paper-cutout {
+.paper-cutout {
       filter: drop-shadow(0 10px 9px rgba(68, 38, 18, 0.26)) drop-shadow(0 2px 0 rgba(68, 38, 18, 0.14));
     }
     .paper-cutout-soft {
@@ -214,30 +183,10 @@
       box-shadow: 0 5px 0 rgba(94, 54, 30, 0.2), 0 10px 18px rgba(68, 38, 18, 0.16);
     }
 
-    @keyframes conveyorMoveRight {
-      from { background-position: 0 0; }
-      to { background-position: 48px 0; }
-    }
-    @keyframes conveyorMoveLeft {
-      from { background-position: 48px 0; }
-      to { background-position: 0 0; }
-    }
-    .conveyor-track-right {
-      background: repeating-linear-gradient(-55deg, #7B4829 0px, #7B4829 12px, #9E633D 12px, #9E633D 24px);
-      background-size: 48px 48px;
-      animation: conveyorMoveRight 1.1s linear infinite;
-    }
-    .conveyor-track-left {
-      background: repeating-linear-gradient(55deg, #7B4829 0px, #7B4829 12px, #9E633D 12px, #9E633D 24px);
-      background-size: 48px 48px;
-      animation: conveyorMoveLeft 1.0s linear infinite;
-    }
-
     @keyframes wheelSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .animate-wheel-spin { animation: wheelSpin 38s linear infinite; transform-origin: center; }
 
-    @keyframes gearSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    .animate-gear-spin { animation: gearSpin 3.6s linear infinite; transform-origin: center; }
+
 
     @keyframes cloudDrift { 0%, 100% { transform: translateX(-8px) rotate(-1.5deg); } 50% { transform: translateX(10px) rotate(1.5deg); } }
     .animate-cloud-a { animation: cloudDrift 7s ease-in-out infinite; }
@@ -307,9 +256,6 @@
     }
     .cheer-bubble { animation: floatCheer 1.05s ease-out forwards; }
 
-    @keyframes reticleSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    .reticle-spin { animation: reticleSpin 9s linear infinite; }
-
     .btn-tactile { transition: transform 0.1s ease, box-shadow 0.1s ease; }
     .btn-tactile:active { transform: translateY(3px) scale(0.97); }
 
@@ -329,7 +275,7 @@
   <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-[120] flex flex-col items-center gap-2 pointer-events-none px-4 w-full max-w-md"></div>
 
   <!-- =========================================================================
-       A. 大屏主機端：3D 嘉年華紙雕輸送帶射擊攤位（Host Shell）
+       A. 大屏主機端：3D 嘉年華紙雕射擊攤位（Host Shell）
        ========================================================================= -->
   <div id="host-app" class="hidden fixed inset-0 flex flex-col overflow-hidden">
 
@@ -445,7 +391,7 @@
               <h1 class="text-sm sm:text-lg font-black tracking-tight text-ink">嘉年華 3D 紙雕射擊攤</h1>
               <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">一碼通關</span>
             </div>
-            <p class="text-[11px] font-bold text-amber-900/60 hidden md:block">立體關卡紙牌於輸送帶緩慢移動 · 手機遙控全域按鈕 · 排行榜挑戰</p>
+            <p class="text-[11px] font-bold text-amber-900/60 hidden md:block">近遠紙雕靶位 · 手機遙控全域按鈕 · 排行榜挑戰</p>
           </div>
         </div>
 
@@ -477,7 +423,7 @@
           <span class="text-2xl sm:text-3xl animate-bounce">🎯</span>
           <div>
             <div class="text-[10px] font-black tracking-widest text-amber-300 uppercase">CARNIVAL PAPER SHOOTING GALLERY</div>
-            <div class="text-sm sm:text-lg font-black">20 秒嘉年華打靶開賽！射倒三層輸送帶上的紙雕靶！</div>
+            <div class="text-sm sm:text-lg font-black">20 秒嘉年華打靶開賽！射倒散布在地面的紙雕靶！</div>
           </div>
         </div>
         <div class="flex items-center gap-2 sm:gap-2.5">
@@ -506,14 +452,14 @@
       </div>
     </div>
 
-    <!-- 4. 中央主舞台：3D 輸送帶桌面 ＋ 右側 3D 小丑展台 -->
-    <main id="booth-stage-main" class="relative z-20 flex-1 min-h-0 w-full max-w-[1480px] mx-auto px-3 sm:px-10 flex flex-col justify-between pb-1">
+    <!-- 4. 中央靶場 -->
+    <main id="booth-stage-main" class="relative z-20 flex-1 min-h-0 w-full max-w-[1480px] mx-auto px-3 sm:px-10 flex flex-col pb-1">
 
       <!-- 頂部引導紙帶 + 迷你門票 QR -->
       <div id="lobby-banner-strip" class="mt-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-30">
         <div class="paper-badge pointer-events-auto rounded-2xl px-3.5 py-1.5 inline-flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
           <span class="text-base sm:text-lg">🔫</span>
-          <span>5 款專屬關卡紙牌於<span class="text-amber-700">輸送帶</span>巡航，瞄準即自動減速；射擊右側<span class="text-rose-600">小丑發條靶</span>開啟 20 秒打靶！</span>
+          <span>點選或射擊立牌開玩，也可在手機上直接選關。射中小丑可挑戰 20 秒打靶！</span>
         </div>
 
         <div id="mini-qr-card" data-remote-clickable="true" class="paper-badge pointer-events-auto rounded-2xl p-1.5 pr-3 flex items-center gap-2 cursor-pointer hover:scale-105 transition">
@@ -525,102 +471,16 @@
         </div>
       </div>
 
-      <!-- 大廳 3D 立體主展台 -->
-      <div id="lobby-3d-stage" class="relative flex-1 min-h-0 w-full flex items-end gap-3 sm:gap-5 pb-2 transition-opacity duration-300">
-
-        <!-- [主舞台] 3D 傾斜木桌輸送帶 ＋ 5 座立體循環移動關卡立牌 -->
-        <div class="relative flex-1 h-full flex flex-col justify-end min-w-0">
-
-          <!-- 3D 傾斜木紋桌面與機械輸送帶 -->
-          <div class="stage-floor-perspective absolute inset-x-0 bottom-4 h-[195px] sm:h-[230px] pointer-events-none z-10 overflow-visible">
-            <div class="conveyor-table-3d relative w-full h-full rounded-t-[2rem] px-6 sm:px-10 py-6 flex flex-col justify-center">
-              <div class="absolute top-3 left-5 w-3 h-3 rounded-full bg-amber-950/40 shadow-inner"></div>
-              <div class="absolute top-3 right-5 w-3 h-3 rounded-full bg-amber-950/40 shadow-inner"></div>
-              <div class="conveyor-belt-channel relative w-full h-[58%] rounded-2xl overflow-hidden flex items-center">
-                <div id="conveyor-belt-slats" class="conveyor-belt-slats absolute inset-0"></div>
-                <div class="conveyor-center-rail relative z-10 w-full h-5 rounded-full mx-3"></div>
-                <div class="absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#1A0D06] via-[#1A0D06]/70 to-transparent z-20"></div>
-                <div class="absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-[#1A0D06] via-[#1A0D06]/70 to-transparent z-20"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 桌面最前端厚木立面 -->
-          <div class="table-front-lip relative z-30 h-7 sm:h-8 w-full rounded-2xl flex items-center justify-between px-4 sm:px-6 pointer-events-none">
-            <div class="flex items-center gap-1.5 text-[10px] font-black text-amber-200">
-              <svg class="w-4 h-4 animate-gear-spin text-amber-300" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z"/>
-              </svg>
-              <span>⬆️ 立牌升起口</span>
-            </div>
-
-            <div class="flex items-center gap-2 text-[10px] font-black tracking-[0.2em] text-amber-100/80 uppercase">
-              <span id="belt-speed-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span class="hidden sm:inline">★ 3D CARNIVAL CONVEYOR STAGE ★</span>
-            </div>
-
-            <div class="flex items-center gap-1.5 text-[10px] font-black text-amber-200">
-              <span>倒下回收口 ⬇️</span>
-              <svg class="w-4 h-4 animate-gear-spin text-amber-300" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7m7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64z"/>
-              </svg>
-            </div>
-          </div>
-
-          <!-- 地面斜影層 -->
-          <div id="conveyor-shadows-layer" class="absolute inset-x-0 bottom-[70px] sm:bottom-[84px] h-16 pointer-events-none z-20 overflow-hidden"></div>
-
-          <!-- 立體關卡立牌層 -->
-          <div id="conveyor-standees-layer" class="absolute inset-x-0 bottom-[66px] sm:bottom-[80px] top-0 z-25 pointer-events-none overflow-hidden"></div>
-        </div>
-
-        <!-- [右側獨立 3D 展台] 20 秒嘉年華小丑發條打靶機關 -->
-        <div class="relative w-[170px] sm:w-[225px] lg:w-[250px] h-full flex flex-col justify-end shrink-0">
-          <div class="side-podium-3d absolute inset-x-0 bottom-4 h-[195px] sm:h-[230px] pointer-events-none z-10">
-            <div class="side-podium-deck relative w-full h-full rounded-t-[1.75rem] flex items-center justify-center">
-              <div class="w-[74%] h-14 rounded-full bg-[#3A1C0A]/40 blur-[4px] translate-x-3 translate-y-2"></div>
-            </div>
-          </div>
-          <div id="range-trigger-mount" class="relative z-25 flex flex-col items-center mb-10 sm:mb-12"></div>
-          <div class="table-front-lip relative z-30 h-7 sm:h-8 w-full rounded-2xl flex items-center justify-center px-2 pointer-events-none">
-            <span class="text-[10px] font-black text-amber-200 tracking-wider">🎯 20s BONUS STAGE</span>
-          </div>
-        </div>
+      <div id="lobby-3d-stage" class="relative flex-1 min-h-0 w-full">
+        <div class="range-floor absolute inset-x-0 bottom-2 top-[33%] pointer-events-none"></div>
+        <div id="range-standees-layer" class="contents"></div>
+        <div id="range-trigger-mount" style="--x: 79%; --depth: 6%; --width: 19%; --layer: 4; --mobile-x: 84%; --mobile-depth: 8%; --mobile-width: 30%"></div>
       </div>
 
-      <!-- 20 秒三層嘉年華打靶場 -->
-      <div id="carnival-range-arena" class="hidden absolute inset-0 z-30 cursor-crosshair overflow-hidden flex flex-col justify-evenly py-3 sm:py-4">
-        <div class="relative w-full h-[29%] flex flex-col justify-end">
-          <div class="absolute top-3 inset-x-4 h-1 border-t-2 border-dashed border-amber-900/35 pointer-events-none"></div>
-          <div id="tier-targets-0" class="absolute inset-0 z-20"></div>
-          <div class="relative z-30 h-5 w-[96%] mx-auto rounded-xl conveyor-track-right border-t-2 border-amber-200 border-b-4 border-[#4F2C17] shadow-lg pointer-events-none flex items-center justify-between px-3">
-            <span class="px-2 py-0.5 rounded-full bg-[#382115]/80 text-amber-200 text-[9px] font-black">☁️ 空中軌道</span>
-            <span class="text-[9px] font-black text-amber-100/80">摺紙飛機 · 吊線幽靈</span>
-          </div>
-        </div>
-
-        <div class="relative w-full h-[29%] flex flex-col justify-end">
-          <div id="tier-targets-1" class="absolute inset-0 z-20"></div>
-          <div class="relative z-30 h-6 w-[98%] mx-auto rounded-xl conveyor-track-left border-t-2 border-amber-200 border-b-4 border-[#4F2C17] shadow-lg pointer-events-none flex items-center justify-between px-3">
-            <span class="px-2 py-0.5 rounded-full bg-[#382115]/80 text-amber-200 text-[9px] font-black">🦆 嘉年華輸送帶</span>
-            <span class="text-[9px] font-black text-amber-100/80">發條紙小鴨 · 像素病毒</span>
-          </div>
-        </div>
-
-        <div class="relative w-full h-[29%] flex flex-col justify-end">
-          <div id="tier-targets-2" class="absolute inset-0 z-20"></div>
-          <div class="relative z-30 w-full pointer-events-none">
-            <svg class="w-full h-9 -mb-2 block" viewBox="0 0 1440 55" preserveAspectRatio="none">
-              <path d="M0,55 L0,25 Q65,4 130,25 Q195,4 260,25 Q325,4 390,25 L390,55 Z" fill="#4BA86B" stroke="#FFFDF7" stroke-width="4"/>
-              <path d="M1050,55 L1050,25 Q1115,4 1180,25 Q1245,4 1310,25 Q1375,4 1440,25 L1440,55 Z" fill="#4BA86B" stroke="#FFFDF7" stroke-width="4"/>
-              <path d="M375,55 L375,28 Q450,6 525,28 T675,28 T825,28 T975,28 T1065,28 L1065,55 Z" fill="#2494E8" stroke="#FFFDF7" stroke-width="4"/>
-            </svg>
-            <div class="h-6 w-full rounded-xl conveyor-track-right border-t-2 border-amber-200 border-b-4 border-[#4F2C17] shadow-xl flex items-center justify-between px-4">
-              <span class="px-2 py-0.5 rounded-full bg-[#382115]/80 text-amber-200 text-[9px] font-black">🌊 前排翻板機關</span>
-              <span class="text-[9px] font-black text-amber-100/80">海浪章魚 · 黃金星獎盃 +50</span>
-            </div>
-          </div>
-        </div>
+      <div id="carnival-range-arena" class="hidden range-floor absolute inset-x-0 inset-y-3 z-30 cursor-crosshair overflow-hidden flex flex-col justify-evenly">
+        <div id="tier-targets-0" class="relative w-full h-[26%]"></div>
+        <div id="tier-targets-1" class="relative w-full h-[31%]"></div>
+        <div id="tier-targets-2" class="relative w-full h-[36%]"></div>
       </div>
     </main>
 
@@ -886,7 +746,7 @@
   <!-- =========================================================================
        B. 真實手機手把端（掃碼帶入 ?room=XXXX 時自動顯示）
        ========================================================================= -->
-  <div id="mobile-app" class="hidden fixed inset-0 bg-paper overflow-hidden select-none touch-none"></div>
+  <div id="mobile-app" class="hidden fixed inset-0 bg-paper overflow-hidden select-none"></div>
 
   <script>
     /* =========================================================================
@@ -929,7 +789,7 @@
 
     const CARNIVAL_PAPER_TARGETS = [
       {
-        kind: 'origami-plane', tier: 0, label: '摺紙飛機靶', points: 20, color: '#2494E8', size: 102, speed: 0.42, weight: 22,
+        kind: 'origami-plane', tier: 0, label: '摺紙飛機靶', points: 20, color: '#2494E8', size: 102, weight: 22,
         renderSVG: () => `<svg viewBox="0 0 130 110" class="w-full h-full paper-cutout">
           <line x1="65" y1="0" x2="65" y2="28" stroke="#8C5534" stroke-width="2.5" stroke-dasharray="4 3"/>
           <polygon points="10,60 118,26 84,92 58,68" fill="#38BDF8" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
@@ -939,7 +799,7 @@
         </svg>`
       },
       {
-        kind: 'string-ghost', tier: 0, label: '吊線小幽靈', points: 25, color: '#7C3AED', size: 96, speed: 0.30, weight: 20,
+        kind: 'string-ghost', tier: 0, label: '吊線小幽靈', points: 25, color: '#7C3AED', size: 96, weight: 20,
         renderSVG: () => `<svg viewBox="0 0 110 130" class="w-full h-full paper-cutout">
           <line x1="55" y1="0" x2="55" y2="26" stroke="#A78BFA" stroke-width="3" stroke-dasharray="4 3"/>
           <path d="M22,70 C22,26 88,26 88,70 L88,112 L72,100 L55,114 L38,100 L22,112 Z" fill="#FFFDF8" stroke="#7C3AED" stroke-width="5" stroke-linejoin="round"/>
@@ -948,7 +808,7 @@
         </svg>`
       },
       {
-        kind: 'carnival-duck', tier: 1, label: '發條紙小鴨', points: 10, color: '#F59E0B', size: 98, speed: 0.28, weight: 26,
+        kind: 'carnival-duck', tier: 1, label: '發條紙小鴨', points: 10, color: '#F59E0B', size: 98, weight: 26,
         renderSVG: () => `<svg viewBox="0 0 120 120" class="w-full h-full paper-cutout">
           <rect x="54" y="84" width="12" height="32" rx="4" fill="#C49A6C" stroke="#FFFFFF" stroke-width="3"/>
           <path d="M24,78 C24,52 44,48 56,50 C54,32 70,20 84,26 C96,30 96,46 88,52 C98,54 102,68 94,80 C86,90 36,92 24,78 Z" fill="#FACC15" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/>
@@ -959,7 +819,7 @@
         </svg>`
       },
       {
-        kind: 'pixel-virus', tier: 1, label: '像素病毒靶', points: 20, color: '#13A36B', size: 94, speed: 0.36, weight: 20,
+        kind: 'pixel-virus', tier: 1, label: '像素病毒靶', points: 20, color: '#13A36B', size: 94, weight: 20,
         renderSVG: () => `<svg viewBox="0 0 120 125" class="w-full h-full paper-cutout">
           <rect x="54" y="88" width="12" height="34" rx="4" fill="#C49A6C" stroke="#FFFFFF" stroke-width="3"/>
           <rect x="24" y="28" width="72" height="58" rx="14" fill="#10B981" stroke="#FFFFFF" stroke-width="5"/>
@@ -970,7 +830,7 @@
         </svg>`
       },
       {
-        kind: 'wave-octopus', tier: 2, label: '海浪小章魚', points: 30, color: '#FB7185', size: 100, speed: 0.34, weight: 18,
+        kind: 'wave-octopus', tier: 2, label: '海浪小章魚', points: 30, color: '#FB7185', size: 100, weight: 18,
         renderSVG: () => `<svg viewBox="0 0 120 120" class="w-full h-full paper-cutout">
           <path d="M24,96 Q32,74 44,86 Q54,74 60,92 Q68,74 78,86 Q90,74 96,96" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
           <path d="M24,96 Q32,74 44,86 Q54,74 60,92 Q68,74 78,86 Q90,74 96,96" fill="none" stroke="#FB7185" stroke-width="8" stroke-linecap="round"/>
@@ -981,7 +841,7 @@
         </svg>`
       },
       {
-        kind: 'golden-star-trophy', tier: 2, label: '黃金星獎盃', points: 50, color: '#F59E0B', size: 90, speed: 0.52, weight: 12,
+        kind: 'golden-star-trophy', tier: 2, label: '黃金星獎盃', points: 50, color: '#F59E0B', size: 90, weight: 12,
         renderSVG: () => `<svg viewBox="0 0 120 125" class="w-full h-full paper-cutout">
           <rect x="54" y="92" width="12" height="30" rx="4" fill="#D97706" stroke="#FFFFFF" stroke-width="3"/>
           <polygon points="60,8 75,38 109,43 84,66 90,100 60,84 30,100 36,66 11,43 45,38" fill="#FBBF24" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
@@ -994,6 +854,12 @@
     const PLAYER_COLORS = ['#E84838', '#2494E8', '#13A36B', '#7C3AED', '#F59E0B', '#EC4899', '#06B6D4', '#84CC16'];
     const FUN_NICKNAMES = ['嘉年華狐狸', '紙雕小鴨', '光束柴犬', '雲端飛貓', '章魚船長', '幽靈拍客', '護盾熊貓', '發條恐龍'];
     const CHEER_EMOJIS = ['🎪', '🎉', '🔥', '⭐', '📸', '✈️', '🐙', '🛡️', '🎯'];
+
+    const LOBBY_CONTROLS = [
+      { id: 'TOUCH', icon: '👆', title: '手機觸控', desc: '直接點選遊戲，或滑動瞄準盤操作大屏' },
+      { id: 'GYRO', icon: '📱', title: '手機陀螺儀', desc: '轉動手機瞄準，按板機確認' },
+      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌移動準心，握拳確認' }
+    ];
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function generateRoomCode() {
@@ -1024,167 +890,45 @@
       }, 2600);
     }
 
-    /* =========================================================================
-       2. 3D 輸送帶關卡循環引擎（ConveyorStageEngine）
-       ========================================================================= */
-    const ConveyorStageEngine = {
-      items: [],
-      beltOffsetPx: 0,
-      baseCyclePerSec: 0.032,
-      currentSpeedFactor: 1.0,
-      mouseHovered: false,
-      laserHovered: false,
-      lastTs: 0,
-      slatsEl: null,
-      indicatorEl: null,
 
-      init() {
-        this.slatsEl = document.getElementById('conveyor-belt-slats');
-        this.indicatorEl = document.getElementById('belt-speed-indicator');
-        this.buildStandees();
-        this.lastTs = performance.now();
-        requestAnimationFrame((ts) => this.tick(ts));
-      },
-
-      buildStandees() {
-        const standeeLayer = document.getElementById('conveyor-standees-layer');
-        const shadowLayer = document.getElementById('conveyor-shadows-layer');
-        standeeLayer.innerHTML = '';
-        shadowLayer.innerHTML = '';
-        this.items = [];
-
-        const total = Math.max(1, GAMES_REGISTRY.length);
-        GAMES_REGISTRY.forEach((game, idx) => {
-          const initialU = (0.12 + idx * (1 / total)) % 1;
-
-          const shadowEl = document.createElement('div');
-          shadowEl.className = 'absolute bottom-1 pointer-events-none will-change-transform';
-          shadowEl.style.width = '180px';
-          shadowEl.style.height = '44px';
-          shadowEl.innerHTML = `<div class="w-full h-full rounded-[50%] bg-[#2E1405]/45 blur-[5px]" style="transform: skewX(-34deg) translateX(24px);"></div>`;
-          shadowLayer.appendChild(shadowEl);
-
-          const el = document.createElement('div');
-          el.dataset.gameId = game.id;
-          el.className = 'conveyor-standee group absolute bottom-0 w-[176px] sm:w-[200px] lg:w-[218px] flex flex-col items-center cursor-crosshair select-none will-change-transform';
-          el.style.transformOrigin = '50% 100%';
-          el.innerHTML = `
-            <div class="standee-card-3d relative w-full flex flex-col items-center">
-              <div class="w-full max-h-[30vh] aspect-[240/220]">
-                ${typeof game.renderDioramaSVG === 'function' ? game.renderDioramaSVG() : ''}
-              </div>
-              <div class="paper-badge -mt-3.5 relative z-10 w-[94%] rounded-2xl px-2.5 py-1.5 text-center transition-colors group-hover:border-amber-300">
-                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black mb-0.5" style="background:${game.ribbonBg || '#FEF3C7'}; color:${game.ribbonText || '#92400E'};">
-                  <span>${game.emoji || '🎮'}</span>
-                  <span>${game.shortTag || game.subjectTag || '體感互動'}</span>
-                </div>
-                <div class="text-xs sm:text-sm font-black text-ink leading-tight truncate">${game.title}</div>
-                <div class="text-[9px] font-bold text-amber-900/55 truncate">${game.playersLabel} · 射擊開玩</div>
-              </div>
-              <div class="w-16 h-2.5 rounded-b-lg bg-[#4A2712] border-x-2 border-b-2 border-[#C88E5B] shadow-md -mt-0.5"></div>
+    function renderGameStandees() {
+      const stage = document.getElementById('range-standees-layer');
+      // x, depth from the front edge, width cap, and paint order for each standee.
+      const positions = [
+        [21, 7, 22, 4, 16, 8, 31],
+        [15, 51, 14, 1, 16, 54, 26],
+        [49, 11, 22, 4, 50, 12, 31],
+        [53, 57, 15, 1, 50, 59, 27],
+        [88, 49, 16, 2, 84, 53, 26]
+      ];
+      GAMES_REGISTRY.forEach((game, idx) => {
+        const [x, depth, width, layer, mobileX, mobileDepth, mobileWidth] = positions[idx];
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.dataset.gameId = game.id;
+        el.className = 'range-standee group cursor-crosshair select-none';
+        el.style.cssText = `--x:${x}%; --depth:${depth}%; --width:${width}%; --layer:${layer}; --height-cap:${layer < 4 ? 20 : 24}vh; --mobile-x:${mobileX}%; --mobile-depth:${mobileDepth}%; --mobile-width:${mobileWidth}%`;
+        el.innerHTML = `
+          <div class="standee-card-3d w-full flex flex-col items-center">
+            <div class="w-full aspect-[240/220]">${game.renderDioramaSVG()}</div>
+            <div class="paper-badge -mt-3 relative w-full rounded-xl px-1.5 py-1.5 text-center">
+              <div class="text-[11px] sm:text-sm font-black text-ink leading-tight">${game.title}</div>
+              <div class="text-[9px] font-bold text-amber-900/65">${game.playersLabel}</div>
             </div>
-          `;
-
-          const item = { game, u: initialU, el, shadowEl, hitRecoil: 0 };
-          el.addEventListener('pointerenter', () => { this.mouseHovered = true; });
-          el.addEventListener('pointerleave', () => { this.mouseHovered = false; });
-          el.addEventListener('click', (e) => {
-            if (TargetRangeGame.active) return;
+            <div class="w-12 h-2 rounded-b-lg bg-[#4A2712]"></div>
+          </div>
+        `;
+        el.addEventListener('click', (e) => {
+          if (TargetRangeGame.active) return;
+          if (e.detail) {
             FXEngine.fireBeam(e.clientX, e.clientY, game.themeColor, 1);
-            FXEngine.spawnHitBurst(e.clientX, e.clientY, 'PLAY!', game.themeColor, true);
             SoundFX.play('laser');
-            item.hitRecoil = 1.0;
-            setTimeout(() => HostEngine.launchGame(game.id), 160);
-          });
-
-          standeeLayer.appendChild(el);
-          this.items.push(item);
-        });
-      },
-
-      tick(ts) {
-        const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
-        this.lastTs = ts;
-
-        const shouldAnimate = HostEngine.state === 'LOBBY' && !TargetRangeGame.active && !HostEngine.isAnyOverlayModalOpen();
-
-        if (shouldAnimate) {
-          const targetFactor = (this.mouseHovered || this.laserHovered) ? 0.16 : 1.0;
-          this.currentSpeedFactor += (targetFactor - this.currentSpeedFactor) * Math.min(1, dt * 8);
-
-          if (this.indicatorEl) {
-            this.indicatorEl.className = this.currentSpeedFactor < 0.45
-              ? 'w-2 h-2 rounded-full bg-amber-300 animate-pulse'
-              : 'w-2 h-2 rounded-full bg-emerald-400';
           }
-
-          const du = this.baseCyclePerSec * this.currentSpeedFactor * dt;
-          this.beltOffsetPx = (this.beltOffsetPx + du * 1050) % 60;
-          if (this.slatsEl) this.slatsEl.style.backgroundPosition = `${this.beltOffsetPx}px 0px`;
-
-          const RISE_END = 0.095;
-          const FALL_START = 0.805;
-          const FALL_END = 0.90;
-
-          this.items.forEach(item => {
-            item.u = (item.u + du) % 1;
-            if (item.hitRecoil > 0) item.hitRecoil = Math.max(0, item.hitRecoil - dt * 5);
-
-            const u = item.u;
-            let xPct = 50, flipXDeg = 0, opacity = 1, liftY = 0, clickable = true;
-            let shadowScaleX = 1, shadowScaleY = 1, shadowOpacity = 0.95;
-
-            if (u < RISE_END) {
-              const p = u / RISE_END;
-              const c1 = 1.65, c3 = c1 + 1;
-              const eased = 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
-              xPct = 8 + (u / FALL_END) * 84;
-              flipXDeg = -88 * (1 - eased);
-              opacity = clamp(p * 2.4, 0, 1);
-              shadowScaleX = 0.55 + 0.45 * clamp(eased, 0, 1);
-              shadowScaleY = 0.25 + 0.75 * clamp(eased, 0, 1);
-              shadowOpacity = opacity * 0.9;
-              clickable = p > 0.35;
-            } else if (u <= FALL_START) {
-              xPct = 8 + (u / FALL_END) * 84;
-              flipXDeg = Math.sin(ts * 0.008 + item.u * 25) * 1.4 - item.hitRecoil * 26;
-              opacity = 1;
-              liftY = Math.sin(ts * 0.014 + item.u * 40) * 1.5;
-            } else if (u <= FALL_END) {
-              const p = (u - FALL_START) / (FALL_END - FALL_START);
-              const eased = p * p;
-              xPct = 8 + (u / FALL_END) * 84;
-              flipXDeg = -90 * eased;
-              opacity = clamp(1 - (p - 0.55) * 2.3, 0, 1);
-              shadowScaleX = 1 - 0.45 * eased;
-              shadowScaleY = 1 - 0.78 * eased;
-              shadowOpacity = opacity * (1 - 0.6 * eased);
-              clickable = p < 0.4;
-            } else {
-              xPct = 6; flipXDeg = -90; opacity = 0; shadowOpacity = 0; clickable = false;
-            }
-
-            const normCenter = (xPct - 50) / 42;
-            const yawYDeg = -normCenter * 11;
-            const isFocused = item.el.classList.contains('laser-focused');
-            const hoverScale = isFocused ? 1.07 : 1.0;
-            const hoverLift = isFocused ? -8 : 0;
-
-            item.el.style.left = `${xPct}%`;
-            item.el.style.opacity = String(opacity);
-            item.el.style.pointerEvents = clickable ? 'auto' : 'none';
-            item.el.style.zIndex = isFocused ? '40' : String(20 + Math.round((1 - Math.abs(normCenter)) * 10));
-            item.el.style.transform = `translate3d(-50%, ${liftY + hoverLift}px, 0) perspective(920px) rotateY(${yawYDeg.toFixed(1)}deg) rotateX(${flipXDeg.toFixed(1)}deg) scale(${hoverScale})`;
-
-            item.shadowEl.style.left = `${xPct}%`;
-            item.shadowEl.style.opacity = String(shadowOpacity);
-            item.shadowEl.style.transform = `translate3d(-50%, 0, 0) scale(${shadowScaleX.toFixed(2)}, ${shadowScaleY.toFixed(2)})`;
-          });
-        }
-
-        requestAnimationFrame((t) => this.tick(t));
-      }
-    };
+          HostEngine.launchGame(game.id);
+        });
+        stage.appendChild(el);
+      });
+    }
 
     /* =========================================================================
        3. Tone.js 嘉年華合成音效引擎
@@ -1307,7 +1051,7 @@
             ctx.strokeText(ft.text, ft.x, ft.y); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
           }
         }
-        requestAnimationFrame(() => this.loop());
+        setTimeout(() => this.loop(), 100);
       }
     };
 
@@ -1503,7 +1247,7 @@
     const TargetRangeGame = {
       active: false, durationSec: 20, endTime: 0, lastWholeSec: 20,
       hits: 0, score: 0, combo: 0, maxCombo: 0, bestHits: 0,
-      playerStats: {}, activeTargets: [], spawnTimers: [], rafId: null, maxPerTier: 2,
+      playerStats: {}, activeTargets: [], spawnTimers: [], timerId: null, maxPerTier: 2,
 
       pickTargetForTier(tier) {
         const pool = CARNIVAL_PAPER_TARGETS.filter(t => t.tier === tier);
@@ -1514,7 +1258,7 @@
       },
 
       start() {
-        if (HostEngine.state !== 'LOBBY') return;
+        if (HostEngine.state !== 'LOBBY' || this.active) return;
         this.active = true; this.hits = 0; this.score = 0; this.combo = 0; this.maxCombo = 0;
         this.playerStats = {}; this.lastWholeSec = this.durationSec;
         this.endTime = performance.now() + this.durationSec * 1000;
@@ -1523,7 +1267,7 @@
         document.getElementById('range-result-modal').classList.add('hidden');
         document.getElementById('lobby-banner-strip').classList.add('hidden');
         document.getElementById('range-hud').classList.remove('hidden');
-        document.getElementById('lobby-3d-stage').classList.add('opacity-0', 'pointer-events-none');
+        document.getElementById('lobby-3d-stage').classList.add('invisible');
         document.getElementById('carnival-range-arena').classList.remove('hidden');
 
         this.clearTargets();
@@ -1532,7 +1276,7 @@
         HostEngine.broadcastToAll({
           type: 'SWITCH_CONTROLLER', mode: 'LOBBY_POINTER',
           gameId: 'range-challenge', gameTitle: '🎯 20秒嘉年華打靶中！',
-          hintText: '🔥 瘋狂開火射倒三層木架上的紙雕靶！'
+          hintText: '🔥 瘋狂開火射倒地面上的紙雕靶！'
         });
         HostEngine.broadcastToAll({ type: 'HAPTIC', pattern: [40, 30, 60] });
 
@@ -1569,7 +1313,6 @@
         if (!layer) return;
 
         const type = this.pickTargetForTier(tier);
-        const dir = tier === 1 ? -1 : 1;
         let xPct = 14 + Math.random() * 72;
         const siblings = this.activeTargets.filter(t => t.alive && t.tier === tier);
         for (let tries = 0; tries < 6; tries++) {
@@ -1579,10 +1322,11 @@
 
         const el = document.createElement('div');
         el.className = 'paper-target-rise absolute cursor-crosshair select-none';
-        el.style.width = `${type.size}px`;
-        el.style.height = `${type.size}px`;
+        const size = `min(${Math.round(type.size * (0.72 + tier * 0.16))}px, 19vw, ${13 + tier * 2}vh)`;
+        el.style.width = size;
+        el.style.height = size;
         el.style.left = `${xPct}%`;
-        el.style.top = tier === 0 ? '86%' : (tier === 2 ? '84%' : '88%');
+        el.style.top = '90%';
         el.innerHTML = `
           <div class="relative w-full h-full pointer-events-none">
             ${type.renderSVG()}
@@ -1595,8 +1339,7 @@
 
         this.activeTargets.push({
           id: 't_' + Math.random().toString(36).slice(2, 8),
-          tier, type, el, alive: true, xPct, vx: dir * type.speed,
-          phase: Math.random() * Math.PI * 2, bornTs: performance.now(),
+          tier, type, el, alive: true, xPct, bornTs: performance.now(),
           lifeMs: type.kind === 'golden-star-trophy' ? 3300 : 5200
         });
       },
@@ -1688,20 +1431,15 @@
             this.scheduleSpawn(item.tier, 200);
             continue;
           }
-          item.phase += 0.08;
-          item.xPct += item.vx;
-          if (item.xPct < 9 || item.xPct > 91) { item.vx *= -1; item.xPct = clamp(item.xPct, 9, 91); }
-          item.el.style.left = `${item.xPct}%`;
-          item.el.style.marginTop = `${Math.sin(item.phase) * (item.tier === 0 ? 5 : 3)}px`;
         }
 
         if (remainMs <= 0) { this.finish(); return; }
-        this.rafId = requestAnimationFrame(() => this.loop());
+        this.timerId = setTimeout(() => this.loop(), 100);
       },
 
       finish() {
         this.active = false;
-        cancelAnimationFrame(this.rafId);
+        clearTimeout(this.timerId);
         this.clearTargets();
         SoundFX.play('roundEnd');
 
@@ -1753,27 +1491,27 @@
         document.getElementById('range-result-modal').classList.remove('hidden');
 
         HostEngine.broadcastToAll({
-          type: 'SWITCH_CONTROLLER', mode: 'LOBBY_POINTER',
-          gameId: 'range-result', gameTitle: '🎯 20秒打靶結算',
-          hintText: '用手機遙控點選「登入 / 再玩 20 秒 / 排行榜 / 返回展台」！'
+          type: 'SWITCH_CONTROLLER', mode: 'LEADERBOARD_SUBMIT',
+          gameId: 'range-result', gameTitle: '🎯 20 秒打靶結算', score: this.score,
+          hintText: '可輸入姓名登榜，或操作大屏再挑戰。'
         });
       },
 
       stopAndRestoreLobby() {
         this.active = false;
-        cancelAnimationFrame(this.rafId);
+        clearTimeout(this.timerId);
         this.clearTargets();
 
         document.getElementById('range-result-modal').classList.add('hidden');
         document.getElementById('range-hud').classList.add('hidden');
         document.getElementById('carnival-range-arena').classList.add('hidden');
-        document.getElementById('lobby-3d-stage').classList.remove('opacity-0', 'pointer-events-none');
+        document.getElementById('lobby-3d-stage').classList.remove('invisible');
         document.getElementById('lobby-banner-strip').classList.remove('hidden');
 
         HostEngine.broadcastToAll({
           type: 'SWITCH_CONTROLLER', mode: 'LOBBY_POINTER',
           gameId: null, gameTitle: '嘉年華 3D 紙雕射擊攤',
-          hintText: '舉起光束槍瞄準輸送帶立牌或網頁按鈕開火！'
+          hintText: '移動準心瞄準，再按板機或握拳點選。'
         });
       }
     };
@@ -1788,13 +1526,9 @@
       activeGame: null,
       waitingForControl: false,
       gameIframeReady: false,
-      selectedControlType: null,
+      gameStartInfo: null,
       leaderId: null,
       players: new Map(),
-      dwellTargetEl: null,
-      dwellStartTs: 0,
-      DWELL_MS: 1200,
-      dwellRaf: null,
       loadingTimeout: null,
 
       init() {
@@ -1805,12 +1539,11 @@
 
         this.renderCarnivalBulbs();
         FXEngine.init();
-        ConveyorStageEngine.init();
+        renderGameStandees();
         this.renderRangeTriggerPodium();
         this.setupQRCodes();
         this.bindHostEvents();
         this.initPeerHost();
-        this.startDwellLoop();
         this.startHeartbeatMonitor();
       },
 
@@ -1826,8 +1559,8 @@
         const mount = document.getElementById('range-trigger-mount');
         if (!mount) return;
         mount.innerHTML = `
-          <div id="range-trigger-target" data-shootable="range-trigger"
-            class="podium-standee group relative w-full max-w-[205px] flex flex-col items-center cursor-crosshair select-none transition-transform duration-300 hover:-translate-y-2 hover:scale-105">
+          <button type="button" id="range-trigger-target" data-shootable="range-trigger"
+            class="podium-standee group relative w-full max-w-[205px] flex flex-col items-center cursor-crosshair select-none">
             <div class="standee-card-3d w-full flex flex-col items-center">
               <div class="w-full max-h-[29vh] aspect-[220/220]">${renderCarnivalRangeTriggerSVG()}</div>
               <div class="paper-badge -mt-3 relative z-10 w-[94%] rounded-2xl !bg-gradient-to-b from-rose-50 to-amber-50 px-2.5 py-1.5 text-center border-rose-200">
@@ -1840,7 +1573,7 @@
               </div>
               <div class="w-16 h-2.5 rounded-b-lg bg-[#4A2712] border-x-2 border-b-2 border-[#C88E5B] shadow-md -mt-0.5"></div>
             </div>
-          </div>
+          </button>
         `;
         const triggerEl = document.getElementById('range-trigger-target');
         if (triggerEl) {
@@ -1893,8 +1626,13 @@
           this.peer.on('connection', (conn) => {
             conn.on('data', (msg) => this.handleClientMessage(msg, conn, null));
             conn.on('close', () => {
-              for (const [pid, p] of this.players.entries()) {
-                if (p.conn === conn) { p.disconnectedAt = Date.now(); p.conn = null; break; }
+              for (const p of this.players.values()) {
+                if (p.conn === conn) {
+                  if (this.acceptsGameInput(p)) this.forwardToGameIframe('ACTION', { playerId: p.playerId, action: 'TRIGGER_UP' });
+                  p.disconnectedAt = Date.now();
+                  p.conn = null;
+                  break;
+                }
               }
             });
           });
@@ -1927,13 +1665,27 @@
         if (msg.type === 'JOIN') { this.registerPlayer(msg, conn, virtualClient); return; }
 
         const player = this.players.get(msg.playerId);
-        if (!player) return;
+        if (!player || player.conn !== conn || player.virtualClient !== virtualClient) return;
         player.lastSeen = Date.now();
         player.disconnectedAt = null;
-        if (msg.type === 'PING') return;
+        if (msg.type === 'PING') {
+          if (this.activeGame?.id === 'phantom-darkroom' && this.acceptsGameInput(player)) {
+            this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'HEARTBEAT' });
+          }
+          return;
+        }
 
         if (msg.type === 'CONTROL_SELECTED') {
-          this.handlePlayerControlSelected(player, msg.controlType);
+          if (this.activeGame && msg.gameId === this.activeGame.id) {
+            this.handlePlayerControlSelected(player, msg.controlType);
+          }
+          return;
+        }
+
+        if (msg.type === 'LAUNCH_GAME' && this.state === 'LOBBY' && !TargetRangeGame.active &&
+            document.getElementById('range-result-modal').classList.contains('hidden')) {
+          if (msg.gameId === 'range-challenge') TargetRangeGame.start();
+          else this.launchGame(msg.gameId, player);
           return;
         }
 
@@ -1955,7 +1707,7 @@
             player.ny = clamp(msg.pointer.ny, 0, 1);
           }
           if (this.shouldShowRemotePointer()) this.updatePlayerCrosshair(player);
-          else if (this.state === 'IN_GAME' && !this.waitingForControl) this.forwardToGameIframe('SENSOR_FRAME', msg);
+          else if (this.acceptsGameInput(player)) this.forwardToGameIframe('SENSOR_FRAME', msg);
           return;
         }
 
@@ -1964,9 +1716,9 @@
             if (this.state === 'IN_GAME') {
               showToast(`P${player.seatIndex} ${player.name} 已返回嘉年華射擊攤`, 'info');
               this.exitGameToLobby();
-            } else if (TargetRangeGame.active) {
+            } else if (TargetRangeGame.active || !document.getElementById('range-result-modal').classList.contains('hidden')) {
               TargetRangeGame.stopAndRestoreLobby();
-              showToast(`P${player.seatIndex} ${player.name} 已收起打靶軌道`, 'info');
+              showToast(`P${player.seatIndex} ${player.name} 已收起打靶挑戰`, 'info');
             } else if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) {
               LeaderboardManager.close();
             } else if (!document.getElementById('qr-modal').classList.contains('hidden')) {
@@ -1975,37 +1727,45 @@
             return;
           }
 
+          if (msg.action === 'TRIGGER_UP' && this.acceptsGameInput(player)) {
+            this.forwardToGameIframe('ACTION', msg);
+            return;
+          }
           if (this.shouldShowRemotePointer()) {
             if (msg.action === 'SHAKE' && this.state === 'LOBBY' && !TargetRangeGame.active) {
               this.triggerLobbyAvatarCheer(player.playerId);
             } else if (msg.action === 'TRIGGER_DOWN') {
               this.firePlayerBlaster(player);
             }
-          } else if (this.state === 'IN_GAME' && !this.waitingForControl) {
+          } else if (this.acceptsGameInput(player)) {
             this.forwardToGameIframe('ACTION', msg);
           }
         }
       },
 
-      handlePlayerControlSelected(player, controlType) {
-        if (this.state !== 'IN_GAME' || !this.activeGame) return;
-        this.waitingForControl = false;
-        this.selectedControlType = controlType || 'TOUCH';
-        document.getElementById('control-wait-overlay').classList.add('hidden');
+      acceptsGameInput(player) {
+        if (!this.gameIframeReady || this.waitingForControl || !this.activeGame || !player.gameControl) return false;
+        return this.activeGame.id !== 'aero-sol-3d' && this.activeGame.id !== 'titans-hand-3d'
+          || player.playerId === this.leaderId;
+      },
 
-        const labels = {
-          GYRO: '📱 陀螺儀體感',
-          GESTURE: '🖐️ AI 相機手勢',
-          TOUCH: '👆 觸控模式',
-          PC: '⌨️ 鍵盤 / 滑鼠'
-        };
-        document.getElementById('stage-mode-badge').textContent = `操控方式：${labels[this.selectedControlType] || this.selectedControlType}`;
+      handlePlayerControlSelected(player, controlType) {
+        if (!this.activeGame?.controlOptions.some(opt => opt.id === controlType)) return;
+        if (player) player.gameControl = controlType;
+        if (this.gameIframeReady) this.syncPlayersToIframe();
+        if (!this.waitingForControl) return;
+        if (player && player.playerId !== this.leaderId) return;
+        this.startActiveGame(controlType, player);
+      },
+
+      startActiveGame(controlType, player = null) {
+        this.waitingForControl = false;
+        this.gameStartInfo = { controlType, playerId: player?.playerId || null };
+        document.getElementById('control-wait-overlay').classList.add('hidden');
+        const label = LOBBY_CONTROLS.find(opt => opt.id === controlType)?.title || '鍵盤 / 滑鼠';
+        document.getElementById('stage-mode-badge').textContent = `操控方式：${label}`;
         if (!this.isAnyOverlayModalOpen()) this.hideAllCrosshairs();
-        showToast(`✅ ${player ? `P${player.seatIndex} ${player.name}` : '玩家'} 已啟用【${labels[this.selectedControlType] || this.selectedControlType}】，遊戲開始！`, 'success');
-        this.forwardToGameIframe('GAME_START', {
-          controlType: this.selectedControlType,
-          playerId: player ? player.playerId : null
-        });
+        if (this.gameIframeReady) this.forwardToGameIframe('GAME_START', this.gameStartInfo);
       },
 
       registerPlayer(msg, conn, virtualClient) {
@@ -2030,7 +1790,7 @@
             name: (msg.name || FUN_NICKNAMES[(seatIndex - 1) % FUN_NICKNAMES.length]).slice(0, 10),
             color, hasGyro: !!msg.hasGyro, conn, virtualClient,
             lastSeen: Date.now(), disconnectedAt: null,
-            nx: 0.5, ny: 0.5, smoothX: window.innerWidth * 0.5, smoothY: window.innerHeight * 0.5
+            nx: 0.5, ny: 0.5
           };
           this.players.set(player.playerId, player);
           SoundFX.play('join');
@@ -2039,19 +1799,18 @@
 
         if (!this.leaderId || !this.players.has(this.leaderId)) this.leaderId = player.playerId;
 
-        const currentMode = this.state === 'IN_GAME' && this.activeGame
-          ? (this.waitingForControl ? 'SELECT_CONTROL' : this.activeGame.controllerMode)
-          : 'LOBBY_POINTER';
+        const currentMode = this.activeGame ? 'SELECT_CONTROL' : 'LOBBY_POINTER';
         this.sendToPlayer(player, {
           type: 'WELCOME',
           playerId: player.playerId, seatIndex: player.seatIndex, color: player.color,
           isLeader: player.playerId === this.leaderId, state: this.state,
-          activeGame: this.activeGame ? this.activeGame.id : null,
+          activeGame: this.activeGame?.id || (TargetRangeGame.active ? 'range-challenge' :
+            document.getElementById('range-result-modal').classList.contains('hidden') ? null : 'range-result'),
           mode: currentMode,
           targetMode: this.activeGame ? this.activeGame.controllerMode : 'LOBBY_POINTER',
           controlOptions: this.activeGame ? (this.activeGame.controlOptions || []) : [],
           gameTitle: this.activeGame ? this.activeGame.title : (TargetRangeGame.active ? '🎯 20秒嘉年華打靶中！' : '嘉年華 3D 紙雕射擊攤'),
-          hintText: this.activeGame ? this.activeGame.hintText : '舉起光束槍瞄準輸送帶立牌或網頁按鈕開火！'
+          hintText: this.activeGame ? this.activeGame.hintText : '移動準心瞄準，再按板機或握拳點選。'
         });
 
         this.renderPlayersDock();
@@ -2063,6 +1822,7 @@
       removePlayer(playerId) {
         const p = this.players.get(playerId);
         if (!p) return;
+        if (this.acceptsGameInput(p)) this.forwardToGameIframe('ACTION', { playerId, action: 'TRIGGER_UP' });
         this.players.delete(playerId);
         this.removePlayerCrosshair(playerId);
         showToast(`P${p.seatIndex} ${p.name} 已離座`, 'warn');
@@ -2070,6 +1830,7 @@
         if (this.leaderId === playerId) {
           const next = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex)[0];
           this.leaderId = next ? next.playerId : null;
+          if (this.waitingForControl && (!next || next.gameControl)) this.startActiveGame(next?.gameControl || 'PC', next);
           if (!this.leaderId) this.hideAllCrosshairs();
           else showToast(`👑 主控權交接給 P${next.seatIndex} ${next.name}`, 'info');
         }
@@ -2136,13 +1897,8 @@
           el.id = `crosshair-${player.playerId}`;
           el.className = 'fixed top-0 left-0 will-change-transform pointer-events-none';
           el.innerHTML = `
-            <div class="relative flex items-center justify-center -translate-x-1/2 -translate-y-1/2">
-              <svg class="w-20 h-20 -rotate-90 drop-shadow-md" viewBox="0 0 80 80">
-                <circle cx="40" cy="40" r="30" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="5"></circle>
-                <circle class="crosshair-dwell-ring" cx="40" cy="40" r="30" fill="none" stroke="${player.color}" stroke-width="5"
-                  stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5"></circle>
-              </svg>
-              <svg class="absolute w-14 h-14 reticle-spin" viewBox="0 0 64 64">
+            <div class="relative w-12 h-12 flex items-center justify-center -translate-x-1/2 -translate-y-1/2">
+              <svg class="w-12 h-12" viewBox="0 0 64 64">
                 <circle cx="32" cy="32" r="20" fill="none" stroke="${player.color}" stroke-width="3.5" stroke-dasharray="14 8"/>
                 <line x1="32" y1="4" x2="32" y2="16" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
                 <line x1="32" y1="48" x2="32" y2="60" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
@@ -2150,7 +1906,7 @@
                 <line x1="48" y1="32" x2="60" y2="32" stroke="${player.color}" stroke-width="3.5" stroke-linecap="round"/>
               </svg>
               <div class="absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-md" style="background:${player.color}; box-shadow:0 0 14px ${player.color}"></div>
-              <div class="absolute top-14 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#2E2119] text-white border-2 border-white text-[10px] font-black shadow-md whitespace-nowrap flex items-center gap-1">
+              <div class="absolute top-12 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-[#2E2119] text-white border-2 border-white text-[10px] font-black shadow-md whitespace-nowrap flex items-center gap-1">
                 <span class="w-2 h-2 rounded-full" style="background:${player.color}"></span>
                 <span>P${player.seatIndex} ${player.name}</span>
               </div>
@@ -2169,11 +1925,6 @@
       hideAllCrosshairs() {
         const container = document.getElementById('multi-cursors-container');
         if (container) container.innerHTML = '';
-        this.dwellTargetEl = null;
-        this.dwellStartTs = 0;
-        ConveyorStageEngine.laserHovered = false;
-        document.querySelectorAll('.laser-focused').forEach(c => c.classList.remove('laser-focused'));
-        document.querySelectorAll('.remote-focused').forEach(c => c.classList.remove('remote-focused'));
       },
 
       findRemoteInteractiveTarget(x, y) {
@@ -2184,7 +1935,7 @@
         const rangeTrigger = elUnder.closest('[data-shootable="range-trigger"]');
         if (rangeTrigger) return rangeTrigger;
 
-        const stand = elUnder.closest('.conveyor-standee[data-game-id]');
+        const stand = elUnder.closest('.range-standee[data-game-id]');
         if (stand) return stand;
 
         const btn = elUnder.closest('button:not(:disabled), a[href], [data-remote-clickable]');
@@ -2200,43 +1951,7 @@
         const el = this.ensureCrosshairEl(player);
         const targetX = player.nx * window.innerWidth;
         const targetY = player.ny * window.innerHeight;
-        if (typeof player.smoothX !== 'number') {
-          player.smoothX = targetX;
-          player.smoothY = targetY;
-        } else {
-          player.smoothX += (targetX - player.smoothX) * 0.48;
-          player.smoothY += (targetY - player.smoothY) * 0.48;
-        }
-        el.style.transform = `translate3d(${player.smoothX}px, ${player.smoothY}px, 0)`;
-      },
-
-      evaluateLeaderAim() {
-        if (!this.shouldShowRemotePointer() || TargetRangeGame.active || !this.leaderId) {
-          ConveyorStageEngine.laserHovered = false;
-          return;
-        }
-        const leader = this.players.get(this.leaderId);
-        if (!leader || typeof leader.smoothX !== 'number') return;
-
-        const hitEl = this.findRemoteInteractiveTarget(leader.smoothX, leader.smoothY);
-        ConveyorStageEngine.laserHovered = Boolean(hitEl && hitEl.classList.contains('conveyor-standee'));
-
-        document.querySelectorAll('.laser-focused').forEach(c => { if (c !== hitEl) c.classList.remove('laser-focused'); });
-        document.querySelectorAll('.remote-focused').forEach(c => { if (c !== hitEl) c.classList.remove('remote-focused'); });
-
-        if (hitEl) {
-          if (hitEl.classList.contains('conveyor-standee') || hitEl.classList.contains('podium-standee')) {
-            hitEl.classList.add('laser-focused');
-          } else {
-            hitEl.classList.add('remote-focused');
-          }
-        }
-
-        if (hitEl !== this.dwellTargetEl) {
-          this.dwellTargetEl = hitEl;
-          this.dwellStartTs = (hitEl && hitEl.tagName !== 'INPUT') ? performance.now() : 0;
-          if (hitEl) SoundFX.play('hover');
-        }
+        el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
       },
 
       activateRemoteTarget(targetEl, x, y, player) {
@@ -2246,12 +1961,8 @@
           TargetRangeGame.start();
           return;
         }
-        if (targetEl.matches('.conveyor-standee[data-game-id]')) {
-          const gameId = targetEl.dataset.gameId;
-          const item = ConveyorStageEngine.items.find(i => i.game.id === gameId);
-          if (item) item.hitRecoil = 1.0;
-          FXEngine.spawnHitBurst(x, y, 'PLAY!', player ? player.color : '#E84838', true);
-          setTimeout(() => this.launchGame(gameId), 160);
+        if (targetEl.matches('.range-standee[data-game-id]')) {
+          this.launchGame(targetEl.dataset.gameId);
           return;
         }
         if (targetEl.tagName === 'INPUT') {
@@ -2262,41 +1973,9 @@
         targetEl.click();
       },
 
-      startDwellLoop() {
-        const circumference = 188.5;
-        const tick = () => {
-          if (this.shouldShowRemotePointer() && !TargetRangeGame.active && this.leaderId) {
-            this.evaluateLeaderAim();
-            const leaderEl = document.getElementById(`crosshair-${this.leaderId}`);
-            const ring = leaderEl ? leaderEl.querySelector('.crosshair-dwell-ring') : null;
-            if (ring) {
-              if (this.dwellTargetEl && this.dwellStartTs > 0 && document.body.contains(this.dwellTargetEl)) {
-                const elapsed = performance.now() - this.dwellStartTs;
-                const progress = clamp(elapsed / this.DWELL_MS, 0, 1);
-                ring.setAttribute('stroke-dashoffset', String(circumference * (1 - progress)));
-                if (progress >= 1) {
-                  const targetEl = this.dwellTargetEl;
-                  const leader = this.players.get(this.leaderId);
-                  this.dwellTargetEl = null;
-                  this.dwellStartTs = 0;
-                  ring.setAttribute('stroke-dashoffset', String(circumference));
-                  const rx = leader ? leader.smoothX : window.innerWidth * 0.5;
-                  const ry = leader ? leader.smoothY : window.innerHeight * 0.5;
-                  this.activateRemoteTarget(targetEl, rx, ry, leader);
-                }
-              } else {
-                ring.setAttribute('stroke-dashoffset', String(circumference));
-              }
-            }
-          }
-          this.dwellRaf = requestAnimationFrame(tick);
-        };
-        this.dwellRaf = requestAnimationFrame(tick);
-      },
-
       firePlayerBlaster(player) {
-        const x = typeof player.smoothX === 'number' ? player.smoothX : player.nx * window.innerWidth;
-        const y = typeof player.smoothY === 'number' ? player.smoothY : player.ny * window.innerHeight;
+        const x = Math.min(window.innerWidth - 1, player.nx * window.innerWidth);
+        const y = Math.min(window.innerHeight - 1, player.ny * window.innerHeight);
 
         FXEngine.fireBeam(x, y, player.color, player.seatIndex);
         SoundFX.play('laser');
@@ -2328,17 +2007,24 @@
         main.classList.add('stage-recoil');
       },
 
-      launchGame(gameId) {
+      launchGame(gameId, preferredLeader = null) {
         const game = GAMES_REGISTRY.find(g => g.id === gameId);
         if (!game) return;
         if (TargetRangeGame.active) TargetRangeGame.stopAndRestoreLobby();
         LeaderboardManager.close();
         LeaderboardManager.closeScoreSubmit();
+        document.getElementById('qr-modal').classList.add('hidden');
 
         this.state = 'IN_GAME';
         this.activeGame = game;
         this.gameIframeReady = false;
-        this.selectedControlType = null;
+        this.gameStartInfo = null;
+        if (preferredLeader && this.leaderId !== preferredLeader.playerId) {
+          this.leaderId = preferredLeader.playerId;
+          this.renderPlayersDock();
+          this.broadcastRoomUpdate();
+        }
+        this.players.forEach(p => { p.gameControl = null; });
         this.waitingForControl = this.players.size > 0;
         SoundFX.play('launch');
 
@@ -2362,8 +2048,7 @@
           waitOverlay.classList.remove('hidden');
           this.ensureCrosshairsVisibleForUI();
         } else {
-          waitOverlay.classList.add('hidden');
-          this.hideAllCrosshairs();
+          this.startActiveGame('PC');
         }
 
         const mask = document.getElementById('game-loading-mask');
@@ -2371,9 +2056,6 @@
         clearTimeout(this.loadingTimeout);
         this.loadingTimeout = setTimeout(() => {
           if (mask) mask.classList.add('hidden');
-          if (!this.waitingForControl && !this.gameIframeReady) {
-            this.forwardToGameIframe('GAME_START', { controlType: 'PC', playerId: null });
-          }
         }, 1600);
 
         const iframe = document.getElementById('game-iframe');
@@ -2398,7 +2080,7 @@
         this.state = 'LOBBY';
         this.activeGame = null;
         this.waitingForControl = false;
-        this.selectedControlType = null;
+        this.gameStartInfo = null;
         clearTimeout(this.loadingTimeout);
         LeaderboardManager.closeScoreSubmit();
         SoundFX.play('exit');
@@ -2416,7 +2098,7 @@
           mode: 'LOBBY_POINTER',
           gameId: null,
           gameTitle: '嘉年華 3D 紙雕射擊攤',
-          hintText: '舉起光束槍瞄準輸送帶立牌或網頁按鈕開火！'
+          hintText: '移動準心瞄準，再按板機或握拳點選。'
         });
 
         this.players.forEach(p => this.updatePlayerCrosshair(p));
@@ -2430,10 +2112,19 @@
       },
 
       syncPlayersToIframe() {
-        const list = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex).map(p => ({
-          playerId: p.playerId, seatIndex: p.seatIndex, name: p.name, color: p.color
-        }));
+        const list = [...this.players.values()]
+          .filter(p => p.gameControl)
+          .sort((a, b) => (b.playerId === this.leaderId) - (a.playerId === this.leaderId) || a.seatIndex - b.seatIndex)
+          .map(p => ({ playerId: p.playerId, seatIndex: p.seatIndex, name: p.name, color: p.color }));
         this.forwardToGameIframe('PLAYERS_SYNC', list);
+        if (this.activeGame?.id === 'abyss-submarine') {
+          const roles = list.length === 1 ? ['全能艦員：控深、抓取、聲納與降溫']
+            : list.length === 2 ? ['舵手兼輪機長：控深、聲納與降溫', '機械臂：瞄準與抓取']
+            : ['舵手：控深', '機械臂：瞄準與抓取', '輪機長：聲納與降溫'];
+          list.forEach(({ playerId }, idx) => {
+            this.sendToPlayer(this.players.get(playerId), { type: 'GAME_ROLE', gameId: this.activeGame.id, label: roles[idx] || '觀戰' });
+          });
+        }
       },
 
       startHeartbeatMonitor() {
@@ -2525,13 +2216,7 @@
 
         // 等待手機選控遮罩
         document.getElementById('btn-skip-control-wait').addEventListener('click', () => {
-          this.handlePlayerControlSelected(null, 'PC');
-          if (this.activeGame) {
-            this.broadcastToAll({
-              type: 'SWITCH_CONTROLLER', mode: this.activeGame.controllerMode,
-              gameId: this.activeGame.id, gameTitle: this.activeGame.title, hintText: this.activeGame.hintText
-            });
-          }
+          if (this.waitingForControl) this.startActiveGame('PC');
         });
         document.getElementById('btn-wait-exit-lobby').addEventListener('click', () => this.exitGameToLobby());
 
@@ -2544,16 +2229,16 @@
         // 接收子遊戲 postMessage
         window.addEventListener('message', (e) => {
           const d = e.data;
-          if (!d || d.source !== 'MOTION_GAME') return;
+          const iframe = document.getElementById('game-iframe');
+          if (!d || d.source !== 'MOTION_GAME' || e.source !== iframe.contentWindow || !this.activeGame) return;
           if (d.event === 'GAME_READY') {
+            if (this.gameIframeReady) return;
             this.gameIframeReady = true;
             clearTimeout(this.loadingTimeout);
             const mask = document.getElementById('game-loading-mask');
             if (mask) mask.classList.add('hidden');
             this.syncPlayersToIframe();
-            if (!this.waitingForControl) {
-              this.forwardToGameIframe('GAME_START', { controlType: this.selectedControlType || 'PC', playerId: null });
-            }
+            if (this.gameStartInfo) this.forwardToGameIframe('GAME_START', this.gameStartInfo);
           } else if (d.event === 'REQUEST_HAPTIC') {
             const { playerId, pattern } = d.payload || {};
             if (playerId && this.players.has(playerId)) this.sendToPlayer(this.players.get(playerId), { type: 'HAPTIC', pattern: pattern || [35] });
@@ -2623,10 +2308,13 @@
         this.targetMode = 'AIM_TRIGGER';
         this.activeGameId = null;
         this.controlOptions = [];
-        this.selectedControlType = null;
+        this.roleLabel = '';
+        this.lobbyControl = null;
+        this.heldTrigger = false;
+        this.gestureSession = 0;
         this.scorePayload = null;
         this.gameTitle = '嘉年華 3D 紙雕射擊攤';
-        this.hintText = '舉起光束槍瞄準輸送帶立牌或網頁按鈕開火！';
+        this.hintText = '移動準心瞄準，再按板機或握拳點選。';
 
         this.peer = null; this.conn = null; this.sensorsBound = false; this.heartbeatTimer = null;
         this.useGyro = false; this.baseAlpha = null; this.baseBeta = null;
@@ -2636,10 +2324,14 @@
 
         this.gestureStream = null; this.gestureRaf = null; this.gestureHands = null;
         this.gestureActive = false; this.gestureFistDown = false;
-        this.gestureLastX = 0.5; this.gestureLastSwipeTs = 0;
+        this.gestureLastSwipeTs = 0;
 
         if (!isVirtual) {
           document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+              this.releaseTrigger();
+              if (this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP'); }
+            }
             if (document.visibilityState === 'visible' && this.hasStarted && !this.connected) {
               showToast('偵測到返回畫面，正在自動重連原座位...', 'info');
               this.connectToHost(null, null);
@@ -2663,7 +2355,7 @@
               <div>
                 <h2 class="text-2xl font-black text-ink">領取嘉年華光束槍</h2>
                 <p class="text-xs text-amber-900/65 font-bold mt-1.5 px-2 leading-relaxed">
-                  按下啟動鈕同步完成感測器授權與防休眠鎖定！舉起手機即可遙控整個網站並一碼暢玩！
+                  連線後可先選手機觸控、陀螺儀或相機手勢，再選擇遊戲。
                 </p>
               </div>
               <div class="text-left max-w-xs mx-auto">
@@ -2675,7 +2367,7 @@
               </button>
               <div class="ctrl-status-text text-xs font-bold text-amber-800/60 min-h-[18px]"></div>
             </div>
-            <div class="text-center text-[11px] text-amber-900/50 font-bold">一碼通關 · 進入遊戲可自選陀螺儀 / AI 手勢 / 觸控</div>
+            <div class="text-center text-[11px] text-amber-900/50 font-bold">同一組房間碼可遊玩所有關卡</div>
           </div>
         `;
 
@@ -2687,28 +2379,26 @@
           this.name = (nameInput.value || this.name).trim().slice(0, 10) || '神射手';
           if (!this.isVirtual) sessionStorage.setItem('mc_name', this.name);
           this.hasStarted = true;
+          if (!this.isVirtual && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
           startBtn.disabled = true;
-          statusText.textContent = '正在授權感測器並連線嘉年華攤位...';
-          if (!this.isVirtual) await this.requestMobilePermissions();
+          statusText.textContent = '正在連線嘉年華攤位...';
           this.connectToHost(statusText, startBtn);
         });
       }
 
-      async requestMobilePermissions() {
+      async requestGyroPermission() {
+        if (this.isVirtual || typeof DeviceOrientationEvent === 'undefined') return false;
+        const request = (eventType) => {
+          if (typeof eventType?.requestPermission !== 'function') return Promise.resolve('granted');
+          return eventType.requestPermission().catch(() => 'denied');
+        };
         try {
-          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-            const res = await DeviceOrientationEvent.requestPermission();
-            if (res === 'granted') this.useGyro = true;
-          } else if (typeof window.DeviceOrientationEvent !== 'undefined') {
-            this.useGyro = true;
-          }
-          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-            await DeviceMotionEvent.requestPermission().catch(() => {});
-          }
-          if (navigator.wakeLock && navigator.wakeLock.request) {
-            navigator.wakeLock.request('screen').catch(() => {});
-          }
-        } catch (err) { this.useGyro = false; }
+          const orientationPermission = request(window.DeviceOrientationEvent);
+          request(window.DeviceMotionEvent).catch(() => {});
+          return await orientationPermission === 'granted';
+        } catch (_) {
+          return false;
+        }
       }
 
       connectToHost(statusText, startBtn) {
@@ -2735,7 +2425,12 @@
               this.heartbeatTimer = setInterval(() => { if (this.connected) this.sendToHost({ type: 'PING', playerId: this.playerId }); }, 3000);
             });
             this.conn.on('data', (msg) => this.handleHostMessage(msg));
-            this.conn.on('close', () => { this.connected = false; showToast('連線中斷，切回前景將自動重連', 'warn'); });
+            this.conn.on('close', () => {
+              this.connected = false;
+              this.releaseTrigger();
+              this.stopGestureCamera();
+              showToast('連線中斷，切回前景將自動重連', 'warn');
+            });
           });
           this.peer.on('error', () => {
             if (statusText) statusText.textContent = '找不到此房間碼，請確認大屏已開啟';
@@ -2762,7 +2457,7 @@
           this.emitSensorThrottled({ alpha: e.alpha, beta: e.beta, gamma: e.gamma || 0 });
         });
         window.addEventListener('devicemotion', (e) => {
-          if (!this.connected || !e.accelerationIncludingGravity) return;
+          if (!this.connected || !this.useGyro || !e.accelerationIncludingGravity) return;
           const a = e.accelerationIncludingGravity;
           this.lastAccel = { x: a.x || 0, y: a.y || 0, z: a.z || 0 };
           const mag = Math.hypot(this.lastAccel.x, this.lastAccel.y, this.lastAccel.z);
@@ -2775,9 +2470,9 @@
         });
       }
 
-      emitSensorThrottled(orientation = { alpha: 0, beta: 0, gamma: 0 }) {
+      emitSensorThrottled(orientation = { alpha: 0, beta: 0, gamma: 0 }, force = false) {
         const now = performance.now();
-        if (now - this.lastSendTs < 33) return;
+        if (!force && now - this.lastSendTs < 33) return;
         this.lastSendTs = now;
         this.sendToHost({
           type: 'SENSOR_FRAME', playerId: this.playerId, ts: Date.now(),
@@ -2792,9 +2487,73 @@
         else if (this.conn && this.conn.open) this.conn.send(payload);
       }
 
-      sendAction(action) { this.sendToHost({ type: 'ACTION', playerId: this.playerId, action }); }
+      sendAction(action) {
+        if (action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
+        this.sendToHost({ type: 'ACTION', playerId: this.playerId, action });
+      }
+
+      bindTrigger(button) {
+        const press = () => {
+          if (this.heldTrigger) return;
+          this.heldTrigger = true;
+          this.sendAction('TRIGGER_DOWN');
+          this.triggerLocalFeedback([30]);
+        };
+        const release = () => this.releaseTrigger();
+        button.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          button.setPointerCapture(e.pointerId);
+          press();
+        });
+        button.addEventListener('lostpointercapture', release);
+        button.addEventListener('pointerup', release);
+        button.addEventListener('pointercancel', release);
+        button.addEventListener('keydown', (e) => {
+          if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press(); }
+        });
+        button.addEventListener('keyup', (e) => {
+          if (e.key === ' ' || e.key === 'Enter') release();
+        });
+        button.addEventListener('blur', release);
+      }
+
+      releaseTrigger() {
+        if (!this.heldTrigger) return;
+        this.heldTrigger = false;
+        this.sendAction('TRIGGER_UP');
+      }
+
+      openControls() {
+        this.releaseTrigger();
+        this.stopGestureCamera();
+        this.useGyro = false;
+        this.mode = 'SELECT_CONTROL';
+        this.renderActiveController();
+      }
+
+      applyControl(choice, showGames = false) {
+        this.releaseTrigger();
+        this.stopGestureCamera();
+        this.useGyro = choice === 'GYRO';
+        this.baseAlpha = null; this.baseBeta = null;
+        const inGame = Boolean(this.activeGame);
+        if (!inGame) this.lobbyControl = choice;
+        if (inGame && choice !== 'GESTURE') this.confirmControl(choice);
+        this.mode = showGames ? 'LOBBY_GAMES' : choice === 'GESTURE' ? 'GESTURE_CAM' : inGame ? this.targetMode : 'LOBBY_POINTER';
+        this.renderActiveController();
+      }
+
+      confirmControl(controlType) {
+        if (!this.activeGame) return;
+        this.sendToHost({ type: 'CONTROL_SELECTED', playerId: this.playerId, gameId: this.activeGameId, controlType });
+      }
+
+      get activeGame() {
+        return GAMES_REGISTRY.find(game => game.id === this.activeGameId);
+      }
 
       stopGestureCamera() {
+        this.gestureSession++;
         this.gestureActive = false;
         if (this.gestureRaf) { cancelAnimationFrame(this.gestureRaf); this.gestureRaf = null; }
         if (this.gestureStream) { this.gestureStream.getTracks().forEach(t => t.stop()); this.gestureStream = null; }
@@ -2803,29 +2562,39 @@
 
       handleHostMessage(msg) {
         if (!msg || !msg.type) return;
-        if (msg.type === 'WELCOME') {
+        if (msg.type === 'WELCOME' || msg.type === 'SWITCH_CONTROLLER') {
+          this.releaseTrigger();
           this.stopGestureCamera();
-          this.seatIndex = msg.seatIndex; this.preferredSeat = msg.seatIndex;
-          if (!this.isVirtual) sessionStorage.setItem('mc_seat', String(msg.seatIndex));
-          this.color = msg.color;
+          if (msg.type === 'WELCOME') {
+            this.seatIndex = msg.seatIndex; this.preferredSeat = msg.seatIndex;
+            if (!this.isVirtual) sessionStorage.setItem('mc_seat', String(msg.seatIndex));
+            this.color = msg.color;
+          }
           this.mode = msg.mode || 'LOBBY_POINTER';
           this.targetMode = msg.targetMode || 'AIM_TRIGGER';
-          this.activeGameId = msg.activeGame || null;
-          this.controlOptions = Array.isArray(msg.controlOptions) ? msg.controlOptions : [];
+          this.activeGameId = (msg.type === 'WELCOME' ? msg.activeGame : msg.gameId) || null;
+          this.roleLabel = '';
+          this.controlOptions = msg.controlOptions || [];
           this.gameTitle = msg.gameTitle || '嘉年華 3D 紙雕射擊攤';
           this.hintText = msg.hintText || '';
+          if (this.mode === 'LEADERBOARD_SUBMIT') {
+            this.scorePayload = { score: msg.score || 0, detail: msg.detail || '' };
+            this.useGyro = false;
+          } else if (this.activeGame && this.controlOptions.some(opt => opt.id === this.lobbyControl)) {
+            this.applyControl(this.lobbyControl);
+            return;
+          } else if (this.mode === 'LOBBY_POINTER') {
+            if (this.lobbyControl) {
+              this.applyControl(this.lobbyControl, !this.activeGameId);
+              return;
+            }
+            this.mode = 'SELECT_CONTROL';
+          }
           this.renderActiveController();
-        } else if (msg.type === 'SWITCH_CONTROLLER') {
-          if (msg.mode !== 'GESTURE_CAM') this.stopGestureCamera();
-          this.mode = msg.mode || 'LOBBY_POINTER';
-          if (msg.targetMode) this.targetMode = msg.targetMode;
-          if (Array.isArray(msg.controlOptions)) this.controlOptions = msg.controlOptions;
-          this.activeGameId = msg.gameId || null;
-          if (msg.mode === 'LOBBY_POINTER') { this.controlOptions = []; this.selectedControlType = null; }
-          if (msg.mode === 'LEADERBOARD_SUBMIT') this.scorePayload = { score: msg.score || 0, detail: msg.detail || '' };
-          this.gameTitle = msg.gameTitle || '嘉年華 3D 紙雕射擊攤';
-          this.hintText = msg.hintText || '';
-          this.renderActiveController();
+        } else if (msg.type === 'GAME_ROLE' && msg.gameId === this.activeGameId) {
+          this.roleLabel = msg.label;
+          const label = this.mountEl.querySelector('.ctrl-role-label');
+          if (label) label.textContent = this.roleLabel;
         } else if (msg.type === 'HAPTIC') {
           this.triggerLocalFeedback(msg.pattern || [35]);
         }
@@ -2839,7 +2608,7 @@
 
       renderActiveController() {
         this.mountEl.innerHTML = `
-          <div class="ctrl-shell h-full w-full flex flex-col bg-paper select-none touch-none overflow-hidden">
+          <div class="ctrl-shell h-full w-full flex flex-col bg-paper select-none overflow-hidden">
             <div class="px-3.5 py-2.5 bg-cream border-b-2 border-amber-200/80 flex items-center justify-between gap-2 shrink-0">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="px-2 py-0.5 rounded-full text-white text-[11px] font-black shrink-0" style="background:${this.color}">P${this.seatIndex}</span>
@@ -2848,10 +2617,11 @@
                   <div class="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 已連線 · ${this.name}
                   </div>
+                  <div class="ctrl-role-label empty:hidden text-[10px] font-bold text-sky-800">${this.roleLabel}</div>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                ${this.controlOptions.length > 1 && this.mode !== 'SELECT_CONTROL' && this.mode !== 'LOBBY_POINTER' && this.mode !== 'LEADERBOARD_SUBMIT' ? `
+                ${this.mode !== 'SELECT_CONTROL' && this.mode !== 'LEADERBOARD_SUBMIT' ? `
                   <button type="button" class="ctrl-switch-mode-btn px-2 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-skyplay border border-sky-200 text-[10px] font-black btn-tactile">🎛️ 換控</button>
                 ` : ''}
                 <button type="button" class="ctrl-recenter-btn px-2 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-ink text-[10px] font-black btn-tactile">🎯 校正</button>
@@ -2864,17 +2634,12 @@
 
         const switchBtn = this.mountEl.querySelector('.ctrl-switch-mode-btn');
         if (switchBtn) {
-          switchBtn.addEventListener('click', () => {
-            this.stopGestureCamera();
-            this.mode = 'SELECT_CONTROL';
-            this.renderActiveController();
-          });
+          switchBtn.addEventListener('click', () => this.openControls());
         }
 
         this.mountEl.querySelector('.ctrl-recenter-btn').addEventListener('click', () => {
           this.baseAlpha = null; this.baseBeta = null;
           this.pointer = { nx: 0.5, ny: 0.5 };
-          this.emitSensorThrottled();
           this.sendAction('RECENTER');
           this.triggerLocalFeedback([20]);
         });
@@ -2902,17 +2667,13 @@
         const body = this.mountEl.querySelector('.ctrl-mode-body');
         if (!body) return;
 
-        // 0A. 進入遊戲先選控制方式
+        // 在大廳選預設操控方式，或在遊戲中即時切換。
         if (this.mode === 'SELECT_CONTROL') {
-          const opts = this.controlOptions.length ? this.controlOptions : [
-            { id: 'GYRO', icon: '📱', title: '陀螺儀體感', desc: '傾斜手機控制・按鍵互動' },
-            { id: 'TOUCH', icon: '👆', title: '觸控板模式', desc: '滑動觸控盤控制方向' }
-          ];
+          const opts = this.activeGame ? this.controlOptions : LOBBY_CONTROLS;
           body.innerHTML = `
             <div class="text-center space-y-1 shrink-0">
-              <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">STEP 1 · 選擇操控方式</div>
-              <div class="text-sm font-black text-ink">請選擇【${this.gameTitle}】的控制方式</div>
-              <div class="text-[11px] font-bold text-amber-900/60">選定後立即同步開始遊戲</div>
+              <div class="text-sm font-black text-ink">${this.activeGame ? `選擇「${this.gameTitle}」的操控方式` : '選擇操控方式'}</div>
+              <div class="ctrl-choice-status text-[11px] font-bold text-amber-900/70" role="status"></div>
             </div>
             <div class="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
               ${opts.map(opt => `
@@ -2928,21 +2689,40 @@
             </div>
           `;
           body.querySelectorAll('.ctrl-choice-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
               const choice = btn.dataset.controlChoice;
-              this.selectedControlType = choice;
-              this.triggerLocalFeedback([30]);
-              if (choice === 'GESTURE') {
-                this.useGyro = false;
-                this.mode = 'GESTURE_CAM';
-                this.renderActiveController();
-              } else {
-                this.useGyro = (choice === 'GYRO');
-                this.baseAlpha = null; this.baseBeta = null;
-                this.mode = this.targetMode || 'AIM_TRIGGER';
-                this.sendToHost({ type: 'CONTROL_SELECTED', playerId: this.playerId, gameId: this.activeGameId, controlType: choice });
-                this.renderActiveController();
+              if (choice === 'GYRO' && !await this.requestGyroPermission()) {
+                const status = body.querySelector('.ctrl-choice-status');
+                if (status) status.textContent = '無法啟用陀螺儀，可改選觸控或相機手勢。';
+                return;
               }
+              if (!body.isConnected || this.mode !== 'SELECT_CONTROL') return;
+              this.triggerLocalFeedback([30]);
+              this.applyControl(choice, !this.activeGameId && choice === 'TOUCH');
+            });
+          });
+          return;
+        }
+
+        if (this.mode === 'LOBBY_GAMES') {
+          body.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-black text-ink">選擇遊戲</h2>
+              <button type="button" class="ctrl-aim-view px-3 py-2 rounded-xl bg-amber-100 text-xs font-black">操作大屏</button>
+            </div>
+            <div class="grid gap-2 overflow-y-auto">
+              ${[...GAMES_REGISTRY, { id: 'range-challenge', emoji: '🎯', title: '20 秒嘉年華打靶', playersLabel: '同屏挑戰' }].map(game => `
+                <button type="button" data-launch-game="${game.id}" class="flex items-center gap-3 rounded-xl border-2 border-amber-200 bg-cream p-3 text-left">
+                  <span class="text-xl">${game.emoji}</span>
+                  <span class="min-w-0"><span class="block text-sm font-black text-ink">${game.title}</span><span class="block text-[11px] text-amber-900/70">${game.playersLabel}</span></span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          body.querySelector('.ctrl-aim-view').addEventListener('click', () => this.applyControl(this.lobbyControl));
+          body.querySelectorAll('[data-launch-game]').forEach(button => {
+            button.addEventListener('click', () => {
+              this.sendToHost({ type: 'LAUNCH_GAME', playerId: this.playerId, gameId: button.dataset.launchGame });
             });
           });
           return;
@@ -2968,14 +2748,14 @@
             </div>
             <div class="flex gap-2 shrink-0">
               <button type="button" class="ctrl-gesture-fist flex-1 py-3 rounded-2xl bg-emerald-600 text-white font-black text-xs shadow btn-tactile">✊ 握拳 / 觸發動作</button>
+              ${!this.activeGameId ? '<button type="button" class="ctrl-game-list px-3 rounded-xl bg-amber-100 text-xs font-black">選擇遊戲</button>' : ''}
               <button type="button" class="ctrl-gesture-swipe px-4 py-3 rounded-2xl bg-amber-100 text-amber-900 font-black text-xs btn-tactile">👋 揮手</button>
             </div>
           `;
-          const fistBtn = body.querySelector('.ctrl-gesture-fist');
-          fistBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.sendAction('TRIGGER_DOWN'); this.triggerLocalFeedback([30]); });
-          fistBtn.addEventListener('pointerup', () => this.sendAction('TRIGGER_UP'));
-          fistBtn.addEventListener('pointercancel', () => this.sendAction('TRIGGER_UP'));
+          this.bindTrigger(body.querySelector('.ctrl-gesture-fist'));
+          this.renderExtraActions(body);
           body.querySelector('.ctrl-gesture-swipe').addEventListener('click', () => { this.sendAction('SHAKE'); this.triggerLocalFeedback([25]); });
+          body.querySelector('.ctrl-game-list')?.addEventListener('click', () => this.applyControl(this.lobbyControl, true));
           this.startGestureCamera(body);
           return;
         }
@@ -3010,14 +2790,14 @@
             this.triggerLocalFeedback([40, 25, 60]);
           });
           body.querySelector('.ctrl-lb-remote').addEventListener('click', () => {
-            this.mode = 'LOBBY_POINTER';
+            this.activeGameId = 'score-result';
             this.hintText = '遙控點選大屏上的「再玩一次 / 排行榜 / 回大廳」！';
-            this.renderActiveController();
+            this.applyControl(this.lobbyControl || 'TOUCH');
           });
           return;
         }
 
-        // 1. 大廳光束槍 / 瞄準板機
+        // 大廳光束槍與遊戲控制器共用瞄準盤。
         if (this.mode === 'LOBBY_POINTER' || this.mode === 'AIM_TRIGGER') {
           const isAim = this.mode === 'AIM_TRIGGER';
           body.innerHTML = `
@@ -3025,11 +2805,8 @@
               <span class="px-2.5 py-1 rounded-full ${isAim ? 'bg-orange-100 text-carnival' : 'bg-red-100 text-carnival'}">
                 ${isAim ? '🎯 瞄準互動板機' : '🔫 嘉年華光束槍 · 全域遙控'}
               </span>
-              ${!this.isVirtual ? `
-                <button type="button" class="ctrl-input-toggle px-2.5 py-1 rounded-full bg-white border border-amber-200 text-ink/75">
-                  ${this.useGyro ? '📡 陀螺儀瞄準' : '👆 觸控瞄準'}
-                </button>
-              ` : '<span class="text-amber-900/50">👆 滑動瞄準盤對準目標</span>'}
+              ${!isAim && !this.activeGameId ? '<button type="button" class="ctrl-game-list px-2.5 py-1 rounded-full bg-white border border-amber-200">選擇遊戲</button>' : ''}
+              <span class="text-amber-900/75">${this.useGyro ? '陀螺儀瞄準' : '觸控瞄準'}</span>
             </div>
             <div class="ctrl-touchpad relative flex-1 rounded-3xl bg-gradient-to-b from-[#2E2119] to-[#453124] border-[3px] border-[#9A603C] shadow-inner overflow-hidden flex items-center justify-center touch-none cursor-crosshair">
               <div class="absolute inset-0 opacity-20 pointer-events-none"
@@ -3046,23 +2823,19 @@
             <div class="flex gap-2.5 shrink-0">
               <button type="button" class="ctrl-trigger-btn flex-1 py-4 rounded-3xl text-white font-black text-lg shadow-xl btn-tactile flex items-center justify-center gap-2 border-b-4 border-black/20"
                 style="background: linear-gradient(135deg, ${this.color}, #E84838)">
-                <span>${isAim ? '⚡ 板機 / 抓取' : '🔫 發射 / 點選！'}</span>
+                <span>${{ 'aero-sol-3d': '發射', 'phantom-darkroom': '拍照', 'titans-hand-3d': '抓取', 'balloon-pop': '發射' }[this.activeGameId] || '發射 / 點選'}</span>
               </button>
-              <button type="button" class="ctrl-shake-btn px-3.5 py-4 rounded-3xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs btn-tactile flex flex-col items-center justify-center leading-tight">
+              <button type="button" ${isAim && ['phantom-darkroom', 'balloon-pop'].includes(this.activeGameId) ? 'hidden' : ''} class="ctrl-shake-btn px-3.5 py-4 rounded-3xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs btn-tactile flex flex-col items-center justify-center leading-tight">
                 <span class="text-base">${isAim ? '🌀' : '👋'}</span>
-                <span>${isAim ? '甩動' : '歡呼'}</span>
+                <span>${{ 'aero-sol-3d': '翻滾', 'titans-hand-3d': '橫掃' }[this.activeGameId] || '歡呼'}</span>
               </button>
             </div>
           `;
           this.bindTouchpad(body.querySelector('.ctrl-touchpad'), body.querySelector('.ctrl-pad-dot'));
-          const trig = body.querySelector('.ctrl-trigger-btn');
-          trig.addEventListener('pointerdown', (e) => { e.preventDefault(); this.sendAction('TRIGGER_DOWN'); this.triggerLocalFeedback([35]); });
-          trig.addEventListener('pointerup', () => this.sendAction('TRIGGER_UP'));
-          trig.addEventListener('pointercancel', () => this.sendAction('TRIGGER_UP'));
-          trig.addEventListener('pointerleave', () => this.sendAction('TRIGGER_UP'));
+          this.bindTrigger(body.querySelector('.ctrl-trigger-btn'));
           body.querySelector('.ctrl-shake-btn').addEventListener('click', () => { this.sendAction('SHAKE'); this.triggerLocalFeedback([25]); });
-          const toggleBtn = body.querySelector('.ctrl-input-toggle');
-          if (toggleBtn) toggleBtn.addEventListener('click', () => { this.useGyro = !this.useGyro; this.renderModeBody(); });
+          body.querySelector('.ctrl-game-list')?.addEventListener('click', () => this.applyControl(this.lobbyControl, true));
+          this.renderExtraActions(body);
           return;
         }
 
@@ -3085,9 +2858,9 @@
             </div>
           `;
           this.bindTouchpad(body.querySelector('.ctrl-touchpad'), body.querySelector('.ctrl-pad-dot'));
-          body.querySelector('.ctrl-trigger-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); this.sendAction('TRIGGER_DOWN'); this.triggerLocalFeedback([30]); });
-          body.querySelector('.ctrl-btn-a').addEventListener('pointerdown', (e) => { e.preventDefault(); this.sendAction('BTN_A'); this.triggerLocalFeedback([40]); });
-          body.querySelector('.ctrl-shake-btn').addEventListener('pointerdown', (e) => { e.preventDefault(); this.sendAction('SHAKE'); this.triggerLocalFeedback([25]); });
+          this.bindTrigger(body.querySelector('.ctrl-trigger-btn'));
+          body.querySelector('.ctrl-btn-a').addEventListener('click', () => { this.sendAction('BTN_A'); this.triggerLocalFeedback([40]); });
+          body.querySelector('.ctrl-shake-btn').addEventListener('click', () => { this.sendAction('SHAKE'); this.triggerLocalFeedback([25]); });
           return;
         }
 
@@ -3116,6 +2889,27 @@
         body.querySelector('.ctrl-btn-b').addEventListener('pointerdown', (e) => { e.preventDefault(); this.sendAction('BTN_B'); this.triggerLocalFeedback([20]); });
       }
 
+      renderExtraActions(body) {
+        const actions = {
+          'aero-sol-3d': [['BTN_B', '加速']],
+          'titans-hand-3d': [['BTN_A', '捏合衝擊'], ['BTN_B', '巨神震波']],
+          'abyss-submarine': [['BTN_A', '聲納']],
+          'phantom-darkroom': [['SHAKE', '顯影']]
+        }[this.activeGameId];
+        if (!actions || this.mode === 'STEER_WHEEL') return;
+        const row = document.createElement('div');
+        row.className = 'flex gap-2 shrink-0';
+        actions.forEach(([action, label]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'flex-1 rounded-xl bg-sky-100 px-2 py-3 text-xs font-black text-sky-900';
+          btn.textContent = label;
+          btn.addEventListener('click', () => { this.sendAction(action); this.triggerLocalFeedback([25]); });
+          row.appendChild(btn);
+        });
+        body.appendChild(row);
+      }
+
       bindTouchpad(padEl, dotEl) {
         if (!padEl) return;
         let dragging = false;
@@ -3141,95 +2935,137 @@
           s.src = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js';
           s.crossOrigin = 'anonymous';
           s.onload = () => resolve();
-          s.onerror = () => reject(new Error('MediaPipe Hands CDN load failed'));
+          s.onerror = () => { window._mpHandsLoadingPromise = null; reject(new Error('MediaPipe Hands CDN load failed')); };
           document.head.appendChild(s);
         });
         return window._mpHandsLoadingPromise;
       }
 
       async startGestureCamera(bodyEl) {
+        const session = this.gestureSession;
+        const isCurrent = () => session === this.gestureSession && bodyEl.isConnected;
         const statusEl = bodyEl.querySelector('.ctrl-gesture-status');
         const videoEl = bodyEl.querySelector('.ctrl-gesture-video');
         const canvasEl = bodyEl.querySelector('.ctrl-gesture-canvas');
         const fallbackEl = bodyEl.querySelector('.ctrl-gesture-fallback');
-        const ctx = canvasEl ? canvasEl.getContext('2d') : null;
+        const ctx = canvasEl.getContext('2d');
 
-        const activateVirtualFallback = (reasonText) => {
-          if (statusEl) statusEl.textContent = reasonText;
-          if (fallbackEl) {
-            fallbackEl.classList.remove('hidden');
-            this.bindTouchpad(fallbackEl, fallbackEl.querySelector('.ctrl-pad-dot'));
-          }
-          this.sendToHost({ type: 'CONTROL_SELECTED', playerId: this.playerId, gameId: this.activeGameId, controlType: 'GESTURE' });
+        const activateFallback = (message) => {
+          if (!isCurrent()) return;
+          this.stopGestureCamera();
+          statusEl.textContent = message;
+          fallbackEl.classList.remove('hidden');
+          this.bindTouchpad(fallbackEl, fallbackEl.querySelector('.ctrl-pad-dot'));
+          this.confirmControl('TOUCH');
         };
 
-        if (this.isVirtual || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          activateVirtualFallback('虛擬手勢就緒');
+        if (this.isVirtual || !navigator.mediaDevices?.getUserMedia) {
+          activateFallback('相機無法使用，已啟用觸控瞄準。');
           return;
         }
 
         try {
-          if (statusEl) statusEl.textContent = '開啟前鏡頭...';
+          statusEl.textContent = '開啟前鏡頭…';
           const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 }, audio: false });
+          if (!isCurrent()) { stream.getTracks().forEach(track => track.stop()); return; }
           this.gestureStream = stream;
           videoEl.srcObject = stream;
           await videoEl.play();
+          if (!isCurrent()) return;
 
-          if (statusEl) statusEl.textContent = '載入 AI 手勢模型...';
+          statusEl.textContent = '載入手勢模型…';
           await this.loadMediaPipeHandsScript();
+          if (!isCurrent()) return;
 
           if (!this.gestureHands) {
-            this.gestureHands = new window.Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
-            this.gestureHands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.55 });
+            this.gestureHands = new window.Hands({ locateFile: file => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+            this.gestureHands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.55 });
           }
+          await this.gestureHands.initialize();
+          if (!isCurrent()) return;
 
           canvasEl.width = 320; canvasEl.height = 240;
           this.gestureActive = true;
+          let openPalmSeen = false;
+          let fistFrames = 0;
+          let pinchDown = false;
+          let clapDown = false;
+          let previousX = null;
+          const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-          this.gestureHands.onResults((results) => {
-            if (!this.gestureActive || !ctx) return;
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
-            const lms = results.multiHandLandmarks && results.multiHandLandmarks[0];
-            if (!lms) {
-              if (statusEl) statusEl.textContent = '請將手掌放入鏡頭前';
+          this.gestureHands.onResults(results => {
+            if (!isCurrent() || !this.gestureActive || document.hidden) return;
+            ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            const [hand, secondHand] = results.multiHandLandmarks || [];
+            if (!hand) {
+              statusEl.textContent = '請把張開的手掌放進鏡頭';
+              openPalmSeen = false;
+              fistFrames = 0;
+              previousX = null;
               if (this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP'); }
               return;
             }
             ctx.fillStyle = '#0284C7';
-            lms.forEach((pt) => {
+            hand.forEach(pt => {
               ctx.beginPath(); ctx.arc((1 - pt.x) * canvasEl.width, pt.y * canvasEl.height, 4, 0, Math.PI * 2); ctx.fill();
             });
-            const palm = lms[9];
-            const nx = clamp(1 - palm.x, 0, 1), ny = clamp(palm.y, 0, 1);
-            this.pointer.nx += (nx - this.pointer.nx) * 0.35;
-            this.pointer.ny += (ny - this.pointer.ny) * 0.35;
-            this.emitSensorThrottled({ alpha: 0, beta: 0, gamma: 0 });
+            const palm = hand[9];
+            const nx = clamp((0.86 - palm.x) / 0.72, 0, 1);
+            const ny = clamp((palm.y - 0.14) / 0.72, 0, 1);
+            this.pointer.nx += (nx - this.pointer.nx) * 0.4;
+            this.pointer.ny += (ny - this.pointer.ny) * 0.4;
+            this.emitSensorThrottled();
 
-            const wrist = lms[0];
-            const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-            const curled = [8, 12, 16, 20].filter((tipIdx, i) => dist(lms[tipIdx], wrist) < dist(lms[[5, 9, 13, 17][i]], wrist) * 1.15).length;
+            const curled = [8, 12, 16, 20].filter((tip, i) =>
+              distance(hand[tip], hand[0]) < distance(hand[[5, 9, 13, 17][i]], hand[0]) * 1.15).length;
             const isFist = curled >= 3;
-            if (isFist && !this.gestureFistDown) { this.gestureFistDown = true; this.sendAction('TRIGGER_DOWN'); this.triggerLocalFeedback([25]); }
-            else if (!isFist && this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP'); }
+            if (curled === 0) openPalmSeen = true;
+            fistFrames = isFist && openPalmSeen ? fistFrames + 1 : 0;
+            if (fistFrames === 3) {
+              this.gestureFistDown = true;
+              this.sendAction('TRIGGER_DOWN');
+              this.triggerLocalFeedback([25]);
+            } else if (!isFist && this.gestureFistDown) {
+              this.gestureFistDown = false;
+              this.sendAction('TRIGGER_UP');
+            }
+
+            const palmSize = distance(hand[0], palm);
+            const pinch = !isFist && palmSize > 0 && distance(hand[4], hand[8]) / palmSize < (pinchDown ? 0.37 : 0.26);
+            if (pinch && !pinchDown && openPalmSeen) {
+              if (this.activeGameId === 'aero-sol-3d') this.sendAction('BTN_B');
+              if (['titans-hand-3d', 'abyss-submarine'].includes(this.activeGameId)) this.sendAction('BTN_A');
+            }
+            pinchDown = pinch;
 
             const now = Date.now();
-            if (Math.abs(nx - this.gestureLastX) > 0.16 && now - this.gestureLastSwipeTs > 600) { this.gestureLastSwipeTs = now; this.sendAction('SHAKE'); }
-            this.gestureLastX = nx;
-            if (statusEl) statusEl.textContent = isFist ? '✊ 握拳觸發中' : '🖐️ 張掌追蹤中';
+            const clap = this.activeGameId === 'titans-hand-3d' && secondHand && distance(palm, secondHand[9]) < 0.17;
+            if (clap && !clapDown && openPalmSeen) this.sendAction('BTN_B');
+            clapDown = clap;
+            if (!isFist && !pinch && !clap && previousX !== null && Math.abs(nx - previousX) > 0.20 && now - this.gestureLastSwipeTs > 600) {
+              this.gestureLastSwipeTs = now;
+              this.sendAction('SHAKE');
+            }
+            previousX = nx;
+            statusEl.textContent = !openPalmSeen ? '請先張開手掌' : this.gestureFistDown ? '握拳觸發' : '手勢追蹤中';
           });
 
-          if (statusEl) statusEl.textContent = '✅ AI 手勢就緒';
-          this.sendToHost({ type: 'CONTROL_SELECTED', playerId: this.playerId, gameId: this.activeGameId, controlType: 'GESTURE' });
+          statusEl.textContent = '請把張開的手掌放進鏡頭';
+          this.confirmControl('GESTURE');
 
           const pump = async () => {
-            if (!this.gestureActive) return;
-            if (videoEl.readyState >= 2) { try { await this.gestureHands.send({ image: videoEl }); } catch (_) {} }
-            this.gestureRaf = requestAnimationFrame(pump);
+            if (!isCurrent()) return;
+            try {
+              if (videoEl.readyState >= 2 && !document.hidden) await this.gestureHands.send({ image: videoEl });
+            } catch (_) {
+              activateFallback('手勢追蹤中斷，已啟用觸控瞄準。');
+              return;
+            }
+            if (isCurrent()) this.gestureRaf = requestAnimationFrame(pump);
           };
           this.gestureRaf = requestAnimationFrame(pump);
-        } catch (err) {
-          activateVirtualFallback('未授權相機・已切虛擬手勢');
+        } catch (_) {
+          activateFallback('相機或手勢模型無法啟用，已切換為觸控瞄準。');
         }
       }
     }
