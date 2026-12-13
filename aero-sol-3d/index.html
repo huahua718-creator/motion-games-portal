@@ -352,8 +352,9 @@
     </div>
 
     <!-- PAIRING QR CODE MODAL (BIG SCREEN) -->
-    <div id="pairing-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm transition-opacity duration-200">
+    <div id="pairing-modal" style="overflow:auto;align-items:safe center" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/35 backdrop-blur-sm transition-opacity duration-200">
       <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-7 relative">
+        <a href="?duel=1" class="block mr-10 mb-3 rounded-2xl bg-sky-800 text-white py-3 px-4 text-center font-bold">雙人晴空爭霸賽 · 90 秒</a>
         <button id="btn-close-qr" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-sky-100 hover:bg-sky-200 text-slate-700 font-bold flex items-center justify-center text-base">✕</button>
 
         <div class="flex items-center gap-2 mb-1">
@@ -681,7 +682,40 @@
   <!-- ====================================================================== -->
   <!-- APPLICATION LOGIC (ES MODULE: FIREBASE + THREE.JS + MEDIAPIPE + AUDIO) -->
   <!-- ====================================================================== -->
+  <script src="./duel.js"></script>
   <script type="module">
+    const duelMode = new URLSearchParams(location.search).get('duel') === '1';
+    let sendDuelInput;
+    function launchDuel() {
+      const embedded = !!window.MotionBridge?.isEmbedded();
+      const createGame = feedback => startSkyDuel({
+        scene, camera, renderer, gliderGroup, propellerRing, rings, targets, obstacles,
+        clouds, oceanGridPlanes, feedback, embedded,
+        leave: () => embedded ? MotionBridge.exitToLobby() : location.assign(location.pathname)
+      });
+      if (!embedded) {
+        hostSkyDuel(state.roomId, PEER_CONFIG, createGame);
+        return;
+      }
+      const game = createGame((id, pattern) => MotionBridge.vibrate(id, pattern));
+      MotionBridge.init({
+        onGameStart({joinUrl}) { game.showPortalCode(joinUrl); },
+        onPlayers(list) {
+          for (const player of list) game.connect(player.slot, player.playerId, player.online);
+        },
+        onSensor({playerId, pointer}) {
+          if (pointer) game.input(playerId, {x:pointer.nx*2-1, y:1-pointer.ny*2});
+        },
+        onAction({playerId, action}) {
+          if (action === 'TRIGGER_DOWN') game.input(playerId, {fire:true});
+          if (action === 'TRIGGER_UP') game.input(playerId, {fire:false});
+          if (action === 'SHAKE') game.input(playerId, {roll:true});
+          if (action === 'BTN_B') game.input(playerId, {boost:true});
+        }
+      });
+    }
+
+
     let firestore;
 
     // =========================================================================
@@ -1282,6 +1316,10 @@
     let lastHzCalcTime = performance.now();
 
     function sendControllerPacket(payload, force = false) {
+      if (duelMode) {
+        sendDuelInput?.(payload);
+        return;
+      }
       const now = performance.now();
       if (!force && now - lastSendTime < 28) return;
       lastSendTime = now;
@@ -1686,6 +1724,15 @@
       buildSunlitOceanAndIslands();
       buildFluffyCloudsAndWindLines();
       buildAerobaticGlider();
+
+      if (duelMode) {
+        for (let i=0; i<6; i++) spawnRing();
+        for (let i=0; i<4; i++) spawnTarget();
+        for (let i=0; i<5; i++) spawnObstacle();
+        threeInitialized = true;
+        window.addEventListener('resize', onWindowResize);
+        return;
+      }
 
       // Spawn initial waves
       initGridAssets();
@@ -3388,6 +3435,10 @@
 
     function recenterMotion() {
       state.motion.zeroBeta = state.motion.lastBeta;
+      if (duelMode && state.motion.heading != null) {
+        state.motion.zeroHeading = state.motion.heading;
+        state.motion.lastGamma = 0;
+      }
       state.motion.zeroGamma = state.motion.lastGamma;
       showToast('🎯 已完成一鍵置中校正', 'info');
     }
@@ -3395,10 +3446,20 @@
     function handleDeviceOrientation(ev) {
       if (ev.beta === null || ev.gamma === null) return;
       state.motion.lastBeta = ev.beta;
-      state.motion.lastGamma = ev.gamma;
+      // Match the portal's calibrated heading and pitch in the two-phone race.
+      if (duelMode && Number.isFinite(ev.alpha)) {
+        state.motion.heading = ev.alpha;
+        if (state.motion.zeroHeading == null) {
+          state.motion.zeroHeading = ev.alpha;
+          state.motion.zeroBeta = ev.beta;
+        }
+        state.motion.lastGamma = -(((ev.alpha-state.motion.zeroHeading+540)%360)-180);
+      } else {
+        state.motion.lastGamma = ev.gamma;
+      }
 
       const relBeta = Number((ev.beta - state.motion.zeroBeta).toFixed(1));
-      const relGamma = Number((ev.gamma - state.motion.zeroGamma).toFixed(1));
+      const relGamma = Number((state.motion.lastGamma - state.motion.zeroGamma).toFixed(1));
 
       // Update UI Readouts
       const bEl = document.getElementById('ctrl-beta-val');
@@ -3585,6 +3646,7 @@
     }
 
     function stopCameraVision() {
+      if (duelMode && activeCamContext === 'ctrl') sendDuelInput?.({action:'release'});
       camRunning = false;
       if (camStream) {
         camStream.getTracks().forEach((t) => t.stop());
@@ -3698,6 +3760,7 @@
         ctx.fillStyle = '#475569';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center';
+        if (duelMode && activeCamContext === 'ctrl') sendDuelInput?.({action:'release'});
         ctx.fillText('請將手掌置於鏡頭前方...', w / 2, h / 2);
       }
     }
@@ -3721,7 +3784,10 @@
         let dx = clientX - cx;
         let dy = clientY - cy;
         const dist = Math.hypot(dx, dy);
-        if (dist > maxR) {
+        if (duelMode) {
+          dx = clamp(dx, -maxR, maxR);
+          dy = clamp(dy, -maxR, maxR);
+        } else if (dist > maxR) {
           dx = (dx / dist) * maxR;
           dy = (dy / dist) * maxR;
         }
@@ -3820,6 +3886,10 @@
 
     function setControllerMode(mode) {
       state.activeMode = mode;
+      if (duelMode) {
+        Object.assign(ctrlTouch, {x:0,y:0,fire:false,boost:false});
+        state.motion.fireHeld = false;
+      }
       if (mode !== 'B') stopCameraVision();
 
       // Update Bright Daylight Tab Styles
@@ -4031,6 +4101,21 @@
         initThreeJS();
       }
 
+      if (duelMode) {
+        if (state.role === 'controller') {
+          sendDuelInput = joinSkyDuel(state.roomId, PEER_CONFIG);
+          const addAction = (mode, action, label) => {
+            const button = document.createElement('button');
+            button.className = 'shrink-0 rounded-xl bg-sky-700 text-white font-bold py-2';
+            button.textContent = label;
+            button.onclick = () => sendDuelInput({action});
+            document.getElementById('ctrl-panel-'+mode).prepend(button);
+          };
+          addAction('A','boost','加速轉向');
+          addAction('B','roll','翻滾');
+        } else launchDuel();
+        return;
+      }
       await initSyncEngine();
       if (window.MotionBridge && window.MotionBridge.isEmbedded() && state.role === 'bigscreen') {
         const pairModal = document.getElementById('pairing-modal');

@@ -1767,7 +1767,9 @@
         if (msg.type === 'LAUNCH_GAME' && !this.teacherMode && this.state === 'LOBBY' && !TargetRangeGame.active &&
             document.getElementById('range-result-modal').classList.contains('hidden')) {
           if (msg.gameId === 'range-challenge') TargetRangeGame.start();
-          else this.launchGame(msg.gameId, player);
+          else if (msg.gameId === 'aero-sol-3d' && ['solo','duel'].includes(msg.flightMode)) {
+            this.launchGame(msg.gameId, player, msg.flightMode);
+          } else this.launchGame(msg.gameId, player);
           return;
         }
 
@@ -1830,6 +1832,7 @@
 
       acceptsGameInput(player) {
         if (!this.gameIframeReady || this.waitingForControl || !this.activeGame || !player.gameControl) return false;
+        if (this.duelSeats) return this.duelSeats.includes(player.playerId);
         return this.activeGame.id !== 'aero-sol-3d' && this.activeGame.id !== 'titans-hand-3d'
           || player.playerId === this.leaderId;
       },
@@ -1847,9 +1850,11 @@
       startActiveGame(controlType, player = null) {
         this.waitingForControl = false;
         this.gameStartInfo = { controlType, playerId: player?.playerId || null };
+        if (this.duelSeats) this.gameStartInfo.joinUrl = this.getShareUrl();
         document.getElementById('control-wait-overlay').classList.add('hidden');
         const label = LOBBY_CONTROLS.find(opt => opt.id === controlType)?.title || '鍵盤 / 滑鼠';
         document.getElementById('stage-mode-badge').textContent = `操控方式：${label}`;
+        if (this.duelSeats) document.getElementById('stage-mode-badge').textContent = '雙人搶分 · 各自選控';
         if (!this.isAnyOverlayModalOpen()) this.hideAllCrosshairs();
         if (this.gameIframeReady) this.forwardToGameIframe('GAME_START', this.gameStartInfo);
       },
@@ -1915,6 +1920,7 @@
           this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP' });
         }
         player.disconnectedAt = Date.now();
+        if (this.duelSeats || this.activeGame?.id === 'phantom-darkroom') this.syncPlayersToIframe();
         const conn = player.conn;
         player.conn = null;
         conn?.close?.();
@@ -2116,9 +2122,39 @@
         main.classList.add('stage-recoil');
       },
 
-      launchGame(gameId, preferredLeader = null) {
+      chooseFlight(preferredLeader) {
+        document.getElementById('flight-choice')?.remove();
+        const menu = document.createElement('div');
+        menu.id = 'flight-choice';
+        menu.className = 'fixed inset-0 flex items-center justify-center bg-sky-950/60 p-4';
+        menu.style.zIndex = '80';
+        menu.innerHTML = `
+          <section class="bg-white text-center rounded-3xl border-4 border-sky-900 p-6 shadow-xl max-h-full overflow-auto">
+            <h2 class="text-2xl font-black text-sky-900">AERO SOL 3D</h2>
+            <button class="block w-full mt-4 p-3 rounded-2xl bg-amber-300 font-black">單人挑戰 · 飛碟魔王</button>
+            <button class="block w-full mt-3 p-3 rounded-2xl bg-sky-700 text-white font-black">雙人晴空爭霸賽 · 90 秒</button>
+            <p class="mt-3 text-sm">兩支手機掃入口同一碼，各選操作方式後按發射準備</p>
+            <div class="inline-block mt-3"></div>
+            <button class="block mx-auto p-2 font-bold">回大廳</button>
+          </section>`;
+        document.body.append(menu);
+        const [solo,duel,cancel] = menu.querySelectorAll('button');
+        const start = mode => {
+          menu.remove();
+          this.launchGame('aero-sol-3d', preferredLeader, mode);
+        };
+        solo.onclick = () => start('solo');
+        duel.onclick = () => start('duel');
+        cancel.onclick = () => menu.remove();
+        if (window.QRCode) new QRCode(menu.querySelector('section div'), {text:this.getShareUrl(),width:144,height:144});
+      },
+
+      launchGame(gameId, preferredLeader = null, flightMode = null) {
         const game = GAMES_REGISTRY.find(g => g.id === gameId);
         if (!game) return;
+        if (gameId === 'aero-sol-3d' && !flightMode) return this.chooseFlight(preferredLeader);
+        document.getElementById('flight-choice')?.remove();
+        this.duelSeats = flightMode === 'duel' ? [] : null;
         if (TargetRangeGame.active) TargetRangeGame.stopAndRestoreLobby();
         this.setPaused(false);
         document.getElementById('range-result-modal').classList.add('hidden');
@@ -2136,7 +2172,7 @@
           this.broadcastRoomUpdate();
         }
         this.players.forEach(p => { p.gameControl = null; });
-        this.waitingForControl = !this.teacherMode && [...this.players.values()].some(p => !p.disconnectedAt);
+        this.waitingForControl = !this.duelSeats && !this.teacherMode && [...this.players.values()].some(p => !p.disconnectedAt);
         SoundFX.play('launch');
 
         document.getElementById('stage-game-emoji').textContent = game.emoji || '🎪';
@@ -2172,14 +2208,15 @@
 
         const iframe = document.getElementById('game-iframe');
         iframe.removeAttribute('srcdoc');
-        iframe.src = game.url;
+        iframe.src = this.duelSeats ? game.url + '?duel=1' : game.url;
 
         this.broadcastToAll({
           type: 'SWITCH_CONTROLLER',
           mode: 'SELECT_CONTROL',
           targetMode: game.controllerMode,
           controlOptions: game.controlOptions,
-          gameId: game.id, gameTitle: game.title, hintText: game.hintText
+          gameId: game.id, gameTitle: game.title,
+          hintText: this.duelSeats ? '按發射準備，穿環、打氣球、翻滾避雷。加速可提高轉向反應。' : game.hintText
         });
         this.broadcastClassroomState();
       },
@@ -2188,6 +2225,7 @@
         if (this.state !== 'IN_GAME') return;
         this.setPaused(false);
         this.state = 'LOBBY';
+        this.duelSeats = null;
         this.activeGame = null;
         this.waitingForControl = false;
         this.gameStartInfo = null;
@@ -2223,10 +2261,32 @@
       },
 
       syncPlayersToIframe() {
+        if (this.duelSeats) {
+          // Reserve both seats across disconnects, even when a spectator joins.
+          const seats = this.duelSeats;
+          const players = [...this.players.values()].sort((a,b)=>a.seatIndex-b.seatIndex);
+          for (const p of players) {
+            if (seats.length<2 && !p.disconnectedAt && !seats.includes(p.playerId)) seats.push(p.playerId);
+            const slot = seats.indexOf(p.playerId);
+            const label = slot<0 ? '觀戰' : (slot===0 ? '🔵 P1 藍機' : '🔴 P2 紅機')+' · 按發射準備／再戰';
+            if (!p.disconnectedAt) this.sendToPlayer(p,{type:'GAME_ROLE',gameId:this.activeGame.id,duel:true,label});
+          }
+          this.forwardToGameIframe('PLAYERS_SYNC',seats.map((playerId,slot)=>{
+            const player = this.players.get(playerId);
+            return {playerId,slot,online:Boolean(player?.gameControl && !player.disconnectedAt)};
+          }));
+          return;
+        }
         const list = [...this.players.values()]
-          .filter(p => p.gameControl)
+          .filter(p => p.gameControl && (this.activeGame?.id !== 'phantom-darkroom' || !p.disconnectedAt))
           .sort((a, b) => (b.playerId === this.leaderId) - (a.playerId === this.leaderId) || a.seatIndex - b.seatIndex)
           .map(p => ({ playerId: p.playerId, seatIndex: p.seatIndex, name: p.name, color: p.color }));
+        if (this.activeGame?.id === 'phantom-darkroom') {
+          const roles = list.length === 1 ? ['攝影師 · 拍照與顯影'] : ['1P 紫光 · 照住幽靈定身', '2P 相機 · 拍照與顯影'];
+          list.forEach(({ playerId }, index) => {
+            this.sendToPlayer(this.players.get(playerId), { type: 'GAME_ROLE', gameId: this.activeGame.id, label: roles[index] || '觀戰' });
+          });
+        }
         this.forwardToGameIframe('PLAYERS_SYNC', list);
         if (this.activeGame?.id === 'abyss-submarine') {
           const roles = list.length === 1 ? ['全能艦員：控深、抓取、聲納與降溫']
@@ -2861,6 +2921,7 @@
           this.activeGameId = (msg.type === 'WELCOME' ? msg.activeGame : msg.gameId) || null;
           if (this.activeGameId) this.practice = false;
           this.roleLabel = '';
+          this.duel = false;
           this.controlOptions = msg.controlOptions || [];
           this.gameTitle = msg.gameTitle || '嘉年華 3D 紙雕射擊攤';
           this.hintText = msg.hintText || '';
@@ -2892,6 +2953,7 @@
           if (home) home.hidden = this.managed;
           if (changed && this.mode === 'LOBBY_GAMES') this.renderModeBody();
         } else if (msg.type === 'GAME_ROLE' && msg.gameId === this.activeGameId) {
+          this.duel = !!msg.duel;
           this.roleLabel = msg.label;
           const label = this.mountEl.querySelector('.ctrl-role-label');
           if (label) label.textContent = this.roleLabel;
@@ -3105,7 +3167,14 @@
               </div>
             </div>
             <div class="grid gap-2 overflow-y-auto">
-              ${(this.managed ? [] : ROOM_GAMES).map(game => `
+              ${(this.managed ? [] : ROOM_GAMES).map(game => game.id === 'aero-sol-3d' ? `
+                <div class="rounded-xl border-2 border-amber-200 bg-cream p-3 text-sm font-black">
+                  ✈️ AERO SOL 3D
+                  <div class="grid grid-cols-2 mt-2 gap-2">
+                    <button data-launch-game="aero-sol-3d" data-flight="solo" class="rounded-xl bg-amber-200 p-3">單人挑戰</button>
+                    <button data-launch-game="aero-sol-3d" data-flight="duel" class="rounded-xl bg-sky-700 text-white p-3">雙人搶分</button>
+                  </div>
+                </div>` : `
                 <button type="button" data-launch-game="${game.id}" class="flex items-center gap-3 rounded-xl border-2 border-amber-200 bg-cream p-3 text-left">
                   <span class="text-xl">${game.emoji}</span>
                   <span class="min-w-0"><span class="block text-sm font-black text-ink">${game.title}</span><span class="block text-[11px] text-amber-900/70">${game.playersLabel}</span></span>
@@ -3121,7 +3190,7 @@
           });
           body.querySelectorAll('[data-launch-game]').forEach(button => {
             button.addEventListener('click', () => {
-              this.sendToHost({ type: 'LAUNCH_GAME', playerId: this.playerId, gameId: button.dataset.launchGame });
+              this.sendToHost({ type: 'LAUNCH_GAME', playerId: this.playerId, gameId: button.dataset.launchGame, flightMode: button.dataset.flight });
             });
           });
           return;
@@ -3222,7 +3291,7 @@
             <div class="flex gap-2.5 shrink-0">
               <button type="button" class="ctrl-trigger-btn flex-1 py-4 rounded-3xl text-white font-black text-lg shadow-xl btn-tactile flex items-center justify-center gap-2 border-b-4 border-black/20"
                 style="background: linear-gradient(135deg, ${this.color}, #E84838)">
-                <span>${{ 'aero-sol-3d': '發射', 'phantom-darkroom': '拍照', 'titans-hand-3d': '抓取', 'balloon-pop': '發射' }[this.activeGameId] || '發射 / 點選'}</span>
+                <span>${{ 'aero-sol-3d': '發射', 'phantom-darkroom': '拍照／顯影', 'titans-hand-3d': '抓取', 'balloon-pop': '發射' }[this.activeGameId] || '發射 / 點選'}</span>
               </button>
               <button type="button" ${isAim && ['phantom-darkroom', 'balloon-pop'].includes(this.activeGameId) ? 'hidden' : ''} class="ctrl-shake-btn px-3.5 py-4 rounded-3xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs btn-tactile flex flex-col items-center justify-center leading-tight">
                 <span class="text-base">${isAim ? '🌀' : '👋'}</span>
@@ -3322,8 +3391,15 @@
         };
         padEl.addEventListener('pointerdown', (e) => { e.preventDefault(); dragging = true; padEl.setPointerCapture(e.pointerId); updateFromEvent(e); });
         padEl.addEventListener('pointermove', (e) => { if (dragging) updateFromEvent(e); });
-        padEl.addEventListener('pointerup', () => { dragging = false; });
-        padEl.addEventListener('pointercancel', () => { dragging = false; });
+        const release = () => {
+          dragging = false;
+          if (this.duel && this.currentControl === 'TOUCH') {
+            this.pointer = { nx: 0.5, ny: 0.5 };
+            this.emitSensorThrottled(undefined, true);
+          }
+        };
+        padEl.addEventListener('pointerup', release);
+        padEl.addEventListener('pointercancel', release);
       }
 
       loadMediaPipeHandsScript() {

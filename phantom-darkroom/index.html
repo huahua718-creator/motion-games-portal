@@ -108,14 +108,7 @@
     .vib-high { animation: phoneVibrate 0.055s linear infinite; }
 
     /* 畫面微震 */
-    @keyframes screenShake {
-      0% { transform: translate(0, 0); }
-      25% { transform: translate(-3px, 2px); }
-      50% { transform: translate(3px, -2px); }
-      75% { transform: translate(-2px, -2px); }
-      100% { transform: translate(0, 0); }
-    }
-    .shaking-screen { animation: screenShake 0.12s linear infinite; }
+
 
     /* 拍立得質感 */
     .polaroid-card {
@@ -306,6 +299,7 @@
     <section id="big-screen-section" class="relative flex-1 h-full bg-[#040406] overflow-hidden cursor-crosshair">
       <canvas id="mansion-canvas" class="block w-full h-full"></canvas>
 
+      <div id="hunt-guide" class="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 rounded-lg bg-black/75 px-4 py-2 text-sm font-bold text-amber-100 text-center hidden"></div>
       <!-- 2P 協作狀態列 -->
       <div id="coop-banner" class="hidden pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-purple-950/85 border border-purple-600/60 text-purple-200 text-xs font-mono-tech flex items-center gap-3">
         <span>🔦 1P 紫光定身</span>
@@ -349,7 +343,7 @@
       <div id="develop-overlay" class="hidden absolute inset-0 z-40 bg-black/82 backdrop-blur-sm flex flex-col items-center justify-center p-4">
         <div class="text-center mb-3">
           <p class="text-xs font-mono-tech tracking-[0.25em] text-amber-400 uppercase mb-1">DARKROOM CHEMICAL DEVELOPING</p>
-          <h2 class="text-lg sm:text-xl font-bold text-stone-100">快速甩動手機或左右晃動滑鼠顯影！</h2>
+          <h2 class="text-lg sm:text-xl font-bold text-stone-100">輕搖手機、連按快門或按空白鍵顯影</h2>
         </div>
 
         <div id="polaroid-wrapper" class="polaroid-card w-64 sm:w-72 p-3 pb-5 rounded-sm flex flex-col items-center">
@@ -882,6 +876,11 @@
     /*************************************************************************
      * 3. 12 種原創維多利亞冷色動畫風幽靈與 4 類差異化行為 AI
      *************************************************************************/
+    const studio = new Image();
+    studio.src = './studio.webp';
+    const portraits = new Image();
+    portraits.src = './spirits.webp';
+
     const GHOSTS = [
       {
         id: 'bride', name: '維多利亞新娘', aiType: 'WANDER', aiLabel: '徘徊靈', baseScore: 1200,
@@ -1191,6 +1190,31 @@
     /*************************************************************************
      * 4. 全局狀態與營運參數
      *************************************************************************/
+    // Keep the original illustrations as a fallback for unavailable or local-file assets.
+    portraits.addEventListener('load', () => {
+      if (location.protocol === 'file:') return;
+      const cellW = portraits.naturalWidth / 4;
+      const cellH = portraits.naturalHeight / 3;
+      GHOSTS.forEach((ghost, index) => {
+        const x = (index % 4) * cellW + 3;
+        const y = Math.floor(index / 4) * cellH + 3;
+        ghost.draw = (context, w, h) => {
+          context.drawImage(portraits, x, y, cellW - 6, cellH - 6, 0, 0, w, h);
+        };
+        const sprite = document.createElement('canvas');
+        sprite.width = sprite.height = 360;
+        const brush = sprite.getContext('2d');
+        ghost.draw(brush, 360, 360);
+        const fade = brush.createRadialGradient(180, 165, 67, 180, 180, 180);
+        fade.addColorStop(0, '#000');
+        fade.addColorStop(1, 'transparent');
+        brush.globalCompositeOperation = 'destination-in';
+        brush.fillStyle = fade;
+        brush.fillRect(0, 0, 360, 360);
+        ghost.sprite = sprite;
+      });
+    });
+
     const config = {
       duration: 60,
       shakeThreshold: 13,
@@ -1482,11 +1506,12 @@
       if (pkt.ts) {
         state.latencyMs = Math.max(8, Math.min(250, Math.abs(now - pkt.ts)));
       }
-      refreshHostPlayerStatus();
+      if (!embedded) refreshHostPlayerStatus();
 
       const p1Active = now - remotePlayerTs.p1 < 15000;
       const p2Active = now - remotePlayerTs.p2 < 15000;
-      const isCoop = p1Active && p2Active;
+      const isCoop = embedded ? bridgeRoleMap.size === 2 : p1Active && p2Active;
+      document.getElementById('coop-banner').classList.toggle('hidden', !isCoop);
       state.coopMode = isCoop;
 
       if (pkt.type === 'join') {
@@ -1508,6 +1533,7 @@
         if (typeof pkt.rawBeta === 'number') state.rawBeta = pkt.rawBeta;
         if (typeof pkt.rawGamma === 'number') state.rawGamma = pkt.rawGamma;
 
+        if (isCoop && role === 'p1') return;
         if (pkt.action === 'SHUTTER' && state.phase === 'HUNT') {
           triggerShutter();
         } else if (pkt.action === 'SHAKE' && state.phase === 'DEVELOP') {
@@ -1541,10 +1567,16 @@
       }
 
       const shakeWrap = document.getElementById('mobile-shake-bar-wrap');
+      if (d.coopMode && state.mobileRole === 'p1') {
+        shakeWrap.classList.add('hidden');
+        document.getElementById('mobile-pad-icon').textContent = '🔦';
+        document.getElementById('mobile-pad-title').textContent = '移動紫光定身，等待攝影師拍照';
+        return;
+      }
       if (d.phase === 'DEVELOP') {
         shakeWrap.classList.remove('hidden');
         document.getElementById('mobile-pad-icon').textContent = '👋';
-        document.getElementById('mobile-pad-title').textContent = '用力甩動或連點螢幕顯影！';
+        document.getElementById('mobile-pad-title').textContent = '輕搖或連點顯影';
         document.getElementById('mobile-shake-pct').textContent = `${Math.round(d.devProgress || 0)}%`;
         document.getElementById('mobile-shake-bar').style.width = `${d.devProgress || 0}%`;
       } else {
@@ -1842,12 +1874,24 @@
      * 7. 遊戲主流程 (開始 / 差異化幽靈 AI / 快門評級 / 顯影 / 結算)
      *************************************************************************/
     let gameTimer = null;
+    const embedded = window.MotionBridge?.isEmbedded();
+    const bridgeRoleMap = new Map();
+    let roundId = 0;
+    let bossStarted = false;
+    let decoyUntil = 0;
+    let lastHuntFrame = 0;
+    const guide = document.getElementById('hunt-guide');
+    const finaleTime = () => Math.ceil(config.duration / 4);
+
 
     const gameNow = () => window.MotionBridge?.now() ?? performance.now();
 
     async function startGame(isCoop = state.coopMode) {
       audio.init();
-      await requestSensors();
+      if (window.MotionBridge?.isPaused()) return;
+      if (!embedded) await requestSensors();
+      roundId++;
+      bossStarted = false;
       state.coopMode = isCoop;
       state.phase = 'HUNT';
       state.timeLeft = config.duration;
@@ -1867,7 +1911,7 @@
 
       localStats.plays++;
       updateHud();
-      spawnGhost();
+      spawnGhost(true);
       syncHostState();
       showToast(state.coopMode ? '🔦 2P 協作開始！1P 紫光定身，2P 抓拍顯影' : '👻 幽靈已現身古宅，循著 EMF 雷達盲找！');
 
@@ -1877,11 +1921,17 @@
         if (gameNow() < nextTick) return;
         nextTick += 1000;
         if (state.phase === 'HUNT' || state.phase === 'DEVELOP') {
+          // Finish an exposed photo without taking time away from the finale.
+          if (state.phase === 'DEVELOP' && state.timeLeft <= finaleTime()) {
+            triggerShakeStep();
+            return;
+          }
           state.timeLeft--;
+          if (state.phase === 'HUNT' && !bossStarted && state.timeLeft <= finaleTime()) spawnGhost();
           updateHud();
           // Host 模式下若有手機曾連線，檢查 15 秒閒置防呆
           const hasRemotePlayer = (remotePlayerTs.p1 > 0 || remotePlayerTs.p2 > 0);
-          if (state.appMode === 'HOST' && hasRemotePlayer && Date.now() - state.lastHeartbeat > 15000) {
+          if (!embedded && state.appMode === 'HOST' && hasRemotePlayer && Date.now() - state.lastHeartbeat > 15000) {
             showToast('⚠️ 偵測到手機閒置逾 15 秒，自動重置待機');
             forceResetToLobby();
             return;
@@ -1894,21 +1944,31 @@
       }, window.MotionBridge?.isEmbedded() ? 100 : 1000);
     }
 
-    function spawnGhost() {
-      // 後半段機率登場壓軸怨靈 Boss
-      let pool = GHOSTS.filter(g => g.aiType !== 'BOSS');
-      if (state.timeLeft <= config.duration * 0.45 && Math.random() < 0.42) {
-        state.ghost = GHOSTS.find(g => g.aiType === 'BOSS');
-        state.ghostHp = 2;
-        audio.playBossWhisper();
-        showToast('👑 警告！壓軸怨靈「古宅黑爵士」降臨（需連拍 2 次）');
-      } else {
-        state.ghost = pool[Math.floor(Math.random() * pool.length)];
-        state.ghostHp = 1;
-      }
+    function spawnGhost(first = false) {
+      const previous = state.ghost;
+      state.uvFrozen = false;
+      state.ghostHp = 1;
       state.ghostX = 0.16 + Math.random() * 0.68;
       state.ghostY = 0.2 + Math.random() * 0.56;
       state.lingerTime = 0;
+      lastHuntFrame = gameNow();
+      if (first) {
+        state.ghost = GHOSTS[0];
+        state.ghostX = 0.6;
+        state.ghostY = 0.47;
+      } else if (!bossStarted && state.timeLeft <= finaleTime()) {
+        bossStarted = true;
+        state.ghost = GHOSTS.find(g => g.aiType === 'BOSS');
+        state.ghostHp = 2;
+        state.cooldownEnd = 0;
+        audio.playBossWhisper();
+        showToast('午夜鐘響，古宅黑爵士現身！');
+      } else {
+        const pool = GHOSTS.filter(g => g !== previous && g.aiType !== 'BOSS'
+          && !(previous?.aiType === 'DECOY' && g.aiType === 'DECOY'));
+        state.ghost = pool[Math.floor(Math.random() * pool.length)];
+      }
+      decoyUntil = gameNow() + 3200;
     }
 
     function updateHud() {
@@ -1918,7 +1978,7 @@
     }
 
     function triggerShutter() {
-      if (state.phase !== 'HUNT') return;
+      if (state.phase !== 'HUNT' || window.MotionBridge?.isPaused()) return;
       const now = gameNow();
       if (now < state.cooldownEnd) {
         showToast('⚡ 閃光燈回充中...');
@@ -1930,7 +1990,7 @@
 
       // 閃光白光
       elFlash.style.transition = 'none';
-      elFlash.style.opacity = '0.92';
+      elFlash.style.opacity = '0.42';
       requestAnimationFrame(() => {
         elFlash.style.transition = 'opacity 0.45s ease-out';
         elFlash.style.opacity = '0';
@@ -1965,13 +2025,16 @@
       } else {
         state.combo = 1.0;
         updateHud();
-        showToast('💨 拍空了！連擊歸零');
+        showToast(dist < 0.23 ? '差一點！讓幽靈靠近框中心再拍' : '訊號太弱，往 EMF 升高的方向移動');
       }
     }
 
     function enterDevelopPhase() {
       state.phase = 'DEVELOP';
       state.devProgress = 0;
+      document.querySelector('#develop-overlay h2').textContent = (state.photos.length ? '顯影 2 次' : '顯影 4 次') + ' · 輕搖手機、連按快門或空白鍵';
+      state.lastMouseX = null;
+      state.lastMouseDir = 0;
       state.ghost.draw(pCtx, pCanvas.width, pCanvas.height);
 
       document.getElementById('polaroid-darkness').style.opacity = '1';
@@ -1988,11 +2051,11 @@
     }
 
     function triggerShakeStep(dir = 1) {
-      if (state.phase !== 'DEVELOP') return;
+      if (state.phase !== 'DEVELOP' || window.MotionBridge?.isPaused()) return;
       audio.playShake();
       if (supportsVibrate) navigator.vibrate(25);
 
-      state.devProgress = Math.min(100, state.devProgress + 16);
+      state.devProgress = Math.min(100, state.devProgress + (state.photos.length ? 50 : 25));
       const wrap = document.getElementById('polaroid-wrapper');
       wrap.style.transform = `rotate(${dir * 13}deg) translateX(${dir * 15}px)`;
       setTimeout(() => { wrap.style.transform = 'rotate(0deg) translateX(0)'; }, 90);
@@ -2032,15 +2095,22 @@
       updateHud();
       showToast(`✨ [${state.currentGrade}級] ${state.ghost.name} +${pts} 分`);
 
+      const capturedRound = roundId;
       const resumeHunt = () => {
-        if (state.timeLeft <= 0) return;
+        if (roundId !== capturedRound || state.phase !== 'REVEALED') return;
+        if (state.ghost.aiType === 'BOSS') {
+          endGame();
+          syncHostState();
+          return;
+        }
         document.getElementById('develop-overlay').classList.add('hidden');
         state.phase = 'HUNT';
         spawnGhost();
         syncHostState();
       };
-      if (window.MotionBridge) MotionBridge.after(1450, resumeHunt);
-      else setTimeout(resumeHunt, 1450);
+      const revealMs = state.photos.length === 1 || state.ghost.aiType === 'BOSS' ? 1450 : 780;
+      if (window.MotionBridge) MotionBridge.after(revealMs, resumeHunt);
+      else setTimeout(resumeHunt, revealMs);
     }
 
     async function endGame() {
@@ -2059,7 +2129,7 @@
       else if (state.score >= 5500) rank = '首席靈異顯影獵人';
       else if (state.score >= 2500) rank = '深夜古宅攝影師';
 
-      document.getElementById('result-rank').textContent = `稱號：${rank}`;
+      document.getElementById('result-rank').textContent = `${state.photos.some(p => p.ghost.aiType === 'BOSS') ? '黑爵士已封印' : '午夜已過，封印未完成'} · ${rank}`;
       document.getElementById('result-score').textContent = state.score;
       document.getElementById('result-count').textContent = state.photos.length;
       document.getElementById('result-grades').textContent = `S:${sCnt} A:${aCnt} B:${bCnt}`;
@@ -2266,6 +2336,7 @@
     }
 
     function forceResetToLobby() {
+      if (embedded) return MotionBridge.exitToLobby();
       clearInterval(gameTimer);
       state.phase = 'IDLE';
       document.getElementById('develop-overlay').classList.add('hidden');
@@ -2295,40 +2366,14 @@
       ctx.fillStyle = '#050507';
       ctx.fillRect(0, 0, w, h);
 
-      // 維多利亞雕花壁紙條紋
-      ctx.strokeStyle = 'rgba(180, 120, 90, 0.04)';
-      ctx.lineWidth = 2;
-      for (let x = 0; x < w; x += 56) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      if (studio.complete && studio.naturalWidth) {
+        const scale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
+        const width = studio.naturalWidth * scale;
+        const height = studio.naturalHeight * scale;
+        ctx.drawImage(studio, (w - width) / 2, (h - height) / 2, width, height);
+        ctx.fillStyle = bossStarted ? 'rgba(42, 2, 16, .46)' : 'rgba(3, 10, 18, .32)';
+        ctx.fillRect(0, 0, w, h);
       }
-
-      // 中央哥德拱窗與月光
-      const winW = Math.min(w * 0.3, 250);
-      const winH = Math.min(h * 0.56, 330);
-      const winX = w / 2 - winW / 2;
-      const winY = h * 0.14;
-      const mg = ctx.createRadialGradient(w/2, winY + winH*0.35, 10, w/2, winY + winH*0.4, winW);
-      mg.addColorStop(0, 'rgba(148, 163, 184, 0.2)');
-      mg.addColorStop(1, 'rgba(15, 23, 42, 0.01)');
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(w/2, winY + winW/2, winW/2, Math.PI, 0);
-      ctx.lineTo(winX + winW, winY + winH);
-      ctx.lineTo(winX, winY + winH);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#111115'; ctx.lineWidth = 6; ctx.stroke();
-
-      // 古董落地鐘 (右側) 與 畫框 (左側)
-      ctx.strokeStyle = '#29201b'; ctx.lineWidth = 5;
-      ctx.strokeRect(w * 0.08, h * 0.25, w * 0.14, h * 0.25);
-      ctx.fillStyle = '#120e0c';
-      ctx.fillRect(w * 0.8, h * 0.34, w * 0.1, h * 0.56);
-      ctx.strokeRect(w * 0.8, h * 0.34, w * 0.1, h * 0.56);
-      // 鐘擺擺動
-      const swing = Math.sin(now * 0.003) * 10;
-      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(w * 0.85, h * 0.45); ctx.lineTo(w * 0.85 + swing, h * 0.68); ctx.stroke();
 
       // 微塵粒子
       ctx.fillStyle = 'rgba(214, 211, 209, 0.25)';
@@ -2344,6 +2389,16 @@
       const vy = state.viewY * h;
       const gx = state.ghostX * w;
       const gy = state.ghostY * h;
+
+      const distance = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
+      if (state.ghost.sprite) {
+        const proximity = Math.max(0, 1 - distance / 0.34);
+        const size = Math.min(w, h) * (bossStarted ? 0.54 : 0.39);
+        ctx.save();
+        ctx.globalAlpha = state.uvFrozen ? 0.94 : 0.1 + 0.78 * proximity + 0.05 * Math.sin(now / 440);
+        ctx.drawImage(state.ghost.sprite, gx - size / 2, gy - size * 0.42, size, size);
+        ctx.restore();
+      }
 
       // 2P 協作：繪製 1P 紫光探照燈
       if (state.coopMode) {
@@ -2407,6 +2462,12 @@
     function updateGhostAI(now) {
       if (state.phase !== 'HUNT' || !state.ghost) return;
 
+      const elapsed = Math.min(100, now - lastHuntFrame);
+      lastHuntFrame = now;
+      if (state.ghost.aiType === 'DECOY' && now >= decoyUntil) {
+        showToast('識破干擾，保住連擊！');
+        spawnGhost();
+      }
       // 2P 協作：1P 紫光自動巡航 (在模擬模式) 或由遠端控制
       if (state.coopMode && state.appMode === 'SIM') {
         state.uvX += (state.ghostX - state.uvX) * 0.035;
@@ -2414,7 +2475,11 @@
       }
 
       const uvDist = Math.hypot(state.uvX - state.ghostX, state.uvY - state.ghostY);
-      state.uvFrozen = state.coopMode && uvDist < 0.14;
+      const frozen = state.coopMode && uvDist < 0.14;
+      if (embedded && frozen && !state.uvFrozen) {
+        MotionBridge.vibrate(MotionBridge.getPlayers()[0]?.playerId, [35, 45, 35]);
+      }
+      state.uvFrozen = frozen;
       const fBadge = document.getElementById('coop-freeze-badge');
       fBadge.textContent = state.uvFrozen ? '🔒 紫光定身中' : '未定身';
       fBadge.className = state.uvFrozen ? 'px-2 py-0.5 rounded bg-purple-700 text-white font-bold' : 'px-2 py-0.5 rounded bg-stone-900 text-stone-400';
@@ -2422,15 +2487,16 @@
       // 若未被紫光定身，執行各類 AI
       if (!state.uvFrozen) {
         if (state.ghost.aiType === 'WANDER' || state.ghost.aiType === 'BOSS') {
-          state.ghostX += state.ghostVx;
-          state.ghostY += state.ghostVy;
+          const step = elapsed * 0.06 * (!state.photos.length && !bossStarted ? 0.35 : 1);
+          state.ghostX += state.ghostVx * step;
+          state.ghostY += state.ghostVy * step;
           if (state.ghostX < 0.14 || state.ghostX > 0.86) state.ghostVx *= -1;
           if (state.ghostY < 0.18 || state.ghostY > 0.82) state.ghostVy *= -1;
         }
         if (state.ghost.aiType === 'PHOTOPHOBIC') {
           const d = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
           if (d < 0.14) {
-            state.lingerTime += 16;
+            state.lingerTime += elapsed;
             if (state.lingerTime > 1800) {
               state.lingerTime = 0;
               state.ghostX = 0.16 + Math.random() * 0.68;
@@ -2438,16 +2504,32 @@
               showToast('⚡ 畏光靈被照太久，驚嚇瞬移逃跑了！');
             }
           } else {
-            state.lingerTime = Math.max(0, state.lingerTime - 16);
+            state.lingerTime = Math.max(0, state.lingerTime - elapsed);
           }
         }
       }
+    }
+
+    function updateGuide(dist, now) {
+      let hint = '移動取景框，追蹤更強的 EMF 訊號';
+      if (state.ghost.aiType === 'DECOY') hint = '雜訊干擾 · 停拍，等它消散';
+      else if (state.ghost.aiType === 'BOSS') hint = state.ghostHp === 2 ? '黑爵士現身 · 拍中兩次封印' : '已命中一次 · 追蹤新位置再拍';
+      else if (state.lingerTime > 900) hint = '畏光靈即將逃走，快拍！';
+      else if (now < state.cooldownEnd) hint = '閃光燈回充中 · 跟住幽靈';
+      else if (dist < 0.15) hint = '已入鏡 · 按快門拍照';
+      else if (!state.photos.length) {
+        const horizontal = Math.abs(state.ghostX - state.viewX) > Math.abs(state.ghostY - state.viewY);
+        const arrow = horizontal ? (state.ghostX > state.viewX ? '→' : '←') : (state.ghostY > state.viewY ? '↓' : '↑');
+        hint = '跟著冷霧移動取景框 ' + arrow;
+      }
+      if (guide.textContent !== hint) guide.textContent = hint;
     }
 
     function gameLoop() {
       requestAnimationFrame(gameLoop);
       if (window.MotionBridge?.isPaused()) return;
       const now = gameNow();
+      guide.classList.toggle('hidden', state.phase !== 'HUNT');
       // 閃光燈冷卻條更新
       const cdLeft = Math.max(0, state.cooldownEnd - now);
       const cdPct = Math.min(100, 100 - (cdLeft / (config.flashCooldown * 1000)) * 100);
@@ -2488,14 +2570,17 @@
           else if (rawEmf >= 50) vBody.classList.add('vib-mid');
           else if (rawEmf >= 25) vBody.classList.add('vib-low');
 
-          // 畫面微震
-          document.getElementById('big-screen-section').classList.toggle('shaking-screen', rawEmf >= 86);
+          updateGuide(dist, now);
 
           // EMF 脈衝音 + 震動 / iOS 視聽降級光暈
           const interval = Math.max(85, 640 - rawEmf * 5.5);
           if (rawEmf > 18 && now - state.lastEmfTick > interval) {
             state.lastEmfTick = now;
             audio.playEmfTick(rawEmf, isDecoy);
+            if (embedded && rawEmf > 35) {
+              const photographer = MotionBridge.getPlayers()[state.coopMode ? 1 : 0];
+              if (photographer) MotionBridge.vibrate(photographer.playerId, [rawEmf > 80 ? 35 : 15]);
+            }
             if (supportsVibrate && rawEmf > 30) {
               navigator.vibrate(rawEmf > 80 ? 45 : 22);
             } else if (!supportsVibrate && rawEmf > 35) {
@@ -2539,6 +2624,7 @@
     function handleMove(clientX, clientY, rect) {
       const nx = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
       const ny = Math.max(0.05, Math.min(0.95, (clientY - rect.top) / rect.height));
+      if (window.MotionBridge?.isPaused()) return;
       if (state.phase === 'HUNT') {
         state.targetX = nx; state.targetY = ny;
         state.rawGamma = Math.round((nx - 0.5) * 72);
@@ -2745,7 +2831,8 @@
         launchMobileMode(urlRoom, urlRole);
       } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
         switchView('HOST');
-        const bridgeRoleMap = new Map();
+        document.getElementById('btn-home').onclick = () => MotionBridge.exitToLobby();
+        document.getElementById('btn-back-launcher').onclick = () => MotionBridge.exitToLobby();
         window.MotionBridge.init({
           onGameStart() {
             startGame(bridgeRoleMap.size >= 2);
@@ -2753,9 +2840,8 @@
           onPlayers(list) {
             bridgeRoleMap.clear();
             list.slice(0, 2).forEach((p, idx) => bridgeRoleMap.set(p.playerId, idx === 1 ? 'p2' : 'p1'));
-            if (list.length >= 2 && !state.coopMode) {
-              state.coopMode = true;
-            }
+            state.coopMode = bridgeRoleMap.size === 2;
+            document.getElementById('coop-banner').classList.toggle('hidden', !state.coopMode);
           },
           onSensor(msg) {
             if (!msg || !msg.pointer) return;
@@ -2773,11 +2859,12 @@
             if (!msg) return;
             const role = bridgeRoleMap.get(msg.playerId);
             if (!role) return;
+            if (MotionBridge.isPaused() || (state.coopMode && role === 'p1')) return;
             if (msg.action === 'HEARTBEAT') {
               remotePlayerTs[role] = Date.now();
               state.lastHeartbeat = remotePlayerTs[role];
             } else if (msg.action === 'TRIGGER_DOWN') {
-              if (state.phase === 'IDLE' || state.phase === 'RESULT') {
+              if (state.phase === 'RESULT') {
                 startGame(state.coopMode);
               } else if (state.phase === 'HUNT') {
                 handleHostIncomingPacket({ type: 'action', role, action: 'SHUTTER', ts: Date.now() });

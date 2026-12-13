@@ -6,8 +6,8 @@ window.GAMES_REGISTRY = [
   {
     id: 'aero-sol-3d',
     title: 'AERO SOL 3D',
-    shortTag: '晴空飛行 · 飛碟魔王',
-    subtitle: '晴空 3D 體感飛行！閃避九宮格雷暴光柵，擊破風暴母艦飛碟！',
+    shortTag: '晴空飛行 · 雙人爭霸',
+    subtitle: '單人挑戰飛碟魔王，或用兩支手機同屏搶分 90 秒！',
     subjectTag: '3D 飛行 · 體感射擊',
     emoji: '✈️',
     themeColor: '#0284C7',
@@ -15,7 +15,7 @@ window.GAMES_REGISTRY = [
     ribbonText: '#0369A1',
     controllerMode: 'AIM_TRIGGER',
     gripLabel: '陀螺儀 / AI 手勢 / 觸控',
-    playersLabel: '1 人主控',
+    playersLabel: '1–2 人',
     hintText: '操控滑翔機閃避九宮格光柵，發射光脈衝擊破飛碟！',
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀體感', desc: '傾斜手機飛行・按鍵射擊與加速・甩動翻滾' },
@@ -83,7 +83,7 @@ window.GAMES_REGISTRY = [
     controllerMode: 'AIM_TRIGGER',
     gripLabel: '指向快門＋甩動顯影',
     playersLabel: '1-2 人協作',
-    hintText: '瞄準幽靈按下快門拍照，拍下後快速搖晃手機完成顯影！',
+    hintText: '跟著 EMF 找幽靈，拍照後輕搖或連按顯影。雙人時 1P 紫光定身、2P 拍照。',
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀取景器', desc: '舉起手機瞄準暗房・按板機拍照・甩動顯影' },
       { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌取景・握拳拍照・揮手顯影' },
