@@ -1917,7 +1917,7 @@
       markPlayerDisconnected(player) {
         if (player.disconnectedAt) return;
         if (this.acceptsGameInput(player)) {
-          this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP' });
+          this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP', cancelled: true });
         }
         player.disconnectedAt = Date.now();
         if (this.duelSeats || this.activeGame?.id === 'phantom-darkroom') this.syncPlayersToIframe();
@@ -1932,7 +1932,7 @@
       removePlayer(playerId) {
         const p = this.players.get(playerId);
         if (!p) return;
-        if (this.acceptsGameInput(p)) this.forwardToGameIframe('ACTION', { playerId, action: 'TRIGGER_UP' });
+        if (this.acceptsGameInput(p)) this.forwardToGameIframe('ACTION', { playerId, action: 'TRIGGER_UP', cancelled: true });
         this.players.delete(playerId);
         this.renderTeacherPanel();
         this.removePlayerCrosshair(playerId);
@@ -2320,7 +2320,7 @@
         if (paused) {
           this.players.forEach(player => {
             if (this.acceptsGameInput(player)) {
-              this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP' });
+              this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP', cancelled: true });
             }
           });
         }
@@ -2817,14 +2817,14 @@
         else if (this.conn && this.conn.open) this.conn.send(payload);
       }
 
-      sendAction(action) {
+      sendAction(action, cancelled = false) {
         if (this.practice) {
           if (action === 'TRIGGER_DOWN') this.firePractice();
           return;
         }
         if (this.roomPaused) return;
         if (action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
-        this.sendToHost({ type: 'ACTION', playerId: this.playerId, action });
+        this.sendToHost({ type: 'ACTION', playerId: this.playerId, action, cancelled });
       }
 
       bindTrigger(button) {
@@ -2900,7 +2900,7 @@
         this.gestureActive = false;
         if (this.gestureRaf) { cancelAnimationFrame(this.gestureRaf); this.gestureRaf = null; }
         if (this.gestureStream) { this.gestureStream.getTracks().forEach(t => t.stop()); this.gestureStream = null; }
-        if (this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP'); }
+        if (this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP', true); }
       }
 
       handleHostMessage(msg) {
@@ -3471,6 +3471,8 @@
           let pinchDown = false;
           let clapDown = false;
           let previousX = null;
+          let trackingLostAt = null;
+          let trackingLost = false;
           const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
           this.gestureHands.onResults(results => {
@@ -3479,12 +3481,21 @@
             const [hand, secondHand] = results.multiHandLandmarks || [];
             if (!hand) {
               statusEl.textContent = '請把張開的手掌放進鏡頭';
+              const titan = this.activeGameId === 'titans-hand-3d';
+              trackingLostAt ??= performance.now();
+              if (titan && performance.now() - trackingLostAt < 300) return;
               openPalmSeen = false;
               fistFrames = 0;
               previousX = null;
-              if (this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP'); }
+              if (this.gestureFistDown || (titan && !trackingLost)) {
+                this.gestureFistDown = false;
+                this.sendAction('TRIGGER_UP', true);
+              }
+              trackingLost = true;
               return;
             }
+            trackingLostAt = null;
+            trackingLost = false;
             ctx.fillStyle = '#0284C7';
             hand.forEach(pt => {
               ctx.beginPath(); ctx.arc((1 - pt.x) * canvasEl.width, pt.y * canvasEl.height, 4, 0, Math.PI * 2); ctx.fill();

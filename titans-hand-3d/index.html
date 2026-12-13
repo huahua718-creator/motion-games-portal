@@ -238,6 +238,8 @@
     </div>
   </div>
 
+  <div id="roundStatus" hidden role="status" class="fixed top-24 sm:top-20 left-1/2 -translate-x-1/2 z-20 max-w-[90vw] w-max pointer-events-none rounded-full border border-sky-300/50 bg-slate-950/85 px-4 py-1.5 text-center text-xs sm:text-sm font-bold text-sky-100"></div>
+
   <!-- Bottom Action Bar (Quick Triggers for Mouse/Touch & Ultimate Clap) -->
   <div id="simControls" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-wrap justify-center items-center gap-2 sm:gap-2.5 pointer-events-auto max-w-[92vw]">
     <button id="btnQuickPinch" class="game-btn px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-fuchsia-500 to-purple-700 text-white font-black text-xs sm:text-sm shadow-lg shadow-purple-900/50 border-b-4 border-purple-900 flex items-center gap-1.5">
@@ -256,9 +258,9 @@
     <button id="telemetryToggle" class="glass-panel rounded-t-xl px-3 py-1.5 text-[11px] font-bold text-emerald-300 flex items-center gap-2 hover:bg-slate-800/80 transition">
       <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
       <span>旗艦 AI 感測監控 (Telemetry)</span>
-      <span id="telemetryArrow">▼</span>
+      <span id="telemetryArrow">▲</span>
     </button>
-    <div id="telemetryBody" class="glass-panel rounded-b-xl rounded-tr-xl p-2.5 text-[10px] sm:text-[11px] font-mono text-slate-200 leading-snug shadow-xl">
+    <div id="telemetryBody" class="hidden glass-panel rounded-b-xl rounded-tr-xl p-2.5 text-[10px] sm:text-[11px] font-mono text-slate-200 leading-snug shadow-xl">
       <pre id="telemetryJson" class="whitespace-pre-wrap break-all text-emerald-200"></pre>
     </div>
   </div>
@@ -305,7 +307,7 @@
         巨神之手：微型城市大暴走 3D
       </h1>
       <p class="text-slate-300 text-xs sm:text-base max-w-2xl mb-4">
-        置身 3D 移軸微縮玩具城市！支援<strong class="text-sky-300">藍光左手</strong>與<strong class="text-amber-300">金光右手</strong>同時辨識，具備商場路人過濾與手掌自適應防抖；撞飛路燈、捏爆隕石，還能使出<strong class="text-amber-300">雙手合十衝擊波</strong>清場！
+        用巨手把市民送進安全區。完成救援練習後，在 <strong class="text-amber-300">90 秒內撐過三波攻勢</strong>，阻止災害摧毀城市。
       </p>
 
       <!-- 4 Gesture Tutorial Cards -->
@@ -710,6 +712,7 @@
     const ultText = document.getElementById('ultText');
     const btnQuickUlt = document.getElementById('btnQuickUlt');
     const timerText = document.getElementById('timerText');
+    const roundStatus = document.getElementById('roundStatus');
     const weatherBadge = document.getElementById('weatherBadge');
     const scoreText = document.getElementById('scoreText');
     const comboBadge = document.getElementById('comboBadge');
@@ -740,13 +743,17 @@
       tiltShiftEnabled: true,
       roiFilterEnabled: true,
       showVideoFeed: false,
-      telemetryOpen: true,
+      telemetryOpen: false,
       timeLeft: 90,
+      practiceLeft: 0,
+      practiced: false,
+      wave: 0,
+      attack: 0,
       hp: 100,
       score: 0,
       combo: 0,
       comboTimer: 0,
-      ultimateCharge: 100, // Starts ready so players can try Clap Ultimate right away!
+      ultimateCharge: 0,
       ultUsedCount: 0,
       clapCooldown: 0,
       prevPalmDist: 1.0,
@@ -799,6 +806,13 @@
     const ISLAND_RADIUS = 11.2;
     const SAFE_ZONE_POS = new THREE.Vector3(6.8, 0.06, 3.2);
     const SAFE_ZONE_RADIUS = 2.4;
+    const HAND_LOSS_GRACE_MS = 300;
+    const CAMERA_STALE_MS = 900;
+    const WAVES = [
+      { label: '第 1 波｜守住市區', interval: 2.1, speed: 1.15, damage: 1 },
+      { label: '第 2 波｜兩側夾擊', interval: 2.2, speed: 1.55, damage: 1.2 },
+      { label: '第 3 波｜暴風總攻', interval: 1.8, speed: 1.95, damage: 1.4 }
+    ];
 
     let buildings = [];       // 3D Building objects
     let physicsProps = [];    // Dynamic streetlights, trees, debris (CANNON.Body + THREE.Object3D)
@@ -967,7 +981,7 @@
       islandGroup.add(padMesh);
 
       // Pulsing Safe Zone Ring
-      const ringGeo = new THREE.TorusGeometry(SAFE_ZONE_RADIUS * 0.92, 0.12, 12, 36);
+      const ringGeo = new THREE.TorusGeometry(SAFE_ZONE_RADIUS, 0.08, 12, 48);
       const ringMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7 });
       safeZoneRing = new THREE.Mesh(ringGeo, ringMat);
       safeZoneRing.rotation.x = Math.PI / 2;
@@ -1231,6 +1245,7 @@
         this.pinchRatio = 0.8;
         this.palmScale = 0.18;
         this.isGrabbing = false;
+        this.lastSeenAt = null;
         this.grabbedEntity = null;
         this.lockedTarget = null;
         this.pinchCooldown = 0;
@@ -1539,14 +1554,17 @@
       return g;
     }
 
-    function spawnDisaster() {
-      const difficulty = 1 + (90 - game.timeLeft) / 85;
-      const roll = Math.random();
+    function spawnDisaster(kind, side) {
+      const wave = WAVES[game.wave];
+      const fromLeft = side === 'left';
+      const difficulty = wave.speed;
 
-      if (roll < 0.36) {
+      if (kind === 'air') {
         // Meteor / Evil UFO -> Auto-repel on hand approach (or Pinch)
         const isUfo = Math.random() < 0.45;
-        const targetB = buildings[Math.floor(Math.random() * buildings.length)];
+        const sideBuildings = buildings.filter(b => fromLeft ? b.x < 0 : b.x >= 0);
+        const candidates = sideBuildings.length ? sideBuildings : buildings;
+        const targetB = candidates[Math.floor(Math.random() * candidates.length)];
         const startPos = new THREE.Vector3(
           targetB.x + (Math.random() - 0.5) * 9,
           15.5,
@@ -1569,12 +1587,12 @@
           vel: dir.multiplyScalar(speed),
           radius: 1.35,
           targetBuilding: targetB,
+          damage: Math.round(12 * wave.damage),
           wobble: Math.random() * 10
         });
-      } else if (roll < 0.68) {
+      } else if (kind === 'wind') {
         // Toxic Cloud / Fire Balloon -> Auto-repel on hand approach (or Air Swipe)
         const isBalloon = Math.random() < 0.45;
-        const fromLeft = Math.random() < 0.5;
         const startPos = new THREE.Vector3(
           fromLeft ? -14.5 : 14.5,
           4.8 + Math.random() * 2.2,
@@ -1593,13 +1611,13 @@
           vel: new THREE.Vector3((fromLeft ? 1 : -1) * (1.4 + Math.random() * 0.7) * difficulty, 0, 0),
           radius: 1.5,
           dmgTimer: 2.2,
+          damage: Math.round(6 * wave.damage),
           blown: false,
           wobble: Math.random() * 10
         });
       } else {
         // Giant Rolling Cheese / Mini Monster -> Auto-repel on hand approach!
         const isMonster = Math.random() < 0.5;
-        const fromLeft = Math.random() < 0.5;
         const startPos = new THREE.Vector3(
           fromLeft ? -10.2 : 10.2,
           1.15,
@@ -1631,17 +1649,27 @@
           grabbedBy: null,
           thrown: false,
           dmgTimer: 2.2,
+          damage: Math.round(8 * wave.damage),
           wobble: Math.random() * 10
         });
       }
     }
 
-    function spawnCitizen() {
-      const startPos = new THREE.Vector3(
-        -5 + Math.random() * 7.5,
-        0.75,
-        -4 + Math.random() * 8
-      );
+    function spawnAttack() {
+      const attack = game.attack++;
+      const side = attack % 2 === 0 ? 'left' : 'right';
+      const opposite = side === 'left' ? 'right' : 'left';
+      const sequence = ['ground', 'air', 'wind'];
+      spawnDisaster(sequence[attack % sequence.length], side);
+      if (game.wave === 2 || (game.wave === 1 && attack % 2 === 0)) {
+        spawnDisaster(sequence[(attack + 1) % sequence.length], opposite);
+      }
+    }
+
+    function spawnCitizen(practice = false) {
+      const startPos = practice
+        ? new THREE.Vector3(2.7, 0.75, 2.9)
+        : new THREE.Vector3(-5 + Math.random() * 7.5, 0.75, -4 + Math.random() * 8);
       const mesh = createEntityMesh('citizen');
       mesh.position.copy(startPos);
       scene.add(mesh);
@@ -1652,10 +1680,11 @@
         mesh,
         body: null,
         pos: startPos,
-        vel: new THREE.Vector3((Math.random() - 0.5) * 2.2, 0, (Math.random() - 0.5) * 2.2),
+        vel: practice ? new THREE.Vector3() : new THREE.Vector3((Math.random() - 0.5) * 2.2, 0, (Math.random() - 0.5) * 2.2),
         radius: 0.95,
         grabbedBy: null,
         thrown: false,
+        practice,
         life: 16,
         wobble: Math.random() * 10
       });
@@ -1703,12 +1732,20 @@
       const mult = Math.min(4, 1 + Math.floor(game.combo / 3) * 0.5);
       const pts = Math.round(basePoints * mult);
       game.score += pts;
-      game.ultimateCharge = Math.min(100, game.ultimateCharge + 14);
+      game.ultimateCharge = Math.min(100, game.ultimateCharge + 10);
       addFloatingText3D(pos3D, `${label} +${pts}`, color);
       updateHud();
     }
 
+    function resolveDisaster(entity) {
+      if (entity.resolved) return false;
+      entity.resolved = true;
+      game.disastersCleared++;
+      return true;
+    }
+
     function damageCity(amount, pos3D) {
+      if (!game.running) return;
       game.hp = Math.max(0, game.hp - amount);
       game.combo = 0;
       game.screenShake = Math.min(1.1, game.screenShake + 0.55);
@@ -1745,15 +1782,14 @@
       const hScr = projectToScreen(h.pos);
       for (let i = entities.length - 1; i >= 0; i--) {
         const e = entities[i];
-        if (e.action === 'pinch') {
+        if (e.action === 'pinch' && !e.resolved) {
           const eScr = projectToScreen(e.pos);
           const dist3D = h.pos.distanceTo(e.pos);
           const dist2D = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
-          if (dist3D < 4.5 || dist2D < 115) {
+          if ((dist3D < 5.5 || dist2D < Math.min(135, W * 0.18)) && resolveDisaster(e)) {
             hitAny = true;
             sfx.playPinchCrush();
             game.screenShake = 0.35;
-            game.disastersCleared++;
             spawnPhysicsDebris(e.pos, e.type === 'ufo' ? 0xc084fc : 0xf97316, 10, 12);
             addScore(160, e.type === 'ufo' ? '捏爆飛碟！' : '捏碎隕石！', e.pos, '#e879f9');
             removeEntityAt(i);
@@ -1782,85 +1818,92 @@
 
       let hitCount = 0;
       for (const e of entities) {
-        if (e.action === 'swipe' && !e.blown) {
+        if (e.action === 'swipe' && resolveDisaster(e)) {
           e.blown = true;
           e.vel.set(dir * 26, 4 + Math.random() * 3, (Math.random() - 0.5) * 4);
           hitCount++;
-          game.disastersCleared++;
-          addScore(130, '神風吹散！', e.pos, '#22d3ee');
+          addScore(200, '神風吹散！', e.pos, '#22d3ee');
         }
       }
       if (hitCount > 0) game.screenShake = 0.25;
     }
 
-    function handleGrabStart(h) {
-      if (!game.running || h.grabbedEntity) return;
-      const hScr = projectToScreen(h.pos);
-      let best = null, bestScore = Infinity;
-
-      // 只抓取黃金市民小人（障礙物改為靠近直接彈開）
-      for (const e of entities) {
-        if (e.type === 'citizen' && !e.thrown && !e.grabbedBy) {
-          const eScr = projectToScreen(e.pos);
-          const d2 = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
-          const d3 = h.pos.distanceTo(e.pos);
-          if ((d2 < 145 || d3 < 5.0) && d2 < bestScore) {
-            bestScore = d2;
-            best = e;
-          }
+    function findRescueTarget(h) {
+      const handPoint = projectToScreen(h.pos);
+      let target = null;
+      let nearest = Math.min(100, W * 0.18);
+      for (const entity of entities) {
+        if (entity.type !== 'citizen' || entity.grabbedBy) continue;
+        const point = projectToScreen(entity.pos);
+        if (!point.visible) continue;
+        const distance = Math.hypot(handPoint.x - point.x, handPoint.y - point.y);
+        if (distance < nearest) {
+          nearest = distance;
+          target = entity;
         }
       }
-
-      if (best) {
-        best.grabbedBy = h;
-        h.grabbedEntity = best;
-        if (best.body) {
-          best.body.type = CANNON.Body.KINEMATIC;
-          best.body.velocity.set(0, 0, 0);
-          best.body.angularVelocity.set(0, 0, 0);
-        }
-        sfx.playGrab();
-      }
+      return target;
     }
 
-    function handleGrabRelease(h) {
-      const e = h.grabbedEntity;
-      if (!e) return;
-      e.grabbedBy = null;
-      h.grabbedEntity = null;
+    function handleGrabStart(h) {
+      if (!game.running || h.grabbedEntity) return;
+      const citizen = findRescueTarget(h);
+      if (!citizen) return;
+      citizen.grabbedBy = h;
+      h.grabbedEntity = citizen;
+      sfx.playGrab();
+    }
 
-      if (e.type === 'citizen') {
-        const dSafe = Math.hypot(e.pos.x - SAFE_ZONE_POS.x, e.pos.z - SAFE_ZONE_POS.z);
-        if (dSafe < SAFE_ZONE_RADIUS + 3.2) {
-          sfx.playRescue();
-          game.citizensSaved++;
-          game.hp = Math.min(100, game.hp + 12);
-          buildings.forEach(b => { b.damage = Math.max(0, b.damage - 0.3); b.healGlow = 1; });
-          spawnPhysicsDebris(SAFE_ZONE_POS.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x34d399, 8, 9);
-          addScore(320, '拯救市民！+12%血量', e.pos, '#34d399');
-          const idx = entities.indexOf(e);
-          if (idx !== -1) removeEntityAt(idx);
-          updateHud();
-          return;
-        }
-        // Gentle drop back to ground
-        e.pos.y = 0.75;
-      } else {
-        // Throw disaster with real Cannon.js physics impulse!
-        e.thrown = true;
-        if (e.body) {
-          e.body.type = CANNON.Body.DYNAMIC;
-          e.body.position.set(e.pos.x, Math.max(2.2, e.pos.y), e.pos.z);
-          const speed = h.vel.length();
-          if (speed > 4) {
-            e.body.velocity.set(h.vel.x * 1.45, Math.max(6, h.vel.y * 1.2 + 6), h.vel.z * 1.3);
-          } else {
-            e.body.velocity.set((e.pos.x < 0 ? -1 : 1) * 16, 11, -6);
-          }
-          e.body.angularVelocity.set(8, 12, 8);
-        }
-        sfx.playThrow();
+    function isInSafeZone(position) {
+      return Math.hypot(position.x - SAFE_ZONE_POS.x, position.z - SAFE_ZONE_POS.z) <= SAFE_ZONE_RADIUS;
+    }
+
+    function handleGrabRelease(h, cancelled = false) {
+      const citizen = h.grabbedEntity;
+      if (!citizen) return;
+      h.grabbedEntity = null;
+      citizen.grabbedBy = null;
+      citizen.pos.set(h.pos.x, 0.75, h.pos.z);
+      if (cancelled || !game.running) return;
+      if (!isInSafeZone(citizen.pos)) {
+        addFloatingText3D(citizen.pos, '移到綠圈內再放手', '#fef08a');
+        return;
       }
+
+      sfx.playRescue();
+      const index = entities.indexOf(citizen);
+      if (index !== -1) removeEntityAt(index);
+      if (citizen.practice) {
+        finishPractice();
+        return;
+      }
+
+      game.citizensSaved++;
+      game.hp = Math.min(100, game.hp + 12);
+      buildings.forEach(b => { b.damage = Math.max(0, b.damage - 0.3); b.healGlow = 1; });
+      spawnPhysicsDebris(SAFE_ZONE_POS.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x34d399, 8, 9);
+      addScore(320, '救援成功！城市耐久 +12%', citizen.pos, '#34d399');
+    }
+
+    function resetHandInput(h) {
+      handleGrabRelease(h, true);
+      h.active = false;
+      h.isGrabbing = false;
+      h.lastSeenAt = null;
+      h.gesture = 'Open_Palm';
+      h.rawCandidate = 'Open_Palm';
+      h.debounceFrames = 0;
+      h.visualGestureTimer = 0;
+      h.wristHistory.length = 0;
+      h.lockedTarget = null;
+      h.rawLandmarks = null;
+    }
+
+    function expireHandTracking(h, now) {
+      if (h.lastSeenAt === null || now - h.lastSeenAt < HAND_LOSS_GRACE_MS) return;
+      const wasHolding = !!h.grabbedEntity;
+      resetHandInput(h);
+      if (wasHolding) showToast('手勢追蹤中斷，已安全放下市民', 1800);
     }
 
     // PRIORITY 3 FLAGSHIP FEATURE: DOUBLE-HAND CLAP SHOCKWAVE ULTIMATE!
@@ -1919,9 +1962,10 @@
       for (let i = entities.length - 1; i >= 0; i--) {
         const e = entities[i];
         if (e.type === 'citizen') continue; // Protect citizens!
-        cleared++;
-        game.disastersCleared++;
-        spawnPhysicsDebris(e.pos, 0xfbbf24, 7, 14);
+        if (resolveDisaster(e)) {
+          cleared++;
+          spawnPhysicsDebris(e.pos, 0xfbbf24, 7, 14);
+        }
         removeEntityAt(i);
       }
 
@@ -1934,9 +1978,10 @@
         }
       }
 
-      const bonus = Math.max(250, cleared * 220);
+      const bonus = cleared * 220;
       game.score += bonus;
-      addFloatingText3D(centerPos3D.clone().add(new THREE.Vector3(0, 2, 0)), `🙏 神明合十衝擊波! 清場 +${bonus}`, '#fef08a');
+      const message = cleared ? `合十衝擊波！清場 +${bonus}` : '合十衝擊波！';
+      addFloatingText3D(centerPos3D.clone().add(new THREE.Vector3(0, 2, 0)), message, '#fef08a');
       updateHud();
     }
 
@@ -2190,10 +2235,8 @@
       game.activeHandsCount = primaryHands.length;
 
       if (primaryHands.length === 0) {
-        hands.forEach(h => {
-          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
-          h.active = false;
-        });
+        hands.forEach(h => expireHandTracking(h, nowMs));
+        game.prevPalmDist = 1;
         skelCtx.fillStyle = 'rgba(255,255,255,0.55)';
         skelCtx.font = '10px sans-serif';
         skelCtx.textAlign = 'center';
@@ -2201,12 +2244,21 @@
         return;
       }
 
-      // Assign Hand 0 (Cyan Left) & Hand 1 (Gold Right)
+      // Keep a single visible hand on its nearest previous controller slot.
+      if (primaryHands.length === 1 && hands[1].active) {
+        const { x, y } = primaryHands[0].lm[9];
+        const distance = h => Math.hypot(h.normX - (1 - x), h.normY - y);
+        if (!hands[0].active || distance(hands[1]) < distance(hands[0])) {
+          primaryHands.unshift(null);
+        }
+      }
+
       for (let idx = 0; idx < 2; idx++) {
         const h = hands[idx];
         const cand = primaryHands[idx];
         if (cand) {
           h.active = true;
+          h.lastSeenAt = nowMs;
           classifyHandWithHysteresis(h, cand.lm, nowMs);
           drawSkeletonOnPreview(
             cand.lm,
@@ -2215,13 +2267,12 @@
             false
           );
         } else {
-          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
-          h.active = false;
+          expireHandTracking(h, nowMs);
         }
       }
 
       // Double-Hand Clap Shockwave Detection!
-      if (hands[0].active && hands[1].active) {
+      if (primaryHands[0] && primaryHands[1]) {
         const palmDist = Math.hypot(hands[0].normX - hands[1].normX, hands[0].normY - hands[1].normY);
         const closingSpeed = game.prevPalmDist - palmDist;
         if (palmDist < 0.14 && closingSpeed > 0.03 && game.ultimateCharge >= 100) {
@@ -2295,6 +2346,8 @@
       if (!game.running || game.mode !== 'mouse') return;
       const h0 = hands[0];
       if (e.button === 0) {
+        updateMouseHand(e.clientX, e.clientY);
+        h0.pos.copy(h0.targetPos);
         h0.isGrabbing = true;
         h0.gesture = 'Closed_Fist';
         handleGrabStart(h0);
@@ -2345,6 +2398,7 @@
       }
       updateMouseHand(t.clientX, t.clientY);
       const h0 = hands[0];
+      h0.pos.copy(h0.targetPos);
       h0.isGrabbing = true;
       h0.gesture = 'Closed_Fist';
       handleGrabStart(h0);
@@ -2379,6 +2433,11 @@
       }
     });
 
+    webglContainer.addEventListener('touchcancel', () => {
+      camState.isDragging = false;
+      if (game.mode === 'mouse') resetHandInput(hands[0]);
+    });
+
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (!game.running) return;
@@ -2396,6 +2455,7 @@
     // 10. UI CONTROLS, WEATHER CYCLE & LIFECYCLE
     // =========================================================================
     function setInputMode(mode) {
+      if (game.mode !== mode) hands.forEach(resetHandInput);
       game.mode = mode;
       if (mode === 'camera') {
         toggleModeBtn.textContent = '📷 雙手 AI';
@@ -2460,7 +2520,13 @@
         btnQuickUlt.style.opacity = '0.5';
       }
 
-      timerText.textContent = Math.ceil(game.timeLeft);
+      timerText.textContent = game.practiceLeft > 0 ? '練習' : Math.ceil(game.timeLeft);
+      const carrying = hands.some(h => h.grabbedEntity);
+      const readyToRelease = hands.some(h => h.grabbedEntity && isInSafeZone(h.pos));
+      const message = game.practiceLeft > 0
+        ? readyToRelease ? '進入安全區，現在放手' : carrying ? '把市民帶到綠色安全區' : '救援練習｜靠近市民後握拳或按住抓取'
+        : readyToRelease ? '進入安全區，現在放手' : WAVES[game.wave].label;
+      if (roundStatus.textContent !== message) roundStatus.textContent = message;
       scoreText.textContent = game.score.toLocaleString();
 
       if (game.combo >= 2) {
@@ -2504,28 +2570,34 @@
       game.score = 0;
       game.combo = 0;
       game.comboTimer = 0;
-      game.ultimateCharge = 100;
+      game.ultimateCharge = 0;
+      game.practiceLeft = game.practiced ? 0 : 18;
+      game.wave = 0;
+      game.attack = 0;
       game.ultUsedCount = 0;
       game.clapCooldown = 0;
       game.disastersCleared = 0;
       game.citizensSaved = 0;
       game.screenShake = 0;
-      game.spawnTimer = 0.8;
-      game.citizenTimer = 5.5;
+      game.spawnTimer = 1.2;
+      game.citizenTimer = 3.5;
 
       // Clear entities & rebuild intact city + props
       for (let i = entities.length - 1; i >= 0; i--) removeEntityAt(i);
       floatingTexts = [];
       windStreaks = [];
       hands.forEach((h, i) => {
-        h.grabbedEntity = null;
-        h.isGrabbing = false;
-        h.gesture = 'Open_Palm';
-        h.active = (game.mode === 'mouse' ? i === 0 : false);
+        resetHandInput(h);
+        h.pinchCooldown = 0;
+        h.swipeCooldown = 0;
+        h.active = game.mode === 'mouse' && i === 0;
       });
 
       buildCityBuildings();
       buildInteractiveProps();
+      if (game.practiceLeft > 0) spawnCitizen(true);
+      lastTime = performance.now();
+      roundStatus.hidden = false;
 
       startOverlay.classList.add('hidden');
       document.getElementById('remoteHostModal').classList.add('hidden');
@@ -2536,15 +2608,24 @@
       updateHud();
     }
 
+    function finishPractice() {
+      game.practiceLeft = 0;
+      game.practiced = true;
+      for (let i = entities.length - 1; i >= 0; i--) {
+        if (entities[i].practice) removeEntityAt(i);
+      }
+    }
+
     function endGame(survived) {
       game.running = false;
+      roundStatus.hidden = true;
       simControls.classList.add('hidden');
       gameOverOverlay.classList.remove('hidden');
 
       document.getElementById('endTitle').textContent = survived ? '🎉 守護成功！' : '💥 城市淪陷了...';
       document.getElementById('endSubtitle').textContent = survived
-        ? '3D 微縮城市在你的神明巨手下安然度過大暴走！'
-        : '別灰心，善用「雙手合十衝擊波」再挑戰一次吧！';
+        ? `守過三波攻勢 · 城市完整度 ${Math.round(game.hp)}% · 拯救 ${game.citizensSaved} 人`
+        : `${WAVES[game.wave].label} · 城市完整度 0% · 拯救 ${game.citizensSaved} 人`;
 
       let rank = 'C', title = '見習小巨神';
       if (game.score >= 5200 && survived) { rank = 'S'; title = '創世雙臂守護神'; }
@@ -2620,7 +2701,8 @@
     }
 
     function applyRemotePacket(pkt) {
-      if (!pkt || pkt.type !== 'hands') return;
+      if (!pkt || pkt.type !== 'hands' || game.mode !== 'remote' || window.MotionBridge?.isPaused()) return;
+      const now = performance.now();
       if (typeof pkt.filtered === 'number') {
         game.filteredPassersby = pkt.filtered;
       }
@@ -2632,16 +2714,22 @@
         seen.add(idx);
         const h = hands[idx];
         h.active = true;
+        h.lastSeenAt = pkt.camera ? now : null;
         h.rawLandmarks = null;
         h.updateTargetFromNorm(rh.nx, rh.ny);
+        if (pkt.touchStart) h.pos.copy(h.targetPos);
+        if (pkt.cancelled) {
+          resetHandInput(h);
+          continue;
+        }
         if (typeof rh.pinchRatio === 'number') h.pinchRatio = rh.pinchRatio;
         if (typeof rh.palmScale === 'number') h.palmScale = rh.palmScale;
 
         if (rh.gesture === 'Air_Pinch') {
-          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
+          if (pkt.camera && h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
           triggerPinchAction(h);
         } else if (rh.gesture === 'Air_Swipe' || rh.swipeDir) {
-          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
+          if (pkt.camera && h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
           triggerSwipeAction(h, rh.swipeDir || 1);
         } else if (rh.gesture === 'Closed_Fist') {
           h.gesture = 'Closed_Fist';
@@ -2662,9 +2750,8 @@
 
       [0, 1].forEach(idx => {
         if (!seen.has(idx)) {
-          const h = hands[idx];
-          if (h.isGrabbing) { h.isGrabbing = false; handleGrabRelease(h); }
-          h.active = false;
+          if (pkt.camera) expireHandTracking(hands[idx], now);
+          else resetHandInput(hands[idx]);
         }
       });
 
@@ -2757,13 +2844,17 @@
               sendToMobile({ type: 'game-started', ts: Date.now() });
             }
           });
-          conn.on('data', (pkt) => handleRemoteControlMsg(pkt));
-          conn.on('close', () => {
-            if (splitConn === conn) {
-              splitConn = null;
-              showToast('⚠️ 手機手勢端已中斷連線', 2500);
-            }
+          conn.on('data', (pkt) => {
+            if (splitConn === conn) handleRemoteControlMsg(pkt);
           });
+          function disconnect() {
+            if (splitConn !== conn) return;
+            splitConn = null;
+            if (game.mode === 'remote') hands.forEach(resetHandInput);
+            showToast('手機控制已斷線，可切換滑鼠或重新連線', 3000);
+          }
+          conn.on('close', disconnect);
+          conn.on('error', disconnect);
         });
         peer.on('error', (err) => {
           console.warn('Remote Host Peer error:', err);
@@ -2880,34 +2971,41 @@
 
       // Touch-pad fallback on phone
       const mTouchPad = document.getElementById('mTouchPad');
-      const sendTouchState = (clientX, clientY, gestureOverride = null) => {
+      const sendTouchState = (clientX, clientY, touchStart = false) => {
         const rect = mTouchPad.getBoundingClientRect();
         const nx = Math.max(0.02, Math.min(0.98, (clientX - rect.left) / rect.width));
         const ny = Math.max(0.02, Math.min(0.98, (clientY - rect.top) / rect.height));
         mHands[0].nx = nx; mHands[0].ny = ny;
         sendToPC({
           type: 'hands',
-          hands: [{ id: 0, nx: Number(nx.toFixed(3)), ny: Number(ny.toFixed(3)), gesture: gestureOverride || (mHands[0].isGrabbing ? 'Closed_Fist' : 'Open_Palm') }],
+          hands: [{ id: 0, nx: Number(nx.toFixed(3)), ny: Number(ny.toFixed(3)), gesture: mHands[0].isGrabbing ? 'Closed_Fist' : 'Open_Palm' }],
+          touchStart,
           clap: false,
           filtered: 0,
           ts: Date.now()
         });
       };
       mTouchPad.addEventListener('pointerdown', (e) => {
+        mTouchPad.setPointerCapture(e.pointerId);
         mHands[0].isGrabbing = true;
-        sendTouchState(e.clientX, e.clientY, 'Closed_Fist');
+        sendTouchState(e.clientX, e.clientY, true);
       });
       mTouchPad.addEventListener('pointermove', (e) => {
         if (e.buttons === 0 && e.pointerType === 'mouse') return;
         sendTouchState(e.clientX, e.clientY);
       });
-      window.addEventListener('pointerup', () => {
-        if (!isMobileSenderMode) return;
-        if (mHands[0].isGrabbing) {
-          mHands[0].isGrabbing = false;
-          sendToPC({ type: 'hands', hands: [{ id: 0, nx: mHands[0].nx, ny: mHands[0].ny, gesture: 'Open_Palm' }], clap: false, ts: Date.now() });
-        }
-      });
+      function releaseTouch(event) {
+        if (!isMobileSenderMode || !mHands[0].isGrabbing) return;
+        mHands[0].isGrabbing = false;
+        sendToPC({
+          type: 'hands',
+          hands: [{ id: 0, nx: mHands[0].nx, ny: mHands[0].ny, gesture: 'Open_Palm' }],
+          cancelled: event.type !== 'pointerup'
+        });
+      }
+      mTouchPad.addEventListener('pointerup', releaseTouch);
+      mTouchPad.addEventListener('pointercancel', releaseTouch);
+      mTouchPad.addEventListener('lostpointercapture', releaseTouch);
 
       document.getElementById('mBtnPinch').onclick = () => {
         sendToPC({ type: 'hands', hands: [{ id: 0, nx: mHands[0].nx, ny: mHands[0].ny, gesture: 'Air_Pinch' }], clap: false, ts: Date.now() });
@@ -3075,7 +3173,7 @@
 
           if (nowMs - mLastSend >= 30 || clap || outHands.some(h => h.gesture === 'Air_Pinch' || h.gesture === 'Air_Swipe')) {
             mLastSend = nowMs;
-            sendToPC({ type: 'hands', hands: outHands, clap, filtered: rejected, ts: Date.now() });
+            sendToPC({ type: 'hands', hands: outHands, camera: true, clap, filtered: rejected, ts: Date.now() });
           }
         }
         requestAnimationFrame(mobileLoop);
@@ -3221,7 +3319,7 @@
     // =========================================================================
     // 11. MAIN 3D SIMULATION, PHYSICS & 2D OVERLAY LOOP
     // =========================================================================
-    function updateGameWorld(dt) {
+    function updateGameWorld(dt, clockDelta) {
       game.elapsed += dt;
 
       // Animate Sky Clouds & Safe Zone Beacon
@@ -3233,8 +3331,9 @@
         }
       }
       if (safeZoneRing) {
-        const s = 1 + Math.sin(game.elapsed * 5) * 0.08;
-        safeZoneRing.scale.set(s, s, 1);
+        const ready = hands.some(h => h.grabbedEntity && isInSafeZone(h.pos));
+        safeZoneRing.material.color.setHex(ready ? 0xfef08a : 0x6ee7b7);
+        safeZoneBeacon.material.opacity = ready ? 0.38 : 0.16;
       }
 
       // Animate Storm Rain Particles
@@ -3304,34 +3403,44 @@
 
       if (!game.running) return;
 
-      // Timer, Weather, Passive Ultimate Charge & Screen Shake
-      game.timeLeft = Math.max(0, game.timeLeft - dt);
-      if (game.timeLeft <= 0) {
-        endGame(true);
-        return;
-      }
-      updateWeatherAtmosphere();
+      if (game.practiceLeft > 0) {
+        game.practiceLeft -= clockDelta;
+        if (game.practiceLeft <= 0) finishPractice();
+      } else {
+        game.timeLeft = Math.max(0, game.timeLeft - clockDelta);
+        if (game.timeLeft === 0) {
+          updateHud();
+          endGame(true);
+          return;
+        }
 
-      game.ultimateCharge = Math.min(100, game.ultimateCharge + dt * 6.5);
-      if (game.clapCooldown > 0) game.clapCooldown -= dt;
+        const wave = Math.min(WAVES.length - 1, Math.floor((90 - game.timeLeft) / 30));
+        if (wave !== game.wave) {
+          game.wave = wave;
+          game.attack = 0;
+          game.spawnTimer = 0.4;
+        } else {
+          game.spawnTimer -= clockDelta;
+        }
+        updateWeatherAtmosphere();
+        game.ultimateCharge = Math.min(100, game.ultimateCharge + dt * 3.5);
+        if (game.spawnTimer <= 0) {
+          spawnAttack();
+          game.spawnTimer = WAVES[game.wave].interval;
+        }
+        game.citizenTimer -= clockDelta;
+        if (game.citizenTimer <= 0) {
+          spawnCitizen();
+          game.citizenTimer = 5.5 + Math.random() * 1.5;
+        }
+      }
+
+      game.clapCooldown = Math.max(0, game.clapCooldown - dt);
       if (game.comboTimer > 0) {
         game.comboTimer -= dt;
         if (game.comboTimer <= 0) game.combo = 0;
       }
-      if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - 2.6 * dt);
-
-      // Spawning Logic (calmer cadence for wide overview)
-      game.spawnTimer -= dt;
-      if (game.spawnTimer <= 0) {
-        spawnDisaster();
-        const prog = (90 - game.timeLeft) / 90;
-        game.spawnTimer = Math.max(1.15, 2.5 - prog * 1.15);
-      }
-      game.citizenTimer -= dt;
-      if (game.citizenTimer <= 0) {
-        spawnCitizen();
-        game.citizenTimer = 6.5 + Math.random() * 2.5;
-      }
+      game.screenShake = Math.max(0, game.screenShake - 2.6 * dt);
 
       // Animate Buildings Damage Squash & Repair Glow
       for (const b of buildings) {
@@ -3349,17 +3458,15 @@
         if (!h.active) continue;
         const hScr = projectToScreen(h.pos);
         for (const e of entities) {
-          if (e.type === 'citizen' || e.thrown || e.blown || e.repelled) continue;
+          if (e.type === 'citizen' || e.resolved) continue;
           const eScr = projectToScreen(e.pos);
           const d3 = h.pos.distanceTo(e.pos);
           const d2 = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
-          if (d3 < 3.4 || d2 < 88) {
-            e.repelled = true;
+          if ((d3 < 2.8 || (eScr.visible && d2 < Math.min(70, W * 0.1))) && resolveDisaster(e)) {
             const away = e.pos.clone().sub(h.pos);
             if (away.lengthSq() < 0.01) away.set(e.pos.x >= 0 ? 1 : -1, 0.5, -0.5);
             away.y = 0;
             away.normalize();
-            game.disastersCleared++;
             game.screenShake = Math.max(game.screenShake, 0.22);
 
             if (e.body) {
@@ -3383,22 +3490,8 @@
         }
       }
 
-      // 2) Magnetic Lock-On Search for Citizens ONLY (只鎖定可抓取的黃金市民小人)
       for (const h of hands) {
-        h.lockedTarget = null;
-        if (!h.active) continue;
-        const hScr = projectToScreen(h.pos);
-        let minD = 145;
-        for (const e of entities) {
-          if (e.type === 'citizen' && !e.thrown && !e.blown && !e.grabbedBy) {
-            const eScr = projectToScreen(e.pos);
-            const d = Math.hypot(hScr.x - eScr.x, hScr.y - eScr.y);
-            if (d < minD) {
-              minD = d;
-              h.lockedTarget = e;
-            }
-          }
-        }
+        h.lockedTarget = h.active && !h.grabbedEntity ? findRescueTarget(h) : null;
       }
 
       // Update Game Entities
@@ -3430,10 +3523,6 @@
             e.mesh.quaternion.copy(e.body.quaternion);
           }
           if (Math.hypot(e.pos.x, e.pos.z) > ISLAND_RADIUS + 4.5 || e.pos.y < -4) {
-            if (e.type !== 'citizen') {
-              game.disastersCleared++;
-              addScore(220, '物理甩飛！', e.pos, '#fb923c');
-            }
             removeEntityAt(i);
           }
           continue;
@@ -3454,7 +3543,7 @@
           e.mesh.rotation.y += dt * 3;
           e.mesh.rotation.x += dt * 1.5;
           if (e.pos.y <= e.targetBuilding.h * 0.65) {
-            damageCity(12, e.pos);
+            damageCity(e.damage, e.pos);
             removeEntityAt(i);
           }
         } else if (e.action === 'swipe') {
@@ -3464,7 +3553,7 @@
           if (Math.abs(e.pos.x) < ISLAND_RADIUS * 0.85) {
             e.dmgTimer -= dt;
             if (e.dmgTimer <= 0) {
-              damageCity(6, new THREE.Vector3(e.pos.x, 1.5, e.pos.z));
+              damageCity(e.damage, new THREE.Vector3(e.pos.x, 1.5, e.pos.z));
               e.dmgTimer = 2.5;
             }
           }
@@ -3480,7 +3569,7 @@
           if (Math.abs(e.pos.x) < ISLAND_RADIUS * 0.82) {
             e.dmgTimer -= dt;
             if (e.dmgTimer <= 0) {
-              damageCity(8, e.pos);
+              damageCity(e.damage, e.pos);
               e.dmgTimer = 2.4;
             }
           }
@@ -3490,8 +3579,8 @@
         } else if (e.type === 'citizen') {
           e.pos.addScaledVector(e.vel, dt);
           e.life -= dt;
-          if (Math.abs(e.pos.x) > 7.5) e.vel.x *= -1;
-          if (Math.abs(e.pos.z) > 6.0) e.vel.z *= -1;
+          if (e.pos.x * e.vel.x > 0 && Math.abs(e.pos.x) > 8.5) e.vel.x *= -1;
+          if (e.pos.z * e.vel.z > 0 && Math.abs(e.pos.z) > 7) e.vel.z *= -1;
           e.mesh.position.set(e.pos.x, 0.75 + Math.abs(Math.sin(e.wobble)) * 0.35, e.pos.z);
           if (e.mesh.userData.arms) {
             e.mesh.userData.arms[0].rotation.z = 0.8 + Math.sin(e.wobble * 2.5) * 0.5;
@@ -3538,7 +3627,21 @@
 
       // 2. Entity Action Icon Badges & Citizen Magnetic Lock-on Rings
       for (const e of entities) {
-        if (e.thrown || e.blown) continue;
+        if (e.resolved) continue;
+        if (game.wave > 0 && e.targetBuilding) {
+          const target = e.targetBuilding;
+          const impact = projectToScreen(new THREE.Vector3(target.x, 0.3, target.z));
+          if (impact.visible) {
+            octx.save();
+            octx.strokeStyle = '#fb7185';
+            octx.lineWidth = 2;
+            octx.setLineDash([4, 4]);
+            octx.beginPath();
+            octx.arc(impact.x, impact.y, 14 + Math.sin(game.elapsed * 12) * 3, 0, Math.PI * 2);
+            octx.stroke();
+            octx.restore();
+          }
+        }
         const scr = projectToScreen(e.pos.clone().add(new THREE.Vector3(0, 1.4, 0)));
         if (!scr.visible) continue;
 
@@ -3558,7 +3661,7 @@
         octx.save();
         octx.font = '18px sans-serif';
         octx.textAlign = 'center';
-        const badge = e.type === 'citizen' ? '🆘✊' : '🖐️💥';
+        const badge = e.type === 'citizen' ? (e.grabbedBy ? '✊' : '🆘') : e.action === 'pinch' ? '🤏' : e.action === 'swipe' ? '💨' : '🖐️';
         octx.fillText(badge, scr.x, scr.y);
         octx.restore();
       }
@@ -3616,16 +3719,20 @@
     let telemetryTimer = 0;
 
     function animate(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const clockDelta = Math.max(0, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, clockDelta);
       lastTime = now;
-      if (window.MotionBridge?.isPaused()) { requestAnimationFrame(animate); return; }
+      if (document.hidden || window.MotionBridge?.isPaused()) {
+        requestAnimationFrame(animate);
+        return;
+      }
 
       if ((W <= 0 || H <= 0) && window.innerWidth > 0 && window.innerHeight > 0) {
         handleResize();
       }
 
       frameCount++;
-      fpsTimer += dt;
+      fpsTimer += clockDelta;
       if (fpsTimer >= 0.5) {
         game.fps = Math.round(frameCount / fpsTimer);
         frameCount = 0;
@@ -3634,9 +3741,12 @@
 
       // 1. Dual-Hand MediaPipe Vision & ROI Passerby Filter
       processCameraFrame(now);
+      for (const h of hands) {
+        if (h.lastSeenAt !== null && now - h.lastSeenAt >= CAMERA_STALE_MS) expireHandTracking(h, now);
+      }
 
       // 2. 3D World & Cannon.js Physics Update
-      updateGameWorld(dt);
+      updateGameWorld(dt, clockDelta);
       updateCameraTransform(0.14);
 
       // 3. Render 3D WebGL + 2D Crisp Overlay
@@ -3673,6 +3783,10 @@
     }
 
     window.addEventListener('resize', handleResize);
+    document.addEventListener('visibilitychange', () => {
+      lastTime = performance.now();
+      if (document.hidden) hands.forEach(resetHandInput);
+    });
 
     function bootstrapApp() {
       const urlRoom = new URLSearchParams(window.location.search).get('room');
@@ -3695,23 +3809,28 @@
               if (!game.running) startGame();
             },
             onSensor(msg) {
-              if (!msg?.pointer) return;
-              if (game.mode !== 'remote') setInputMode('remote');
+              if (!msg?.pointer || game.mode !== 'remote' || window.MotionBridge.isPaused()) return;
               portalPtr.nx = msg.pointer.nx;
               portalPtr.ny = msg.pointer.ny;
               applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm');
             },
             onAction(msg) {
-              if (!msg) return;
+              if (!msg || game.mode !== 'remote') return;
+              if (msg.action === 'TRIGGER_UP' && msg.cancelled) {
+                portalPtr.grabbing = false;
+                resetHandInput(hands[0]);
+                return;
+              }
+              if (window.MotionBridge.isPaused()) return;
               if (msg.action === 'TRIGGER_DOWN' || msg.action === 'TRIGGER_UP') {
                 if (msg.action === 'TRIGGER_DOWN' && !game.running) startGame();
                 portalPtr.grabbing = msg.action === 'TRIGGER_DOWN';
                 applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm');
               } else if (msg.action === 'SHAKE') {
-                applyPortalHand('Air_Swipe');
+                triggerSwipeAction(hands[0]);
                 window.MotionBridge.vibrate(msg.playerId, [40]);
               } else if (msg.action === 'BTN_A') {
-                applyPortalHand('Air_Pinch');
+                triggerPinchAction(hands[0]);
               } else if (msg.action === 'BTN_B') {
                 applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm', true);
               }
