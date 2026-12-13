@@ -118,7 +118,7 @@
       balloons[i].y = canvas.height * (0.28 + Math.random() * 0.65);
     }
     setInterval(() => {
-      if (balloons.length < 9) spawnBalloon();
+      if (!window.MotionBridge?.isPaused() && balloons.length < 9) spawnBalloon();
     }, 780);
 
     function renderPlayerScores() {
@@ -246,6 +246,8 @@
     }
 
     function loop() {
+      requestAnimationFrame(loop);
+      if (window.MotionBridge?.isPaused()) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       // Balloons
@@ -374,7 +376,6 @@
         ctx.restore();
       });
 
-      requestAnimationFrame(loop);
     }
     loop();
   </script>

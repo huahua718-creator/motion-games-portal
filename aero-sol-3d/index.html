@@ -682,9 +682,7 @@
   <!-- APPLICATION LOGIC (ES MODULE: FIREBASE + THREE.JS + MEDIAPIPE + AUDIO) -->
   <!-- ====================================================================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    let firestore;
 
     // =========================================================================
     // 1. GLOBAL CONFIGURATION & STATE
@@ -1170,16 +1168,22 @@
     async function initSyncEngine() {
       if (firebaseConfig) {
         try {
-          const app = initializeApp(firebaseConfig);
-          state.auth = getAuth(app);
-          state.db = getFirestore(app);
+          const [appApi, authApi, firestoreApi] = await Promise.all([
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+          ]);
+          const app = appApi.initializeApp(firebaseConfig);
+          firestore = firestoreApi;
+          state.auth = authApi.getAuth(app);
+          state.db = firestore.getFirestore(app);
 
           // MANDATORY RULE 3: Auth BEFORE any Firestore operations
           if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            const cred = await signInWithCustomToken(state.auth, __initial_auth_token);
+            const cred = await authApi.signInWithCustomToken(state.auth, __initial_auth_token);
             state.user = cred.user;
           } else {
-            const cred = await signInAnonymously(state.auth);
+            const cred = await authApi.signInAnonymously(state.auth);
             state.user = cred.user;
           }
         } catch (err) {
@@ -1230,12 +1234,12 @@
 
       // 3) Firebase Firestore Real-Time Sync (activates automatically once MANUAL_FIREBASE_CONFIG is filled)
       if (state.db && state.user) {
-        const ctrlDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${roomId}_ctrl`);
-        const screenDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${roomId}_screen`);
+        const ctrlDocRef = firestore.doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${roomId}_ctrl`);
+        const screenDocRef = firestore.doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${roomId}_screen`);
 
         if (state.role === 'bigscreen') {
           // Listen to controller updates
-          state.unsubCtrl = onSnapshot(ctrlDocRef, (snap) => {
+          state.unsubCtrl = firestore.onSnapshot(ctrlDocRef, (snap) => {
             if (snap.exists()) {
               handleIncomingControllerPacket(snap.data());
             }
@@ -1244,7 +1248,7 @@
           });
 
           // Announce room ready
-          setDoc(screenDocRef, {
+          firestore.setDoc(screenDocRef, {
             event: 'room-ready',
             roomId,
             hapticSeq: 0,
@@ -1253,7 +1257,7 @@
 
         } else {
           // Controller listens to big screen (for haptic-feedback & ping)
-          state.unsubScreen = onSnapshot(screenDocRef, (snap) => {
+          state.unsubScreen = firestore.onSnapshot(screenDocRef, (snap) => {
             if (snap.exists()) {
               handleIncomingScreenPacket(snap.data());
             }
@@ -1308,8 +1312,8 @@
 
       // Send via Firestore (when Firebase config is provided)
       if (state.db && state.user) {
-        const ctrlDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${state.roomId}_ctrl`);
-        setDoc(ctrlDocRef, payload).catch(() => {});
+        const ctrlDocRef = firestore.doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${state.roomId}_ctrl`);
+        firestore.setDoc(ctrlDocRef, payload).catch(() => {});
       }
     }
 
@@ -1332,8 +1336,8 @@
         try { state.peerConn.send(payload); } catch (e) {}
       }
       if (state.db && state.user) {
-        const screenDocRef = doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${state.roomId}_screen`);
-        setDoc(screenDocRef, payload, { merge: true }).catch(() => {});
+        const screenDocRef = firestore.doc(state.db, 'artifacts', appId, 'public', 'data', 'flight_rooms', `${state.roomId}_screen`);
+        firestore.setDoc(screenDocRef, payload, { merge: true }).catch(() => {});
       }
     }
 
@@ -2832,6 +2836,7 @@
       if (state.role !== 'bigscreen' || !threeInitialized) return;
 
       const dt = Math.min(clock.getDelta(), 0.05);
+      if (window.MotionBridge?.isPaused()) return;
 
       if (!state.game.flightStarted || state.game.waitingGestureLoad) {
         const hoverY = 1.0 + Math.sin(performance.now() * 0.0022) * 0.18;
@@ -3245,7 +3250,8 @@
                   clearBoss();
                   updateScoreHUD();
                   updateMissionHUD();
-                  setTimeout(() => triggerFlightEnd(true), 650);
+                  if (window.MotionBridge) MotionBridge.after(650, () => triggerFlightEnd(true));
+                  else setTimeout(() => triggerFlightEnd(true), 650);
                 }
               }
               break;
@@ -3997,6 +4003,9 @@
         if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') state.keys.boost = true;
       });
 
+      window.addEventListener('blur', () => {
+        Object.keys(state.keys).forEach(key => { state.keys[key] = false; });
+      });
       window.addEventListener('keyup', (e) => {
         if (state.role !== 'bigscreen') return;
         if (e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.up = false;
@@ -4009,9 +4018,9 @@
     }
 
     // =========================================================================
-    // 10. BOOTSTRAP ON WINDOW LOAD
+    // 10. BOOTSTRAP
     // =========================================================================
-    window.onload = async function () {
+    async function boot() {
       bindAllUI();
 
       if (state.role === 'controller') {
@@ -4056,13 +4065,14 @@
               triggerTurboBarrelRoll();
             } else if (msg.action === 'BTN_B') {
               state.input.boost = true;
-              setTimeout(() => { state.input.boost = false; }, 900);
+              MotionBridge.after(900, () => { state.input.boost = false; });
             }
           }
         });
       }
       animate();
-    };
+    }
+    boot();
   </script>
 </body>
 </html>

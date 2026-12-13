@@ -21,6 +21,39 @@
   const MotionBridge = {
     _initialized: false,
     _started: false,
+    _pausedAt: null,
+    _pauseElapsed: 0,
+    _gameTimers: new Set(),
+
+    isPaused() { return this._pausedAt !== null; },
+    now() { return (this._pausedAt ?? performance.now()) - this._pauseElapsed; },
+
+    after(delay, callback) {
+      const timer = { due: this.now() + delay, callback };
+      this._gameTimers.add(timer);
+      this._scheduleTimer(timer);
+    },
+
+    _scheduleTimer(timer) {
+      if (this.isPaused()) return;
+      timer.id = setTimeout(() => {
+        this._gameTimers.delete(timer);
+        timer.callback();
+      }, Math.max(0, timer.due - this.now()));
+    },
+
+    _setPaused(paused) {
+      if (paused === this.isPaused()) return;
+      if (paused) {
+        this._pausedAt = performance.now();
+        this._gameTimers.forEach(timer => clearTimeout(timer.id));
+      } else {
+        this._pauseElapsed += performance.now() - this._pausedAt;
+        this._pausedAt = null;
+        this._gameTimers.forEach(timer => this._scheduleTimer(timer));
+      }
+    },
+
     _handlers: {
       onPlayers: null,
       onGameStart: null,
@@ -54,7 +87,7 @@
         this._initialized = true;
         global.addEventListener('message', (event) => {
           const data = event && event.data;
-          if (!data || data.source !== 'MOTION_PORTAL') return;
+          if (!data || event.source !== global.parent || data.source !== 'MOTION_PORTAL') return;
 
           const { event: evtName, payload } = data;
           if (evtName === 'PLAYERS_SYNC') {
@@ -63,6 +96,8 @@
           } else if (evtName === 'GAME_START') {
             this._started = true;
             if (this._handlers.onGameStart) this._handlers.onGameStart(payload || {});
+          } else if (evtName === 'GAME_PAUSE') {
+            this._setPaused(Boolean(payload?.paused));
           } else if (evtName === 'SENSOR_FRAME' && this._handlers.onSensor) {
             this._handlers.onSensor(payload);
           } else if (evtName === 'ACTION' && this._handlers.onAction) {

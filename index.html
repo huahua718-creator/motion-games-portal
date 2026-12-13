@@ -105,6 +105,8 @@
       box-shadow: 0 -8px 22px rgba(58, 32, 16, 0.3);
     }
 
+    .range-paused .paper-target-rise, .range-paused .paper-target-knockdown { animation-play-state: paused; }
+
     .range-floor {
       background:
         linear-gradient(0deg, #96572a44, transparent 58%),
@@ -396,6 +398,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-open-teacher" type="button" class="paper-badge px-2.5 py-2 rounded-2xl text-xs font-black text-ink">老師控台</button>
           <button id="btn-open-leaderboard" type="button" class="paper-badge px-3 py-2 rounded-2xl bg-amber-50 text-amber-800 text-xs sm:text-sm font-black btn-tactile flex items-center gap-1.5 hover:bg-amber-100">
             <span>🏆</span>
             <span class="hidden md:inline">排行榜 (L)</span>
@@ -423,7 +426,7 @@
           <span class="text-2xl sm:text-3xl animate-bounce">🎯</span>
           <div>
             <div class="text-[10px] font-black tracking-widest text-amber-300 uppercase">CARNIVAL PAPER SHOOTING GALLERY</div>
-            <div class="text-sm sm:text-lg font-black">20 秒嘉年華打靶開賽！射倒散布在地面的紙雕靶！</div>
+            <div id="range-heading" class="text-sm sm:text-lg font-black">20 秒嘉年華打靶</div>
           </div>
         </div>
         <div class="flex items-center gap-2 sm:gap-2.5">
@@ -515,11 +518,12 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="btn-stage-sim" type="button" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-skyplay text-xs font-black border border-sky-200 btn-tactile">
+          <button id="btn-stage-teacher" type="button" class="px-3 py-1.5 rounded-xl bg-amber-100 text-xs font-black text-ink">老師控台</button>
+          <button id="btn-stage-sim" type="button" class="hidden sm:block px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-skyplay text-xs font-black border border-sky-200 btn-tactile">
             🔫 虛擬手把
           </button>
           <button id="btn-exit-game" type="button" class="px-3.5 py-1.5 rounded-xl bg-carnival hover:bg-red-600 text-white text-xs sm:text-sm font-black shadow-sm btn-tactile">
-            🎪 返回射擊攤 (ESC)
+            返回大廳
           </button>
         </div>
       </div>
@@ -530,6 +534,9 @@
           <div class="text-sm font-black text-ink">正在載入嘉年華遊戲卡匣...</div>
         </div>
 
+        <div id="game-pause-cover" class="hidden absolute inset-0 z-30 bg-black/55 flex items-center justify-center pointer-events-auto">
+          <p class="rounded-2xl bg-cream px-6 py-4 text-lg font-black text-ink" role="status">老師已暫停</p>
+        </div>
         <!-- 等待玩家於手機選擇控制方式 -->
         <div id="control-wait-overlay" class="hidden absolute inset-0 z-20 bg-[#2E2119]/75 backdrop-blur-md flex items-center justify-center p-4">
           <div class="paper-badge rounded-[2.2rem] max-w-md w-full p-6 sm:p-8 text-center space-y-4">
@@ -735,6 +742,32 @@
     </aside>
 
     <!-- 全螢幕光束與彩紙花粒子層（置於所有彈窗之上） -->
+    <div id="teacher-panel" class="hidden fixed inset-0 z-[110] bg-black/60 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-labelledby="teacher-title">
+      <section class="paper-badge rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="teacher-title" class="text-xl font-black text-ink">老師控台</h2>
+          <button type="button" id="btn-close-teacher" class="rounded-lg bg-amber-100 px-3 py-2 text-sm font-bold">關閉</button>
+        </div>
+        <label class="flex items-center gap-2 text-sm font-bold text-ink">
+          <input id="teacher-mode" type="checkbox" class="accent-red-600"> 由老師統一開始和換關
+        </label>
+        <p id="teacher-status" class="text-sm text-amber-950" role="status"></p>
+        <label class="block space-y-1 text-sm font-bold">
+          <span>遊戲</span>
+          <select id="teacher-game" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2"></select>
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-teacher-start" type="button" class="rounded-xl bg-carnival px-4 py-2 text-sm font-black text-white">開始遊戲</button>
+          <button id="btn-teacher-pause" type="button" class="rounded-xl bg-sky-100 px-4 py-2 text-sm font-black text-sky-900 disabled:opacity-40">暫停</button>
+          <button id="btn-teacher-lobby" type="button" class="rounded-xl bg-amber-100 px-4 py-2 text-sm font-black disabled:opacity-40">返回大廳</button>
+        </div>
+        <div>
+          <h3 id="teacher-player-count" class="text-sm font-black text-ink"></h3>
+          <ul id="teacher-roster" class="mt-1.5 grid gap-1 text-sm"></ul>
+        </div>
+      </section>
+    </div>
+
     <canvas id="fx-canvas" class="fixed inset-0 z-[114] pointer-events-none block w-full h-full"></canvas>
 
     <!-- 多人光束槍準心層（置於所有彈窗之上，可遙控點選所有網頁按鈕） -->
@@ -860,6 +893,9 @@
       { id: 'GYRO', icon: '📱', title: '手機陀螺儀', desc: '轉動手機瞄準，按板機確認' },
       { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌移動準心，握拳確認' }
     ];
+
+    const RANGE_GAME = { id: 'range-challenge', emoji: '🎯', title: '20 秒嘉年華打靶', playersLabel: '同屏挑戰' };
+    const ROOM_GAMES = [...GAMES_REGISTRY, RANGE_GAME];
 
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function generateRoomCode() {
@@ -1247,7 +1283,23 @@
     const TargetRangeGame = {
       active: false, durationSec: 20, endTime: 0, lastWholeSec: 20,
       hits: 0, score: 0, combo: 0, maxCombo: 0, bestHits: 0,
-      playerStats: {}, activeTargets: [], spawnTimers: [], timerId: null, maxPerTier: 2,
+      playerStats: {}, activeTargets: [], spawnQueue: [], timerId: null, pausedAt: null, pauseElapsed: 0, maxPerTier: 2,
+
+      now() { return (this.pausedAt ?? performance.now()) - this.pauseElapsed; },
+
+      setPaused(paused) {
+        if (paused) {
+          this.pausedAt = performance.now();
+          clearTimeout(this.timerId);
+        } else if (this.pausedAt !== null) {
+          this.pauseElapsed += performance.now() - this.pausedAt;
+          this.pausedAt = null;
+          this.loop();
+        }
+        document.getElementById('carnival-range-arena').classList.toggle('range-paused', paused);
+        document.getElementById('range-heading').textContent = paused ? '老師已暫停' : '20 秒嘉年華打靶';
+
+      },
 
       pickTargetForTier(tier) {
         const pool = CARNIVAL_PAPER_TARGETS.filter(t => t.tier === tier);
@@ -1261,7 +1313,11 @@
         if (HostEngine.state !== 'LOBBY' || this.active) return;
         this.active = true; this.hits = 0; this.score = 0; this.combo = 0; this.maxCombo = 0;
         this.playerStats = {}; this.lastWholeSec = this.durationSec;
-        this.endTime = performance.now() + this.durationSec * 1000;
+        this.pausedAt = null;
+        this.pauseElapsed = 0;
+        this.endTime = this.now() + this.durationSec * 1000;
+        document.getElementById('carnival-range-arena').classList.remove('range-paused');
+        document.getElementById('range-heading').textContent = '20 秒嘉年華打靶';
 
         LeaderboardManager.close();
         document.getElementById('range-result-modal').classList.add('hidden');
@@ -1286,11 +1342,11 @@
           this.scheduleSpawn(tier, 360 + idx * 180);
         });
         this.loop();
+        HostEngine.broadcastClassroomState();
       },
 
       clearTargets() {
-        this.spawnTimers.forEach(t => clearTimeout(t));
-        this.spawnTimers = [];
+        this.spawnQueue = [];
         this.activeTargets = [];
         [0, 1, 2].forEach(tier => {
           const el = document.getElementById(`tier-targets-${tier}`);
@@ -1299,13 +1355,7 @@
       },
 
       scheduleSpawn(tier, delayMs = 260) {
-        const tid = setTimeout(() => {
-          if (!this.active) return;
-          const aliveInTier = this.activeTargets.filter(t => t.alive && t.tier === tier).length;
-          if (aliveInTier >= this.maxPerTier) return;
-          this.spawnInTier(tier);
-        }, delayMs);
-        this.spawnTimers.push(tid);
+        this.spawnQueue.push({ tier, due: this.now() + delayMs });
       },
 
       spawnInTier(tier) {
@@ -1339,13 +1389,13 @@
 
         this.activeTargets.push({
           id: 't_' + Math.random().toString(36).slice(2, 8),
-          tier, type, el, alive: true, xPct, bornTs: performance.now(),
+          tier, type, el, alive: true, xPct, bornTs: this.now(),
           lifeMs: type.kind === 'golden-star-trophy' ? 3300 : 5200
         });
       },
 
       handleShotAt(clientX, clientY, shooter) {
-        if (!this.active) return false;
+        if (!this.active || this.pausedAt !== null) return false;
         let hitObj = null;
         for (let i = this.activeTargets.length - 1; i >= 0; i--) {
           const item = this.activeTargets[i];
@@ -1377,7 +1427,7 @@
           const rect = hitObj.el.getBoundingClientRect();
           hitObj.el.classList.remove('paper-target-rise');
           hitObj.el.classList.add('paper-target-knockdown');
-          setTimeout(() => hitObj.el.remove(), 260);
+          hitObj.el.addEventListener('animationend', () => hitObj.el.remove(), { once: true });
 
           const isHigh = t.points >= 30;
           SoundFX.play(isHigh ? 'goldHit' : 'hit');
@@ -1405,8 +1455,13 @@
       },
 
       loop() {
-        if (!this.active) return;
-        const now = performance.now();
+        if (!this.active || this.pausedAt !== null) return;
+        const now = this.now();
+        const due = this.spawnQueue.filter(item => item.due <= now);
+        this.spawnQueue = this.spawnQueue.filter(item => item.due > now);
+        due.forEach(({ tier }) => {
+          if (this.activeTargets.filter(target => target.alive && target.tier === tier).length < this.maxPerTier) this.spawnInTier(tier);
+        });
         const remainMs = Math.max(0, this.endTime - now);
         const remainSec = remainMs / 1000;
 
@@ -1426,7 +1481,7 @@
             item.alive = false;
             item.el.classList.remove('paper-target-rise');
             item.el.classList.add('paper-target-knockdown');
-            setTimeout(() => item.el.remove(), 250);
+            item.el.addEventListener('animationend', () => item.el.remove(), { once: true });
             this.activeTargets.splice(i, 1);
             this.scheduleSpawn(item.tier, 200);
             continue;
@@ -1495,10 +1550,14 @@
           gameId: 'range-result', gameTitle: '🎯 20 秒打靶結算', score: this.score,
           hintText: '可輸入姓名登榜，或操作大屏再挑戰。'
         });
+        HostEngine.broadcastClassroomState();
       },
 
       stopAndRestoreLobby() {
         this.active = false;
+        this.pausedAt = null;
+        HostEngine.setPaused(false);
+        document.getElementById('carnival-range-arena').classList.remove('range-paused');
         clearTimeout(this.timerId);
         this.clearTargets();
 
@@ -1513,6 +1572,7 @@
           gameId: null, gameTitle: '嘉年華 3D 紙雕射擊攤',
           hintText: '移動準心瞄準，再按板機或握拳點選。'
         });
+        HostEngine.broadcastClassroomState();
       }
     };
 
@@ -1527,6 +1587,8 @@
       waitingForControl: false,
       gameIframeReady: false,
       gameStartInfo: null,
+      teacherMode: false,
+      paused: false,
       leaderId: null,
       players: new Map(),
       loadingTimeout: null,
@@ -1619,21 +1681,30 @@
         }
         try {
           this.peer = new Peer(`motionclass-${this.roomCode}`);
+          const reconnect = () => {
+            if (!this.peer.disconnected || this.peer.destroyed || !navigator.onLine) return;
+            statusEl.textContent = '正在恢復大屏連線，房間碼保留中…';
+            this.peer.reconnect();
+          };
+          this.peer.on('disconnected', () => {
+            clearTimeout(this.peerReconnectTimer);
+            this.peerReconnectTimer = setTimeout(reconnect, 1000);
+          });
+          window.addEventListener('online', reconnect);
           this.peer.on('open', () => {
+            clearTimeout(this.peerReconnectTimer);
             statusEl.textContent = `嘉年華攤位 ${this.roomCode} 已營業（支援 1–8 人掃碼）`;
             if (dotEl) dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
           });
           this.peer.on('connection', (conn) => {
             conn.on('data', (msg) => this.handleClientMessage(msg, conn, null));
             conn.on('close', () => {
-              for (const p of this.players.values()) {
-                if (p.conn === conn) {
-                  if (this.acceptsGameInput(p)) this.forwardToGameIframe('ACTION', { playerId: p.playerId, action: 'TRIGGER_UP' });
-                  p.disconnectedAt = Date.now();
-                  p.conn = null;
-                  break;
-                }
-              }
+              const player = [...this.players.values()].find(p => p.conn === conn);
+              if (player) this.markPlayerDisconnected(player);
+            });
+            conn.on('error', () => {
+              const player = [...this.players.values()].find(p => p.conn === conn);
+              if (player) this.markPlayerDisconnected(player);
             });
           });
           this.peer.on('error', () => {
@@ -1657,7 +1728,7 @@
       },
 
       ensureCrosshairsVisibleForUI() {
-        this.players.forEach(p => this.updatePlayerCrosshair(p));
+        this.players.forEach(p => { if (!p.disconnectedAt) this.updatePlayerCrosshair(p); });
       },
 
       handleClientMessage(msg, conn, virtualClient) {
@@ -1669,8 +1740,19 @@
         player.lastSeen = Date.now();
         player.disconnectedAt = null;
         if (msg.type === 'PING') {
+          this.sendToPlayer(player, { type: 'PONG' });
           if (this.activeGame?.id === 'phantom-darkroom' && this.acceptsGameInput(player)) {
             this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'HEARTBEAT' });
+          }
+          return;
+        }
+
+        if (msg.type === 'PRACTICE_READY') {
+          const control = LOBBY_CONTROLS.find(option => option.id === msg.control);
+          if (control) {
+            player.practiceControl = control.id;
+            player.practiceReady = Boolean(msg.ready);
+            this.renderTeacherPanel();
           }
           return;
         }
@@ -1682,7 +1764,7 @@
           return;
         }
 
-        if (msg.type === 'LAUNCH_GAME' && this.state === 'LOBBY' && !TargetRangeGame.active &&
+        if (msg.type === 'LAUNCH_GAME' && !this.teacherMode && this.state === 'LOBBY' && !TargetRangeGame.active &&
             document.getElementById('range-result-modal').classList.contains('hidden')) {
           if (msg.gameId === 'range-challenge') TargetRangeGame.start();
           else this.launchGame(msg.gameId, player);
@@ -1706,12 +1788,14 @@
             player.nx = clamp(msg.pointer.nx, 0, 1);
             player.ny = clamp(msg.pointer.ny, 0, 1);
           }
+          if (this.paused) return;
           if (this.shouldShowRemotePointer()) this.updatePlayerCrosshair(player);
           else if (this.acceptsGameInput(player)) this.forwardToGameIframe('SENSOR_FRAME', msg);
           return;
         }
 
         if (msg.type === 'ACTION') {
+          if (this.paused || (this.teacherMode && msg.action === 'HOME_HOLD')) return;
           if (msg.action === 'HOME_HOLD') {
             if (this.state === 'IN_GAME') {
               showToast(`P${player.seatIndex} ${player.name} 已返回嘉年華射擊攤`, 'info');
@@ -1732,6 +1816,7 @@
             return;
           }
           if (this.shouldShowRemotePointer()) {
+            if (this.teacherMode && !TargetRangeGame.active && !this.isAnyOverlayModalOpen()) return;
             if (msg.action === 'SHAKE' && this.state === 'LOBBY' && !TargetRangeGame.active) {
               this.triggerLobbyAvatarCheer(player.playerId);
             } else if (msg.action === 'TRIGGER_DOWN') {
@@ -1752,6 +1837,7 @@
       handlePlayerControlSelected(player, controlType) {
         if (!this.activeGame?.controlOptions.some(opt => opt.id === controlType)) return;
         if (player) player.gameControl = controlType;
+        this.renderTeacherPanel();
         if (this.gameIframeReady) this.syncPlayersToIframe();
         if (!this.waitingForControl) return;
         if (player && player.playerId !== this.leaderId) return;
@@ -1771,7 +1857,9 @@
       registerPlayer(msg, conn, virtualClient) {
         let player = this.players.get(msg.playerId);
         if (player) {
+          const previousConnection = player.conn;
           player.conn = conn; player.virtualClient = virtualClient;
+          if (previousConnection !== conn) previousConnection?.close?.();
           player.lastSeen = Date.now(); player.disconnectedAt = null;
           if (msg.name) player.name = msg.name.slice(0, 10);
           showToast(`🔄 P${player.seatIndex} ${player.name} 已重連回原座位`, 'success');
@@ -1799,14 +1887,15 @@
 
         if (!this.leaderId || !this.players.has(this.leaderId)) this.leaderId = player.playerId;
 
-        const currentMode = this.activeGame ? 'SELECT_CONTROL' : 'LOBBY_POINTER';
+        const rangeResult = !document.getElementById('range-result-modal').classList.contains('hidden');
+        const currentMode = this.activeGame ? 'SELECT_CONTROL' : rangeResult ? 'LEADERBOARD_SUBMIT' : 'LOBBY_POINTER';
         this.sendToPlayer(player, {
           type: 'WELCOME',
           playerId: player.playerId, seatIndex: player.seatIndex, color: player.color,
           isLeader: player.playerId === this.leaderId, state: this.state,
-          activeGame: this.activeGame?.id || (TargetRangeGame.active ? 'range-challenge' :
-            document.getElementById('range-result-modal').classList.contains('hidden') ? null : 'range-result'),
-          mode: currentMode,
+          managed: this.teacherMode, paused: this.paused, gameControl: player.gameControl,
+          activeGame: this.activeGame?.id || (TargetRangeGame.active ? 'range-challenge' : rangeResult ? 'range-result' : null),
+          mode: currentMode, score: rangeResult ? TargetRangeGame.score : undefined,
           targetMode: this.activeGame ? this.activeGame.controllerMode : 'LOBBY_POINTER',
           controlOptions: this.activeGame ? (this.activeGame.controlOptions || []) : [],
           gameTitle: this.activeGame ? this.activeGame.title : (TargetRangeGame.active ? '🎯 20秒嘉年華打靶中！' : '嘉年華 3D 紙雕射擊攤'),
@@ -1814,9 +1903,24 @@
         });
 
         this.renderPlayersDock();
+        this.renderTeacherPanel();
         this.broadcastRoomUpdate();
         if (this.shouldShowRemotePointer()) this.updatePlayerCrosshair(player);
         else if (this.state === 'IN_GAME') this.syncPlayersToIframe();
+      },
+
+      markPlayerDisconnected(player) {
+        if (player.disconnectedAt) return;
+        if (this.acceptsGameInput(player)) {
+          this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP' });
+        }
+        player.disconnectedAt = Date.now();
+        const conn = player.conn;
+        player.conn = null;
+        conn?.close?.();
+        this.removePlayerCrosshair(player.playerId);
+        this.renderPlayersDock();
+        this.renderTeacherPanel();
       },
 
       removePlayer(playerId) {
@@ -1824,6 +1928,7 @@
         if (!p) return;
         if (this.acceptsGameInput(p)) this.forwardToGameIframe('ACTION', { playerId, action: 'TRIGGER_UP' });
         this.players.delete(playerId);
+        this.renderTeacherPanel();
         this.removePlayerCrosshair(playerId);
         showToast(`P${p.seatIndex} ${p.name} 已離座`, 'warn');
 
@@ -1930,7 +2035,7 @@
       findRemoteInteractiveTarget(x, y) {
         const elUnder = document.elementFromPoint(x, y);
         if (!elUnder) return null;
-        if (elUnder.closest('#virtual-sim-drawer')) return null;
+        if (elUnder.closest('#virtual-sim-drawer, #teacher-panel, #btn-open-teacher, #btn-stage-teacher')) return null;
 
         const rangeTrigger = elUnder.closest('[data-shootable="range-trigger"]');
         if (rangeTrigger) return rangeTrigger;
@@ -1939,7 +2044,10 @@
         if (stand) return stand;
 
         const btn = elUnder.closest('button:not(:disabled), a[href], [data-remote-clickable]');
-        if (btn) return btn;
+        if (btn) {
+          if (this.teacherMode && btn.matches('#btn-exit-game, #btn-range-replay, #btn-range-back-lobby, #btn-sub-replay, #btn-sub-exit')) return null;
+          return btn;
+        }
 
         const input = elUnder.closest('input[type="text"]');
         if (input) return input;
@@ -1987,6 +2095,7 @@
             ? elUnder.closest('button:not(:disabled)')
             : null;
           if (ctrlBtn) {
+            if (this.teacherMode && ctrlBtn.id === 'btn-stop-range') return;
             FXEngine.spawnHitBurst(x, y, 'CLICK!', player.color, false);
             ctrlBtn.click();
             return;
@@ -2011,6 +2120,8 @@
         const game = GAMES_REGISTRY.find(g => g.id === gameId);
         if (!game) return;
         if (TargetRangeGame.active) TargetRangeGame.stopAndRestoreLobby();
+        this.setPaused(false);
+        document.getElementById('range-result-modal').classList.add('hidden');
         LeaderboardManager.close();
         LeaderboardManager.closeScoreSubmit();
         document.getElementById('qr-modal').classList.add('hidden');
@@ -2025,7 +2136,7 @@
           this.broadcastRoomUpdate();
         }
         this.players.forEach(p => { p.gameControl = null; });
-        this.waitingForControl = this.players.size > 0;
+        this.waitingForControl = !this.teacherMode && [...this.players.values()].some(p => !p.disconnectedAt);
         SoundFX.play('launch');
 
         document.getElementById('stage-game-emoji').textContent = game.emoji || '🎪';
@@ -2048,7 +2159,8 @@
           waitOverlay.classList.remove('hidden');
           this.ensureCrosshairsVisibleForUI();
         } else {
-          this.startActiveGame('PC');
+          const leader = this.players.get(this.leaderId);
+          this.startActiveGame(leader?.practiceControl || 'PC', leader);
         }
 
         const mask = document.getElementById('game-loading-mask');
@@ -2062,21 +2174,19 @@
         iframe.removeAttribute('srcdoc');
         iframe.src = game.url;
 
-        if (this.waitingForControl) {
-          this.broadcastToAll({
-            type: 'SWITCH_CONTROLLER',
-            mode: 'SELECT_CONTROL',
-            targetMode: game.controllerMode,
-            controlOptions: game.controlOptions || [],
-            gameId: game.id,
-            gameTitle: game.title,
-            hintText: game.hintText
-          });
-        }
+        this.broadcastToAll({
+          type: 'SWITCH_CONTROLLER',
+          mode: 'SELECT_CONTROL',
+          targetMode: game.controllerMode,
+          controlOptions: game.controlOptions,
+          gameId: game.id, gameTitle: game.title, hintText: game.hintText
+        });
+        this.broadcastClassroomState();
       },
 
       exitGameToLobby() {
         if (this.state !== 'IN_GAME') return;
+        this.setPaused(false);
         this.state = 'LOBBY';
         this.activeGame = null;
         this.waitingForControl = false;
@@ -2101,7 +2211,8 @@
           hintText: '移動準心瞄準，再按板機或握拳點選。'
         });
 
-        this.players.forEach(p => this.updatePlayerCrosshair(p));
+        this.ensureCrosshairsVisibleForUI();
+        this.broadcastClassroomState();
       },
 
       forwardToGameIframe(event, payload) {
@@ -2132,13 +2243,107 @@
           const now = Date.now();
           for (const [pid, p] of this.players.entries()) {
             if (p.virtualClient) continue;
-            if (p.disconnectedAt && now - p.disconnectedAt > 5000) this.removePlayer(pid);
-            else if (now - p.lastSeen > 15000) this.removePlayer(pid);
+            if (p.disconnectedAt) {
+              if (now - p.disconnectedAt > 90000) this.removePlayer(pid);
+            } else if (now - p.lastSeen > 18000) this.markPlayerDisconnected(p);
           }
         }, 2000);
       },
 
+      broadcastClassroomState() {
+        this.broadcastToAll({ type: 'CLASSROOM_STATE', managed: this.teacherMode, paused: this.paused });
+        this.renderTeacherPanel();
+      },
+
+      setPaused(paused) {
+        if (paused === this.paused) return;
+        if (paused) {
+          this.players.forEach(player => {
+            if (this.acceptsGameInput(player)) {
+              this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP' });
+            }
+          });
+        }
+        this.paused = paused;
+        document.getElementById('game-iframe').inert = paused;
+        if (this.activeGame && this.gameIframeReady) this.forwardToGameIframe('GAME_PAUSE', { paused });
+        if (TargetRangeGame.active) TargetRangeGame.setPaused(paused);
+        document.getElementById('game-pause-cover').classList.toggle('hidden', !paused || !this.activeGame);
+        this.broadcastClassroomState();
+      },
+
+      toggleTeacherPanel(open) {
+        const panel = document.getElementById('teacher-panel');
+        panel.classList.toggle('hidden', !open);
+        if (open) {
+          const activeId = this.activeGame?.id || (TargetRangeGame.active ? RANGE_GAME.id : null);
+          if (activeId) document.getElementById('teacher-game').value = activeId;
+          this.renderTeacherPanel();
+          document.getElementById('btn-close-teacher').focus();
+        }
+      },
+
+      renderTeacherPanel() {
+        const players = [...this.players.values()].sort((a, b) => a.seatIndex - b.seatIndex);
+        const online = players.filter(p => !p.disconnectedAt);
+        const current = this.activeGame?.title || (TargetRangeGame.active ? RANGE_GAME.title : '');
+        document.getElementById('teacher-mode').checked = this.teacherMode;
+        document.getElementById('teacher-status').textContent = current
+          ? `${current} · ${this.paused ? '已暫停' : this.waitingForControl ? '等待玩家' : '進行中'}`
+          : `房間 ${this.roomCode} · 等待開始`;
+        document.getElementById('btn-teacher-start').textContent = current ? '換關／重開所選遊戲' : '開始遊戲';
+        document.getElementById('btn-teacher-pause').textContent = this.paused ? '繼續' : '暫停';
+        document.getElementById('btn-teacher-pause').disabled = !current || this.waitingForControl;
+        document.getElementById('btn-teacher-lobby').disabled = !current && document.getElementById('range-result-modal').classList.contains('hidden');
+        document.getElementById('teacher-player-count').textContent = `${online.length} 人連線 · ${online.filter(p => p.practiceReady).length} 人已準備`;
+        document.getElementById('teacher-roster').replaceChildren(...players.map(player => {
+          const item = document.createElement('li');
+          item.className = 'rounded-lg bg-amber-50 px-3 py-1.5';
+          const control = LOBBY_CONTROLS.find(option => option.id === (player.gameControl || player.practiceControl));
+          const status = player.disconnectedAt ? '重連中 · 保留座位' : player.practiceReady ? '已準備' : '練習／選擇操控中';
+          item.textContent = `P${player.seatIndex} ${player.name} · ${status}${control ? ' · ' + control.title : ''}`;
+          return item;
+        }));
+      },
+
+      bindTeacherPanel() {
+        const panel = document.getElementById('teacher-panel');
+        const select = document.getElementById('teacher-game');
+        ROOM_GAMES.forEach(game => select.add(new Option(game.title, game.id)));
+        ['btn-open-teacher', 'btn-stage-teacher'].forEach(id => {
+          document.getElementById(id).addEventListener('click', () => this.toggleTeacherPanel(true));
+        });
+        document.getElementById('btn-close-teacher').onclick = () => this.toggleTeacherPanel(false);
+        panel.addEventListener('click', event => { if (event.target === panel) this.toggleTeacherPanel(false); });
+        document.getElementById('teacher-mode').onchange = event => {
+          this.teacherMode = event.target.checked;
+          this.broadcastClassroomState();
+        };
+        document.getElementById('btn-teacher-start').onclick = () => {
+          this.teacherMode = true;
+          this.setPaused(false);
+          this.broadcastClassroomState();
+          if (select.value === RANGE_GAME.id) {
+            if (this.activeGame) this.exitGameToLobby();
+            if (TargetRangeGame.active) TargetRangeGame.stopAndRestoreLobby();
+            TargetRangeGame.start();
+          } else {
+            const connected = [...this.players.values()].filter(p => !p.disconnectedAt);
+            const lead = connected.find(p => p.playerId === this.leaderId && p.practiceReady)
+              || connected.find(p => p.practiceReady) || connected[0];
+            this.launchGame(select.value, lead);
+          }
+          this.toggleTeacherPanel(false);
+        };
+        document.getElementById('btn-teacher-pause').onclick = () => this.setPaused(!this.paused);
+        document.getElementById('btn-teacher-lobby').onclick = () => {
+          this.exitGameToLobby();
+          TargetRangeGame.stopAndRestoreLobby();
+        };
+      },
+
       bindHostEvents() {
+        this.bindTeacherPanel();
         const qrModal = document.getElementById('qr-modal');
         const toggleQR = (show) => {
           const shouldShow = typeof show === 'boolean' ? show : qrModal.classList.contains('hidden');
@@ -2165,7 +2370,7 @@
         document.getElementById('btn-exit-game').addEventListener('click', () => this.exitGameToLobby());
 
         document.getElementById('carnival-range-arena').addEventListener('pointerdown', (e) => {
-          if (!TargetRangeGame.active) return;
+          if (!TargetRangeGame.active || this.paused) return;
           FXEngine.fireBeam(e.clientX, e.clientY, '#E84838', 1);
           SoundFX.play('laser');
           this.triggerStageRecoil();
@@ -2238,6 +2443,7 @@
             const mask = document.getElementById('game-loading-mask');
             if (mask) mask.classList.add('hidden');
             this.syncPlayersToIframe();
+            if (this.paused) this.forwardToGameIframe('GAME_PAUSE', { paused: true });
             if (this.gameStartInfo) this.forwardToGameIframe('GAME_START', this.gameStartInfo);
           } else if (d.event === 'REQUEST_HAPTIC') {
             const { playerId, pattern } = d.payload || {};
@@ -2258,7 +2464,8 @@
         window.addEventListener('keydown', (e) => {
           if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
           if (e.key === 'Escape') {
-            if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) LeaderboardManager.close();
+            if (!document.getElementById('teacher-panel').classList.contains('hidden')) this.toggleTeacherPanel(false);
+            else if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) LeaderboardManager.close();
             else if (!document.getElementById('score-submit-modal').classList.contains('hidden')) { LeaderboardManager.closeScoreSubmit(); this.exitGameToLobby(); }
             else if (!qrModal.classList.contains('hidden')) toggleQR(false);
             else if (TargetRangeGame.active || !document.getElementById('range-result-modal').classList.contains('hidden')) TargetRangeGame.stopAndRestoreLobby();
@@ -2288,7 +2495,7 @@
           const savedRoom = sessionStorage.getItem('mc_room');
           if (savedRoom !== roomCode) {
             sessionStorage.setItem('mc_room', roomCode);
-            sessionStorage.removeItem('mc_seat');
+            ['mc_seat', 'mc_control', 'mc_ready'].forEach(key => sessionStorage.removeItem(key));
           }
           this.playerId = sessionStorage.getItem('mc_pid') || generatePlayerId();
           sessionStorage.setItem('mc_pid', this.playerId);
@@ -2303,13 +2510,23 @@
         this.seatIndex = this.preferredSeat || 1;
         this.color = '#E84838';
         this.connected = false;
-        this.hasStarted = false;
+        this.hasStarted = !isVirtual && Boolean(this.preferredSeat);
+        this.managed = false;
+        this.roomPaused = false;
+        this.practice = false;
+        this.practiceReady = !isVirtual && sessionStorage.getItem('mc_ready') === 'yes';
+        this.practiceTarget = { nx: 0.72, ny: 0.36 };
+        this.practiceHit = false;
+        this.retryDelay = 500;
+        this.connecting = false;
+        this.lastHostSeen = 0;
         this.mode = 'LOBBY_POINTER';
         this.targetMode = 'AIM_TRIGGER';
         this.activeGameId = null;
         this.controlOptions = [];
         this.roleLabel = '';
-        this.lobbyControl = null;
+        this.lobbyControl = isVirtual ? null : sessionStorage.getItem('mc_control');
+        this.currentControl = null;
         this.heldTrigger = false;
         this.gestureSession = 0;
         this.scorePayload = null;
@@ -2331,14 +2548,19 @@
             if (document.hidden) {
               this.releaseTrigger();
               if (this.gestureFistDown) { this.gestureFistDown = false; this.sendAction('TRIGGER_UP'); }
+            } else if (this.hasStarted && !this.connected) {
+              this.connectToHost();
             }
-            if (document.visibilityState === 'visible' && this.hasStarted && !this.connected) {
-              showToast('偵測到返回畫面，正在自動重連原座位...', 'info');
-              this.connectToHost(null, null);
-            }
+          });
+          window.addEventListener('online', () => {
+            if (this.hasStarted && !this.connected) this.connectToHost();
+          });
+          window.addEventListener('offline', () => {
+            if (this.hasStarted && this.peer) this.handleConnectionLoss(this.peer);
           });
         }
         this.renderWelcome();
+        if (this.hasStarted) this.connectToHost();
       }
 
       renderWelcome() {
@@ -2375,14 +2597,14 @@
         const startBtn = this.mountEl.querySelector('.ctrl-start-btn');
         const statusText = this.mountEl.querySelector('.ctrl-status-text');
 
-        startBtn.addEventListener('click', async () => {
+        startBtn.addEventListener('click', () => {
           this.name = (nameInput.value || this.name).trim().slice(0, 10) || '神射手';
           if (!this.isVirtual) sessionStorage.setItem('mc_name', this.name);
           this.hasStarted = true;
           if (!this.isVirtual && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
           startBtn.disabled = true;
           statusText.textContent = '正在連線嘉年華攤位...';
-          this.connectToHost(statusText, startBtn);
+          this.connectToHost();
         });
       }
 
@@ -2401,53 +2623,97 @@
         }
       }
 
-      connectToHost(statusText, startBtn) {
+      setConnectionStatus(message) {
+        const status = this.mountEl.querySelector('.ctrl-connection-status, .ctrl-status-text');
+        if (status) status.textContent = message;
+      }
+
+      connectToHost() {
+        if (this.connected || this.connecting) return;
+        clearTimeout(this.retryTimer);
         if (this.isVirtual) {
           this.connected = true;
           HostEngine.handleClientMessage({ type: 'JOIN', playerId: this.playerId, name: this.name, hasGyro: false }, null, this);
           return;
         }
+        const startBtn = this.mountEl.querySelector('.ctrl-start-btn');
         if (typeof Peer === 'undefined') {
-          if (statusText) statusText.textContent = '無法載入連線模組，請檢查網路狀態';
+          this.setConnectionStatus('無法載入連線模組，請重新整理此頁。');
           if (startBtn) startBtn.disabled = false;
           return;
         }
-        try {
-          if (this.peer) { try { this.peer.destroy(); } catch (_) {} }
-          this.peer = new Peer();
-          this.peer.on('open', () => {
-            this.conn = this.peer.connect(`motionclass-${this.roomCode}`, { reliable: true });
-            this.conn.on('open', () => {
+        if (!navigator.onLine) {
+          this.setConnectionStatus('網路已離線，恢復後會自動重連。');
+          return;
+        }
+        if (startBtn) startBtn.disabled = true;
+        this.setConnectionStatus(this.preferredSeat ? '正在重連原座位…' : '正在連線大屏…');
+        this.connecting = true;
+        const peer = this.peer = new Peer();
+        this.connectionTimeout = setTimeout(() => this.handleConnectionLoss(peer), 8000);
+        peer.on('open', () => {
+          if (this.peer !== peer) return;
+          const conn = this.conn = peer.connect(`motionclass-${this.roomCode}`, { reliable: true });
+          conn.on('open', () => {
+            if (this.conn !== conn) return;
+            this.sendToHost({ type: 'JOIN', playerId: this.playerId, name: this.name, preferredSeat: this.preferredSeat, hasGyro: this.useGyro });
+          });
+          conn.on('data', msg => {
+            if (this.conn !== conn) return;
+            this.lastHostSeen = Date.now();
+            if (msg.type === 'WELCOME') {
               this.connected = true;
-              this.sendToHost({ type: 'JOIN', playerId: this.playerId, name: this.name, preferredSeat: this.preferredSeat, hasGyro: this.useGyro });
+              this.connecting = false;
+              this.retryDelay = 500;
+              clearTimeout(this.connectionTimeout);
               this.startMobileSensors();
               clearInterval(this.heartbeatTimer);
-              this.heartbeatTimer = setInterval(() => { if (this.connected) this.sendToHost({ type: 'PING', playerId: this.playerId }); }, 3000);
-            });
-            this.conn.on('data', (msg) => this.handleHostMessage(msg));
-            this.conn.on('close', () => {
-              this.connected = false;
-              this.releaseTrigger();
-              this.stopGestureCamera();
-              showToast('連線中斷，切回前景將自動重連', 'warn');
-            });
+              this.heartbeatTimer = setInterval(() => {
+                if (Date.now() - this.lastHostSeen > 12000) this.handleConnectionLoss(peer);
+                else this.sendToHost({ type: 'PING', playerId: this.playerId });
+              }, 3000);
+            }
+            this.handleHostMessage(msg);
           });
-          this.peer.on('error', () => {
-            if (statusText) statusText.textContent = '找不到此房間碼，請確認大屏已開啟';
-            if (startBtn) startBtn.disabled = false;
-          });
-        } catch (err) {
-          if (statusText) statusText.textContent = '連線失敗，請稍後再試';
-          if (startBtn) startBtn.disabled = false;
-        }
+          conn.on('close', () => this.handleConnectionLoss(peer));
+          conn.on('error', () => this.handleConnectionLoss(peer));
+        });
+        peer.on('error', error => {
+          if (!this.connected || error.type === 'network' || error.type === 'disconnected') {
+            this.handleConnectionLoss(peer);
+          }
+        });
+      }
+
+      handleConnectionLoss(peer) {
+        if (this.peer !== peer) return;
+        this.peer = null;
+        this.conn = null;
+        this.connected = false;
+        this.connecting = false;
+        clearTimeout(this.connectionTimeout);
+        clearInterval(this.heartbeatTimer);
+        this.releaseTrigger();
+        this.stopGestureCamera();
+        peer.destroy();
+        const startBtn = this.mountEl.querySelector('.ctrl-start-btn');
+        if (startBtn) startBtn.disabled = false;
+        this.setConnectionStatus(this.preferredSeat ? '連線中斷，正在重連原座位…' : '找不到大屏，正在重試…');
+        this.retryTimer = setTimeout(() => this.connectToHost(), this.retryDelay);
+        this.retryDelay = Math.min(this.retryDelay * 2, 8000);
       }
 
       startMobileSensors() {
         if (this.sensorsBound) return;
         this.sensorsBound = true;
         window.addEventListener('deviceorientation', (e) => {
-          if (!this.connected || !this.useGyro || e.alpha === null || e.beta === null) return;
-          if (this.baseAlpha === null) { this.baseAlpha = e.alpha; this.baseBeta = e.beta; }
+          if (!this.connected || !this.useGyro || !Number.isFinite(e.alpha) || !Number.isFinite(e.beta)) return;
+          this.lastOrientation = { alpha: e.alpha, beta: e.beta };
+          if (this.baseAlpha === null) {
+            this.baseAlpha = e.alpha; this.baseBeta = e.beta;
+            this.pointer = { nx: 0.5, ny: 0.5 };
+            this.setGyroStatus('已置中。需要時可再次校正。');
+          }
           const deltaAlpha = ((e.alpha - this.baseAlpha + 540) % 360) - 180;
           const deltaBeta = e.beta - this.baseBeta;
           const targetNx = clamp(0.5 - deltaAlpha / 70, 0, 1);
@@ -2474,12 +2740,16 @@
         const now = performance.now();
         if (!force && now - this.lastSendTs < 33) return;
         this.lastSendTs = now;
-        this.sendToHost({
-          type: 'SENSOR_FRAME', playerId: this.playerId, ts: Date.now(),
-          pointer: { nx: this.pointer.nx, ny: this.pointer.ny }, orientation, accel: this.lastAccel
+        if (!this.practice) {
+          this.sendToHost({
+            type: 'SENSOR_FRAME', playerId: this.playerId, ts: Date.now(),
+            pointer: { nx: this.pointer.nx, ny: this.pointer.ny }, orientation, accel: this.lastAccel
+          });
+        }
+        this.mountEl.querySelectorAll('.ctrl-pad-dot, .ctrl-practice-dot').forEach(dot => {
+          dot.style.left = `${this.pointer.nx * 100}%`;
+          dot.style.top = `${this.pointer.ny * 100}%`;
         });
-        const dot = this.mountEl.querySelector('.ctrl-pad-dot');
-        if (dot) { dot.style.left = `${this.pointer.nx * 100}%`; dot.style.top = `${this.pointer.ny * 100}%`; }
       }
 
       sendToHost(payload) {
@@ -2488,6 +2758,11 @@
       }
 
       sendAction(action) {
+        if (this.practice) {
+          if (action === 'TRIGGER_DOWN') this.firePractice();
+          return;
+        }
+        if (this.roomPaused) return;
         if (action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
         this.sendToHost({ type: 'ACTION', playerId: this.playerId, action });
       }
@@ -2535,11 +2810,19 @@
         this.releaseTrigger();
         this.stopGestureCamera();
         this.useGyro = choice === 'GYRO';
-        this.baseAlpha = null; this.baseBeta = null;
+        if (this.useGyro && this.currentControl !== choice) {
+          this.lastOrientation = null;
+          this.baseAlpha = null; this.baseBeta = null;
+        }
+        this.currentControl = choice;
         const inGame = Boolean(this.activeGame);
-        if (!inGame) this.lobbyControl = choice;
+        if (!inGame || !this.lobbyControl) {
+          this.lobbyControl = choice;
+          if (!this.isVirtual) sessionStorage.setItem('mc_control', choice);
+          this.reportPractice();
+        }
         if (inGame && choice !== 'GESTURE') this.confirmControl(choice);
-        this.mode = showGames ? 'LOBBY_GAMES' : choice === 'GESTURE' ? 'GESTURE_CAM' : inGame ? this.targetMode : 'LOBBY_POINTER';
+        this.mode = showGames && !this.practice ? 'LOBBY_GAMES' : choice === 'GESTURE' ? 'GESTURE_CAM' : inGame ? this.targetMode : 'LOBBY_POINTER';
         this.renderActiveController();
       }
 
@@ -2569,10 +2852,14 @@
             this.seatIndex = msg.seatIndex; this.preferredSeat = msg.seatIndex;
             if (!this.isVirtual) sessionStorage.setItem('mc_seat', String(msg.seatIndex));
             this.color = msg.color;
+            this.managed = Boolean(msg.managed);
+            this.roomPaused = Boolean(msg.paused);
+            this.reportPractice();
           }
           this.mode = msg.mode || 'LOBBY_POINTER';
           this.targetMode = msg.targetMode || 'AIM_TRIGGER';
           this.activeGameId = (msg.type === 'WELCOME' ? msg.activeGame : msg.gameId) || null;
+          if (this.activeGameId) this.practice = false;
           this.roleLabel = '';
           this.controlOptions = msg.controlOptions || [];
           this.gameTitle = msg.gameTitle || '嘉年華 3D 紙雕射擊攤';
@@ -2580,8 +2867,8 @@
           if (this.mode === 'LEADERBOARD_SUBMIT') {
             this.scorePayload = { score: msg.score || 0, detail: msg.detail || '' };
             this.useGyro = false;
-          } else if (this.activeGame && this.controlOptions.some(opt => opt.id === this.lobbyControl)) {
-            this.applyControl(this.lobbyControl);
+          } else if (this.activeGame && this.controlOptions.some(opt => opt.id === (msg.gameControl || this.lobbyControl))) {
+            this.applyControl(msg.gameControl || this.lobbyControl);
             return;
           } else if (this.mode === 'LOBBY_POINTER') {
             if (this.lobbyControl) {
@@ -2591,6 +2878,19 @@
             this.mode = 'SELECT_CONTROL';
           }
           this.renderActiveController();
+        } else if (msg.type === 'CLASSROOM_STATE') {
+          const changed = this.managed !== Boolean(msg.managed);
+          this.managed = Boolean(msg.managed);
+          if (msg.paused && !this.roomPaused) {
+            this.heldTrigger = false;
+            this.gestureFistDown = false;
+          }
+          this.roomPaused = Boolean(msg.paused);
+          const status = this.mountEl.querySelector('.ctrl-classroom-status');
+          if (status) status.textContent = this.classroomStatus();
+          const home = this.mountEl.querySelector('.ctrl-home-btn');
+          if (home) home.hidden = this.managed;
+          if (changed && this.mode === 'LOBBY_GAMES') this.renderModeBody();
         } else if (msg.type === 'GAME_ROLE' && msg.gameId === this.activeGameId) {
           this.roleLabel = msg.label;
           const label = this.mountEl.querySelector('.ctrl-role-label');
@@ -2615,7 +2915,7 @@
                 <div class="min-w-0">
                   <div class="text-xs font-black text-ink truncate">${this.gameTitle}</div>
                   <div class="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 已連線 · ${this.name}
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> <span class="ctrl-connection-status" role="status">${this.connected ? '已連線 · ' + this.name : '正在重連原座位…'}</span>
                   </div>
                   <div class="ctrl-role-label empty:hidden text-[10px] font-bold text-sky-800">${this.roleLabel}</div>
                 </div>
@@ -2628,6 +2928,8 @@
                 <button type="button" class="ctrl-home-btn px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-black btn-tactile">🎪 返廳</button>
               </div>
             </div>
+            <div class="ctrl-classroom-status empty:hidden bg-sky-100 px-3 py-1 text-xs font-bold text-sky-950" role="status">${this.classroomStatus()}</div>
+            <div class="ctrl-gyro-status empty:hidden px-3 pt-1 text-xs font-bold text-sky-900" role="status"></div>
             <div class="ctrl-mode-body flex-1 min-h-0 p-3.5 flex flex-col gap-3 overflow-hidden"></div>
           </div>
         `;
@@ -2637,14 +2939,13 @@
           switchBtn.addEventListener('click', () => this.openControls());
         }
 
-        this.mountEl.querySelector('.ctrl-recenter-btn').addEventListener('click', () => {
-          this.baseAlpha = null; this.baseBeta = null;
-          this.pointer = { nx: 0.5, ny: 0.5 };
-          this.sendAction('RECENTER');
-          this.triggerLocalFeedback([20]);
-        });
+        const recenter = this.mountEl.querySelector('.ctrl-recenter-btn');
+        recenter.hidden = !this.useGyro;
+        recenter.addEventListener('click', () => this.calibrateGyro());
+        if (this.useGyro) this.setGyroStatus(this.baseAlpha === null ? '把手機朝向螢幕中央，再按校正。' : '已置中。需要時可再次校正。');
 
         const homeBtn = this.mountEl.querySelector('.ctrl-home-btn');
+        homeBtn.hidden = this.managed;
         const holdMs = this.isVirtual ? 700 : 1500;
         const startHold = () => {
           homeBtn.textContent = '⏳ 長按返廳...';
@@ -2661,6 +2962,95 @@
         homeBtn.addEventListener('pointercancel', cancelHold);
 
         this.renderModeBody();
+        if (this.practice) this.renderPracticeTarget();
+        if (!this.isVirtual && this.useGyro && this.baseAlpha === null) {
+          const status = this.mountEl.querySelector('.ctrl-gyro-status');
+          setTimeout(() => {
+            if (status.isConnected && this.baseAlpha === null && this.useGyro) {
+              this.setGyroStatus('還沒收到感測器資料。請轉動手機，或切換觸控。');
+            }
+          }, 2200);
+        }
+      }
+
+      classroomStatus() {
+        if (this.roomPaused) return '老師已暫停，請等候繼續。';
+        if (this.managed && !this.activeGameId) return '老師將統一開始和換關，可先完成練習。';
+        return '';
+      }
+
+      setGyroStatus(text) {
+        const status = this.mountEl.querySelector('.ctrl-gyro-status');
+        if (status) status.textContent = text;
+      }
+
+      calibrateGyro() {
+        if (!this.useGyro) return;
+        if (!this.lastOrientation) {
+          this.baseAlpha = null; this.baseBeta = null;
+          this.setGyroStatus('等待感測器。請稍微轉動手機，或切換觸控。');
+          return;
+        }
+        this.baseAlpha = this.lastOrientation.alpha;
+        this.baseBeta = this.lastOrientation.beta;
+        this.pointer = { nx: 0.5, ny: 0.5 };
+        this.emitSensorThrottled(undefined, true);
+        this.setGyroStatus('校正完成，準心已置中。');
+        this.triggerLocalFeedback([20]);
+      }
+
+      reportPractice() {
+        if (!this.lobbyControl) return;
+        this.sendToHost({ type: 'PRACTICE_READY', playerId: this.playerId, control: this.lobbyControl, ready: this.practiceReady });
+      }
+
+      renderPracticeTarget() {
+        const body = this.mountEl.querySelector('.ctrl-mode-body');
+        const pad = body.querySelector('.ctrl-touchpad, .ctrl-gesture-canvas');
+        if (!pad) return;
+        const area = pad.matches('canvas') ? pad.parentElement : pad;
+        const overlay = document.createElement('div');
+        overlay.className = 'absolute inset-0 pointer-events-none z-10';
+        const target = this.practiceTarget;
+        overlay.innerHTML = `
+          <div class="ctrl-practice-target absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-4 border-white bg-red-600 grid place-items-center shadow-lg"
+            style="left:${target.nx * 100}%;top:${target.ny * 100}%"><div class="w-4 h-4 rounded-full bg-white"></div></div>
+          <div class="ctrl-practice-dot absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-sky-300 shadow"
+            style="left:${this.pointer.nx * 100}%;top:${this.pointer.ny * 100}%"></div>`;
+        area.appendChild(overlay);
+        const controls = document.createElement('div');
+        controls.className = 'shrink-0 flex items-center justify-between gap-2 text-xs';
+        controls.innerHTML = `
+          <p class="ctrl-practice-status font-bold text-ink" role="status">${this.practiceHit ? '命中！可以進入大廳。' : '把準心移到紅靶，再按板機或握拳。'}</p>
+          <button type="button" class="ctrl-practice-done shrink-0 rounded-xl bg-amber-100 px-3 py-2 font-black">${this.practiceHit ? '完成練習' : '略過練習'}</button>`;
+        body.prepend(controls);
+        controls.querySelector('button').onclick = () => {
+          this.practice = false;
+          this.practiceReady = true;
+          this.practiceHit = false;
+          if (!this.isVirtual) sessionStorage.setItem('mc_ready', 'yes');
+          this.reportPractice();
+          this.applyControl(this.lobbyControl || this.currentControl, true);
+        };
+      }
+
+      firePractice() {
+        if (this.practiceHit) return;
+        const target = this.mountEl.querySelector('.ctrl-practice-target');
+        const status = this.mountEl.querySelector('.ctrl-practice-status');
+        if (!target || !status) return;
+        const bounds = target.parentElement.getBoundingClientRect();
+        const dx = (this.pointer.nx - this.practiceTarget.nx) * bounds.width;
+        const dy = (this.pointer.ny - this.practiceTarget.ny) * bounds.height;
+        if (Math.hypot(dx, dy) > target.offsetWidth / 2) {
+          status.textContent = '未命中。移動準心到紅靶，再試一次。';
+          return;
+        }
+        this.practiceHit = true;
+        target.classList.replace('bg-red-600', 'bg-emerald-600');
+        status.textContent = '命中！可以進入大廳。';
+        this.mountEl.querySelector('.ctrl-practice-done').textContent = '完成練習';
+        this.triggerLocalFeedback([45, 30, 65]);
       }
 
       renderModeBody() {
@@ -2698,6 +3088,7 @@
               }
               if (!body.isConnected || this.mode !== 'SELECT_CONTROL') return;
               this.triggerLocalFeedback([30]);
+              if (!this.activeGameId && !this.practiceReady) this.practice = true;
               this.applyControl(choice, !this.activeGameId && choice === 'TOUCH');
             });
           });
@@ -2707,11 +3098,14 @@
         if (this.mode === 'LOBBY_GAMES') {
           body.innerHTML = `
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-black text-ink">選擇遊戲</h2>
-              <button type="button" class="ctrl-aim-view px-3 py-2 rounded-xl bg-amber-100 text-xs font-black">操作大屏</button>
+              <h2 class="text-sm font-black text-ink">${this.managed ? '等待老師開始' : '選擇遊戲'}</h2>
+              <div class="flex gap-2">
+                <button type="button" class="ctrl-start-practice px-3 py-2 rounded-xl bg-sky-100 text-xs font-black">試瞄試射</button>
+                ${this.managed ? '' : '<button type="button" class="ctrl-aim-view px-3 py-2 rounded-xl bg-amber-100 text-xs font-black">操作大屏</button>'}
+              </div>
             </div>
             <div class="grid gap-2 overflow-y-auto">
-              ${[...GAMES_REGISTRY, { id: 'range-challenge', emoji: '🎯', title: '20 秒嘉年華打靶', playersLabel: '同屏挑戰' }].map(game => `
+              ${(this.managed ? [] : ROOM_GAMES).map(game => `
                 <button type="button" data-launch-game="${game.id}" class="flex items-center gap-3 rounded-xl border-2 border-amber-200 bg-cream p-3 text-left">
                   <span class="text-xl">${game.emoji}</span>
                   <span class="min-w-0"><span class="block text-sm font-black text-ink">${game.title}</span><span class="block text-[11px] text-amber-900/70">${game.playersLabel}</span></span>
@@ -2719,7 +3113,12 @@
               `).join('')}
             </div>
           `;
-          body.querySelector('.ctrl-aim-view').addEventListener('click', () => this.applyControl(this.lobbyControl));
+          body.querySelector('.ctrl-aim-view')?.addEventListener('click', () => this.applyControl(this.lobbyControl));
+          body.querySelector('.ctrl-start-practice').addEventListener('click', () => {
+            this.practice = true;
+            this.practiceHit = false;
+            this.applyControl(this.lobbyControl);
+          });
           body.querySelectorAll('[data-launch-game]').forEach(button => {
             button.addEventListener('click', () => {
               this.sendToHost({ type: 'LAUNCH_GAME', playerId: this.playerId, gameId: button.dataset.launchGame });
@@ -2748,7 +3147,7 @@
             </div>
             <div class="flex gap-2 shrink-0">
               <button type="button" class="ctrl-gesture-fist flex-1 py-3 rounded-2xl bg-emerald-600 text-white font-black text-xs shadow btn-tactile">✊ 握拳 / 觸發動作</button>
-              ${!this.activeGameId ? '<button type="button" class="ctrl-game-list px-3 rounded-xl bg-amber-100 text-xs font-black">選擇遊戲</button>' : ''}
+              ${!this.activeGameId && !this.practice ? '<button type="button" class="ctrl-game-list px-3 rounded-xl bg-amber-100 text-xs font-black">選擇遊戲</button>' : ''}
               <button type="button" class="ctrl-gesture-swipe px-4 py-3 rounded-2xl bg-amber-100 text-amber-900 font-black text-xs btn-tactile">👋 揮手</button>
             </div>
           `;
@@ -2805,7 +3204,7 @@
               <span class="px-2.5 py-1 rounded-full ${isAim ? 'bg-orange-100 text-carnival' : 'bg-red-100 text-carnival'}">
                 ${isAim ? '🎯 瞄準互動板機' : '🔫 嘉年華光束槍 · 全域遙控'}
               </span>
-              ${!isAim && !this.activeGameId ? '<button type="button" class="ctrl-game-list px-2.5 py-1 rounded-full bg-white border border-amber-200">選擇遊戲</button>' : ''}
+              ${!isAim && !this.activeGameId && !this.practice ? '<button type="button" class="ctrl-game-list px-2.5 py-1 rounded-full bg-white border border-amber-200">選擇遊戲</button>' : ''}
               <span class="text-amber-900/75">${this.useGyro ? '陀螺儀瞄準' : '觸控瞄準'}</span>
             </div>
             <div class="ctrl-touchpad relative flex-1 rounded-3xl bg-gradient-to-b from-[#2E2119] to-[#453124] border-[3px] border-[#9A603C] shadow-inner overflow-hidden flex items-center justify-center touch-none cursor-crosshair">
@@ -2956,6 +3355,11 @@
           statusEl.textContent = message;
           fallbackEl.classList.remove('hidden');
           this.bindTouchpad(fallbackEl, fallbackEl.querySelector('.ctrl-pad-dot'));
+          this.currentControl = 'TOUCH';
+          if (!this.activeGame && this.lobbyControl === 'GESTURE') {
+            this.lobbyControl = 'TOUCH';
+            if (!this.isVirtual) sessionStorage.setItem('mc_control', 'TOUCH');
+          }
           this.confirmControl('TOUCH');
         };
 

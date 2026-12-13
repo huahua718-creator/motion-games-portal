@@ -1843,6 +1843,8 @@
      *************************************************************************/
     let gameTimer = null;
 
+    const gameNow = () => window.MotionBridge?.now() ?? performance.now();
+
     async function startGame(isCoop = state.coopMode) {
       audio.init();
       await requestSensors();
@@ -1870,7 +1872,10 @@
       showToast(state.coopMode ? '🔦 2P 協作開始！1P 紫光定身，2P 抓拍顯影' : '👻 幽靈已現身古宅，循著 EMF 雷達盲找！');
 
       clearInterval(gameTimer);
+      let nextTick = gameNow() + 1000;
       gameTimer = setInterval(() => {
+        if (gameNow() < nextTick) return;
+        nextTick += 1000;
         if (state.phase === 'HUNT' || state.phase === 'DEVELOP') {
           state.timeLeft--;
           updateHud();
@@ -1886,7 +1891,7 @@
             syncHostState();
           }
         }
-      }, 1000);
+      }, window.MotionBridge?.isEmbedded() ? 100 : 1000);
     }
 
     function spawnGhost() {
@@ -1914,7 +1919,7 @@
 
     function triggerShutter() {
       if (state.phase !== 'HUNT') return;
-      const now = performance.now();
+      const now = gameNow();
       if (now < state.cooldownEnd) {
         showToast('⚡ 閃光燈回充中...');
         return;
@@ -2027,13 +2032,15 @@
       updateHud();
       showToast(`✨ [${state.currentGrade}級] ${state.ghost.name} +${pts} 分`);
 
-      setTimeout(() => {
+      const resumeHunt = () => {
         if (state.timeLeft <= 0) return;
         document.getElementById('develop-overlay').classList.add('hidden');
         state.phase = 'HUNT';
         spawnGhost();
         syncHostState();
-      }, 1450);
+      };
+      if (window.MotionBridge) MotionBridge.after(1450, resumeHunt);
+      else setTimeout(resumeHunt, 1450);
     }
 
     async function endGame() {
@@ -2437,7 +2444,10 @@
       }
     }
 
-    function gameLoop(now) {
+    function gameLoop() {
+      requestAnimationFrame(gameLoop);
+      if (window.MotionBridge?.isPaused()) return;
+      const now = gameNow();
       // 閃光燈冷卻條更新
       const cdLeft = Math.max(0, state.cooldownEnd - now);
       const cdPct = Math.min(100, 100 - (cdLeft / (config.flashCooldown * 1000)) * 100);
@@ -2521,7 +2531,6 @@
         }
       }
 
-      requestAnimationFrame(gameLoop);
     }
 
     /*************************************************************************

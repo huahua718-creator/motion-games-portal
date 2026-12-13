@@ -3618,6 +3618,7 @@
     function animate(now) {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+      if (window.MotionBridge?.isPaused()) { requestAnimationFrame(animate); return; }
 
       if ((W <= 0 || H <= 0) && window.innerWidth > 0 && window.innerHeight > 0) {
         handleResize();

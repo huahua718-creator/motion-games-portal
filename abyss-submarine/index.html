@@ -991,6 +991,9 @@
       if ((e.key === 'r' || e.key === 'R') && !e.repeat) triggerShakeCool();
     });
 
+    window.addEventListener('blur', () => {
+      Object.keys(keys).forEach(key => { keys[key] = false; });
+    });
     window.addEventListener('keyup', (e) => {
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
@@ -1484,6 +1487,7 @@
     function loop(now) {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+      if (window.MotionBridge?.isPaused()) { requestAnimationFrame(loop); return; }
       if (!isMobileController) {
         update(dt);
         draw();
