@@ -5,6 +5,7 @@
  * 使用方式：
  *   MotionBridge.init({
  *     onPlayers(players) {},
+ *     onQualityChange(mode) {}, // "standard" | "smooth"
  *     onGameStart(info) {},  // { controlType: "GYRO" | "TOUCH" | "GESTURE" | "PC", playerId }
  *     onSensor(frame) {},    // { playerId, ts, pointer: { nx, ny }, orientation, accel, gesture }
  *     onAction(action) {}    // { playerId, action: "TRIGGER_DOWN" | "TRIGGER_UP" | "SHAKE" | "BTN_A" | "BTN_B" | "RECENTER" | "HOME_HOLD" }
@@ -21,6 +22,15 @@
   const MotionBridge = {
     _initialized: false,
     _started: false,
+    _quality: new URLSearchParams(global.location.search).get('quality') === 'smooth' ? 'smooth' : 'standard',
+
+    isSmooth() { return this._quality === 'smooth'; },
+    renderPixelRatio() {
+      return Math.min(global.devicePixelRatio || 1, this.isSmooth() ? 0.82 : 2);
+    },
+    effectCount(count) {
+      return this.isSmooth() ? Math.max(1, Math.round(count / 4)) : count;
+    },
     _pausedAt: null,
     _pauseElapsed: 0,
     _gameTimers: new Set(),
@@ -57,6 +67,7 @@
     _handlers: {
       onPlayers: null,
       onGameStart: null,
+      onQualityChange: null,
       onSensor: null,
       onAction: null
     },
@@ -79,6 +90,7 @@
     /** 初始化橋接監聽並通知主殼 GAME_READY */
     init(options = {}) {
       this._handlers.onPlayers = typeof options.onPlayers === 'function' ? options.onPlayers : this._handlers.onPlayers;
+      this._handlers.onQualityChange = typeof options.onQualityChange === 'function' ? options.onQualityChange : this._handlers.onQualityChange;
       this._handlers.onGameStart = typeof options.onGameStart === 'function' ? options.onGameStart : this._handlers.onGameStart;
       this._handlers.onSensor = typeof options.onSensor === 'function' ? options.onSensor : this._handlers.onSensor;
       this._handlers.onAction = typeof options.onAction === 'function' ? options.onAction : this._handlers.onAction;
@@ -96,6 +108,12 @@
           } else if (evtName === 'GAME_START') {
             this._started = true;
             if (this._handlers.onGameStart) this._handlers.onGameStart(payload || {});
+          } else if (evtName === 'SET_QUALITY') {
+            const mode = payload?.mode === 'smooth' ? 'smooth' : 'standard';
+            if (mode !== this._quality) {
+              this._quality = mode;
+              this._handlers.onQualityChange?.(mode);
+            }
           } else if (evtName === 'GAME_PAUSE') {
             this._setPaused(Boolean(payload?.paused));
           } else if (evtName === 'SENSOR_FRAME' && this._handlers.onSensor) {

@@ -224,6 +224,7 @@ function startSkyDuel({
       if (tile.position.z >= 280) tile.position.z -= 560;
     }
     for (const cloud of clouds) {
+      if (!cloud.visible) continue;
       cloud.position.z += travel * 0.6;
       if (cloud.position.z > 25) cloud.position.z -= 310;
     }

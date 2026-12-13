@@ -699,6 +699,7 @@
       }
       const game = createGame((id, pattern) => MotionBridge.vibrate(id, pattern));
       MotionBridge.init({
+        onQualityChange: updateFlightQuality,
         onGameStart({joinUrl}) { game.showPortalCode(joinUrl); },
         onPlayers(list) {
           for (const player of list) game.connect(player.slot, player.playerId, player.online);
@@ -1653,7 +1654,7 @@
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(width, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(window.MotionBridge?.renderPixelRatio() ?? Math.min(window.devicePixelRatio || 1, 2));
       container.appendChild(renderer.domElement);
 
       // Bright Sky Gradient Dome (#38bdf8 zenith -> #e0f2fe horizon)
@@ -2835,7 +2836,13 @@
       if (state.connected) sendHapticFeedback([40, 30, 60], 'ring');
     }
 
+    function updateFlightQuality() {
+      renderer.setPixelRatio(window.MotionBridge?.renderPixelRatio() ?? Math.min(window.devicePixelRatio || 1, 2));
+      clouds.forEach((cloud, i) => { cloud.visible = !window.MotionBridge?.isSmooth() || i % 2 === 0; });
+    }
+
     function spawnExplosion(pos, colorHex = 0xf59e0b, count = 18) {
+      count = window.MotionBridge?.effectCount(count) ?? count;
       const geo = new THREE.OctahedronGeometry(0.28, 0);
       const mat = new THREE.MeshBasicMaterial({ color: colorHex });
       for (let i = 0; i < count; i++) {
@@ -3061,6 +3068,7 @@
         hub.rotation.z += dt * 1.8;
       });
       clouds.forEach((c) => {
+        if (!c.visible) return;
         c.position.z += speedDelta * 0.65;
         if (c.position.z > 25) {
           c.position.z = -280 - Math.random() * 40;
@@ -4099,6 +4107,7 @@
         setControllerMode('C');
       } else {
         initThreeJS();
+        updateFlightQuality();
       }
 
       if (duelMode) {
@@ -4121,6 +4130,7 @@
         const pairModal = document.getElementById('pairing-modal');
         if (pairModal) pairModal.classList.add('hidden');
         window.MotionBridge.init({
+          onQualityChange: updateFlightQuality,
           onGameStart(info) {
             const label = info && info.controlType === 'GESTURE' ? '🖐️ AI 手勢模式就緒・晴空起飛！'
               : info && info.controlType === 'GYRO' ? '📱 陀螺儀模式就緒・晴空起飛！'

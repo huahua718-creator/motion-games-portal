@@ -831,9 +831,8 @@
       updateCameraTransform(1);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(window.MotionBridge?.renderPixelRatio() ?? Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(Math.max(1, W), Math.max(1, H));
-      renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.1;
@@ -847,7 +846,6 @@
 
       sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
       sunLight.position.set(14, 24, 14);
-      sunLight.castShadow = true;
       sunLight.shadow.mapSize.width = 1024;
       sunLight.shadow.mapSize.height = 1024;
       sunLight.shadow.camera.near = 4;
@@ -868,6 +866,7 @@
       // --- Atmospheric Floating Clouds & Storm Rain Particles ---
       buildSkyClouds();
       buildRainSystem();
+      updateCityQuality();
 
       // --- Cannon.js Physics World ---
       world = new CANNON.World();
@@ -887,6 +886,15 @@
       buildDioramaIsland();
       buildCityBuildings();
       buildInteractiveProps();
+    }
+
+    function updateCityQuality() {
+      const smooth = window.MotionBridge?.isSmooth();
+      renderer.setPixelRatio(window.MotionBridge?.renderPixelRatio() ?? Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = !smooth;
+      sunLight.castShadow = !smooth;
+      rainSystem.geometry.setDrawRange(0, smooth ? 65 : rainSystem.geometry.attributes.position.count);
+      scene.userData.clouds.forEach((cloud, i) => { cloud.visible = !smooth || i % 2 === 0; });
     }
 
     function buildSkyClouds() {
@@ -1806,7 +1814,8 @@
       h.visualGestureTimer = 0.35;
       sfx.playWindSwipe();
 
-      for (let i = 0; i < 16; i++) {
+      const streakCount = window.MotionBridge?.effectCount(16) ?? 16;
+      for (let i = 0; i < streakCount; i++) {
         windStreaks.push({
           x: dir > 0 ? -100 - Math.random() * 200 : W + 100 + Math.random() * 200,
           y: Math.random() * H * 0.85,
@@ -3325,6 +3334,7 @@
       // Animate Sky Clouds & Safe Zone Beacon
       if (scene.userData.clouds) {
         for (const c of scene.userData.clouds) {
+          if (!c.visible) continue;
           c.userData.angle += c.userData.speed * dt;
           c.position.x = Math.cos(c.userData.angle) * c.userData.rad;
           c.position.z = Math.sin(c.userData.angle) * c.userData.rad - 4;
@@ -3339,7 +3349,7 @@
       // Animate Storm Rain Particles
       if (rainSystem && rainSystem.material.opacity > 0.01) {
         const pos = rainSystem.geometry.attributes.position.array;
-        for (let i = 1; i < pos.length; i += 3) {
+        for (let i = 1; i < rainSystem.geometry.drawRange.count * 3; i += 3) {
           pos[i] -= 18 * dt;
           if (pos[i] < 0) pos[i] = 17;
         }
@@ -3804,6 +3814,7 @@
             applyRemotePacket({ type: 'hands', hands: [{ id: 0, nx: portalPtr.nx, ny: portalPtr.ny, gesture }], clap });
           };
           window.MotionBridge.init({
+            onQualityChange: updateCityQuality,
             onGameStart({ controlType }) {
               setInputMode(controlType === 'PC' ? 'mouse' : 'remote');
               if (!game.running) startGame();

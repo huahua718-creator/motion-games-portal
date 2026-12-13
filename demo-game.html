@@ -140,6 +140,7 @@
     }
 
     function burst(x, y, color, count = 16) {
+      count = window.MotionBridge?.effectCount(count) ?? count;
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 2.5 + Math.random() * 6.5;

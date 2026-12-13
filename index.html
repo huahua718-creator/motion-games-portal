@@ -269,6 +269,15 @@
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    [data-quality="smooth"] .standee-card-3d,
+    [data-quality="smooth"] .paper-cutout,
+    [data-quality="smooth"] .paper-cutout-soft {
+      filter: none;
+    }
+
+    [data-quality="smooth"] .paper-badge { box-shadow: 0 2px 0 #5e361e33; }
+    [data-quality="smooth"] [class*="backdrop-blur"] { backdrop-filter: none; }
+    [data-quality="smooth"] .animate-wheel-spin { animation: none; }
   </style>
 </head>
 <body class="carnival-sky-bg min-h-screen overflow-hidden select-none">
@@ -397,7 +406,8 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="flex flex-wrap justify-end items-center gap-1.5 sm:gap-2">
+          <button type="button" data-quality-toggle aria-pressed="false" class="paper-badge whitespace-nowrap px-2.5 py-2 rounded-2xl text-xs font-black text-ink">畫質：標準</button>
           <button id="btn-open-teacher" type="button" class="paper-badge px-2.5 py-2 rounded-2xl text-xs font-black text-ink">老師控台</button>
           <button id="btn-open-leaderboard" type="button" class="paper-badge px-3 py-2 rounded-2xl bg-amber-50 text-amber-800 text-xs sm:text-sm font-black btn-tactile flex items-center gap-1.5 hover:bg-amber-100">
             <span>🏆</span>
@@ -462,7 +472,7 @@
       <div id="lobby-banner-strip" class="mt-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-30">
         <div class="paper-badge pointer-events-auto rounded-2xl px-3.5 py-1.5 inline-flex items-center gap-2 text-xs sm:text-sm font-black text-ink">
           <span class="text-base sm:text-lg">🔫</span>
-          <span>點選或射擊立牌開玩，也可在手機上直接選關。射中小丑可挑戰 20 秒打靶！</span>
+          <span>用手機光束槍射擊立牌選關，射中小丑可挑戰 20 秒打靶。</span>
         </div>
 
         <div id="mini-qr-card" data-remote-clickable="true" class="paper-badge pointer-events-auto rounded-2xl p-1.5 pr-3 flex items-center gap-2 cursor-pointer hover:scale-105 transition">
@@ -518,6 +528,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+          <button type="button" data-quality-toggle aria-pressed="false" class="rounded-xl whitespace-nowrap bg-sky-100 px-2.5 py-1.5 text-xs font-black text-sky-900">畫質：標準</button>
           <button id="btn-stage-teacher" type="button" class="px-3 py-1.5 rounded-xl bg-amber-100 text-xs font-black text-ink">老師控台</button>
           <button id="btn-stage-sim" type="button" class="hidden sm:block px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-skyplay text-xs font-black border border-sky-200 btn-tactile">
             🔫 虛擬手把
@@ -577,9 +588,10 @@
         <p class="text-xs text-amber-900/65 font-bold mt-1">只要掃描一次！玩遍 5 款遊戲與 20 秒打靶全程免重掃！</p>
 
         <div class="my-5 flex justify-center">
-          <div class="p-4 rounded-3xl bg-white border-4 border-dashed border-amber-300 inline-block shadow-inner">
-            <div id="modal-qrcode"></div>
-          </div>
+          <button type="button" id="qr-exit-target" aria-describedby="qr-exit-hint" class="p-3 rounded-3xl bg-white border-4 border-dashed border-amber-300 inline-block cursor-crosshair">
+            <span id="modal-qrcode" class="block"></span>
+            <span id="qr-exit-hint" class="block mt-2 text-sm font-black text-rose-800">連線後射擊 QR Code 退出配對視窗</span>
+          </button>
         </div>
 
         <div class="bg-amber-50 rounded-2xl p-3 border-2 border-amber-200/80 mb-4">
@@ -897,6 +909,10 @@
     const RANGE_GAME = { id: 'range-challenge', emoji: '🎯', title: '20 秒嘉年華打靶', playersLabel: '同屏挑戰' };
     const ROOM_GAMES = [...GAMES_REGISTRY, RANGE_GAME];
 
+    function cleanPlayerName(name) {
+      return String(name || '').replace(/[<>&"']/g, '').trim().slice(0, 10);
+    }
+
     function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1010,13 +1026,20 @@
        ========================================================================= */
     const FXEngine = {
       canvas: null, ctx: null, beams: [], confetti: [], rings: [], floatTexts: [],
+      smooth: false, frame: null, lastFrame: null,
       init() {
         this.canvas = document.getElementById('fx-canvas');
         if (!this.canvas) return;
         this.ctx = this.canvas.getContext('2d');
         this.resize();
         window.addEventListener('resize', () => this.resize());
-        this.loop();
+      },
+      setQuality(mode) {
+        this.smooth = mode === 'smooth';
+        if (this.smooth) this.confetti.length = 0;
+      },
+      schedule() {
+        if (this.frame === null && this.ctx) this.frame = requestAnimationFrame(now => this.loop(now));
       },
       resize() {
         if (!this.canvas) return;
@@ -1032,8 +1055,10 @@
         this.beams.push({ x1: startX, y1: startY, x2: x, y2: y, color, life: 1.0 });
         this.rings.push({ x, y, r: 8, maxR: 46, color, life: 1.0 });
         this.spawnConfetti(x, y, color, 8);
+        this.schedule();
       },
       spawnConfetti(x, y, mainColor, count = 16) {
+        if (this.smooth) count = Math.round(count / 4);
         const palette = [mainColor, '#FDE047', '#FFFFFF', '#38BDF8', '#FB7185', '#34D399'];
         for (let i = 0; i < count; i++) {
           const angle = Math.random() * Math.PI * 2;
@@ -1050,36 +1075,40 @@
         this.spawnConfetti(x, y, color, big ? 28 : 16);
         this.rings.push({ x, y, r: 12, maxR: big ? 84 : 60, color, life: 1.0 });
         if (text) this.floatTexts.push({ x, y: y - 12, text, color, life: 1.0, big });
+        this.schedule();
       },
-      loop() {
+      loop(now) {
+        this.frame = null;
+        const step = this.lastFrame === null ? 1 : Math.min(3, (now - this.lastFrame) / (1000 / 60));
+        this.lastFrame = now;
         const ctx = this.ctx;
         if (ctx && this.canvas) {
           ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
           for (let i = this.beams.length - 1; i >= 0; i--) {
-            const b = this.beams[i]; b.life -= 0.085;
+            const b = this.beams[i]; b.life -= 0.085 * step;
             if (b.life <= 0) { this.beams.splice(i, 1); continue; }
             ctx.save(); ctx.globalAlpha = b.life; ctx.lineCap = 'round';
-            ctx.strokeStyle = b.color; ctx.lineWidth = 14 * b.life; ctx.shadowColor = b.color; ctx.shadowBlur = 16;
+            ctx.strokeStyle = b.color; ctx.lineWidth = 14 * b.life; ctx.shadowColor = b.color; ctx.shadowBlur = this.smooth ? 0 : 16;
             ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
             ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 5 * b.life; ctx.shadowBlur = 0;
             ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
             ctx.restore();
           }
           for (let i = this.rings.length - 1; i >= 0; i--) {
-            const r = this.rings[i]; r.life -= 0.065;
+            const r = this.rings[i]; r.life -= 0.065 * step;
             if (r.life <= 0) { this.rings.splice(i, 1); continue; }
             const radius = r.r + (r.maxR - r.r) * (1 - r.life);
             ctx.save(); ctx.globalAlpha = r.life * 0.9; ctx.strokeStyle = r.color; ctx.lineWidth = 4 * r.life;
             ctx.beginPath(); ctx.arc(r.x, r.y, radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
           }
           for (let i = this.confetti.length - 1; i >= 0; i--) {
-            const p = this.confetti[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.rot += p.vrot; p.life -= 0.032;
+            const p = this.confetti[i]; p.x += p.vx * step; p.y += p.vy * step; p.vy += 0.22 * step; p.rot += p.vrot * step; p.life -= 0.032 * step;
             if (p.life <= 0) { this.confetti.splice(i, 1); continue; }
             ctx.save(); ctx.globalAlpha = Math.min(1, p.life * 1.3); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
             ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
           }
           for (let i = this.floatTexts.length - 1; i >= 0; i--) {
-            const ft = this.floatTexts[i]; ft.y -= 1.8; ft.life -= 0.024;
+            const ft = this.floatTexts[i]; ft.y -= 1.25 * step; ft.life -= 0.022 * step;
             if (ft.life <= 0) { this.floatTexts.splice(i, 1); continue; }
             ctx.save(); ctx.globalAlpha = Math.min(1, ft.life * 1.4);
             ctx.font = `900 ${ft.big ? 30 : 22}px Fredoka, "Noto Sans TC", sans-serif`;
@@ -1087,7 +1116,8 @@
             ctx.strokeText(ft.text, ft.x, ft.y); ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
           }
         }
-        setTimeout(() => this.loop(), 100);
+        if (this.beams.length || this.rings.length || this.confetti.length || this.floatTexts.length) this.schedule();
+        else this.lastFrame = null;
       }
     };
 
@@ -1588,6 +1618,7 @@
       gameIframeReady: false,
       gameStartInfo: null,
       teacherMode: false,
+      quality: 'standard',
       paused: false,
       leaderId: null,
       players: new Map(),
@@ -1601,12 +1632,30 @@
 
         this.renderCarnivalBulbs();
         FXEngine.init();
+        try { this.setQuality(localStorage.getItem('motionclass_quality')); }
+        catch (_) { this.setQuality('standard'); }
         renderGameStandees();
         this.renderRangeTriggerPodium();
         this.setupQRCodes();
         this.bindHostEvents();
         this.initPeerHost();
         this.startHeartbeatMonitor();
+      },
+
+      setQuality(mode) {
+        this.quality = mode === 'smooth' ? 'smooth' : 'standard';
+        document.documentElement.dataset.quality = this.quality;
+        FXEngine.setQuality(this.quality);
+        try { localStorage.setItem('motionclass_quality', this.quality); } catch (_) {}
+        document.querySelectorAll('[data-quality-toggle]').forEach(button => {
+          const smooth = this.quality === 'smooth';
+          button.textContent = smooth ? '畫質：流暢' : '畫質：標準';
+          button.setAttribute('aria-pressed', String(smooth));
+          button.title = smooth ? '切換到標準畫質' : '切換到流暢畫質';
+        });
+        if (this.gameIframeReady && this.activeGame) {
+          this.forwardToGameIframe('SET_QUALITY', { mode: this.quality });
+        }
       },
 
       renderCarnivalBulbs() {
@@ -1717,7 +1766,7 @@
       },
 
       isAnyOverlayModalOpen() {
-        return ['leaderboard-modal', 'score-submit-modal', 'qr-modal', 'range-result-modal'].some(id => {
+        return ['leaderboard-modal', 'score-submit-modal', 'qr-modal', 'range-result-modal', 'flight-choice'].some(id => {
           const el = document.getElementById(id);
           return el && !el.classList.contains('hidden');
         });
@@ -1747,11 +1796,20 @@
           return;
         }
 
-        if (msg.type === 'PRACTICE_READY') {
+        if (msg.type === 'SET_NAME') {
+          player.name = cleanPlayerName(msg.name) || player.name;
+          this.removePlayerCrosshair(player.playerId);
+          if (this.shouldShowRemotePointer()) this.updatePlayerCrosshair(player);
+          this.renderPlayersDock();
+          this.renderTeacherPanel();
+          if (this.activeGame) this.syncPlayersToIframe();
+          return;
+        }
+
+        if (msg.type === 'LOBBY_CONTROL') {
           const control = LOBBY_CONTROLS.find(option => option.id === msg.control);
           if (control) {
-            player.practiceControl = control.id;
-            player.practiceReady = Boolean(msg.ready);
+            player.lobbyControl = control.id;
             this.renderTeacherPanel();
           }
           return;
@@ -1866,7 +1924,7 @@
           player.conn = conn; player.virtualClient = virtualClient;
           if (previousConnection !== conn) previousConnection?.close?.();
           player.lastSeen = Date.now(); player.disconnectedAt = null;
-          if (msg.name) player.name = msg.name.slice(0, 10);
+          player.name = cleanPlayerName(msg.name) || player.name;
           showToast(`🔄 P${player.seatIndex} ${player.name} 已重連回原座位`, 'success');
         } else {
           const usedSeats = new Set([...this.players.values()].map(p => p.seatIndex));
@@ -1880,7 +1938,7 @@
 
           player = {
             playerId: msg.playerId, seatIndex,
-            name: (msg.name || FUN_NICKNAMES[(seatIndex - 1) % FUN_NICKNAMES.length]).slice(0, 10),
+            name: cleanPlayerName(msg.name) || FUN_NICKNAMES[(seatIndex - 1) % FUN_NICKNAMES.length],
             color, hasGyro: !!msg.hasGyro, conn, virtualClient,
             lastSeen: Date.now(), disconnectedAt: null,
             nx: 0.5, ny: 0.5
@@ -2042,6 +2100,7 @@
         const elUnder = document.elementFromPoint(x, y);
         if (!elUnder) return null;
         if (elUnder.closest('#virtual-sim-drawer, #teacher-panel, #btn-open-teacher, #btn-stage-teacher')) return null;
+        if (this.teacherMode && elUnder.closest('#flight-choice')) return null;
 
         const rangeTrigger = elUnder.closest('[data-shootable="range-trigger"]');
         if (rangeTrigger) return rangeTrigger;
@@ -2076,7 +2135,8 @@
           return;
         }
         if (targetEl.matches('.range-standee[data-game-id]')) {
-          this.launchGame(targetEl.dataset.gameId);
+          FXEngine.spawnHitBurst(x, y, '選中', player.color);
+          this.launchGame(targetEl.dataset.gameId, player);
           return;
         }
         if (targetEl.tagName === 'INPUT') {
@@ -2095,7 +2155,7 @@
         SoundFX.play('laser');
         this.triggerStageRecoil();
 
-        if (TargetRangeGame.active) {
+        if (TargetRangeGame.active && document.getElementById('qr-modal').classList.contains('hidden')) {
           const elUnder = document.elementFromPoint(x, y);
           const ctrlBtn = elUnder && !elUnder.closest('#virtual-sim-drawer')
             ? elUnder.closest('button:not(:disabled)')
@@ -2196,7 +2256,7 @@
           this.ensureCrosshairsVisibleForUI();
         } else {
           const leader = this.players.get(this.leaderId);
-          this.startActiveGame(leader?.practiceControl || 'PC', leader);
+          this.startActiveGame(leader?.lobbyControl || 'PC', leader);
         }
 
         const mask = document.getElementById('game-loading-mask');
@@ -2208,7 +2268,10 @@
 
         const iframe = document.getElementById('game-iframe');
         iframe.removeAttribute('srcdoc');
-        iframe.src = this.duelSeats ? game.url + '?duel=1' : game.url;
+        const url = new URL(game.url, location.href);
+        url.searchParams.set('quality', this.quality);
+        if (this.duelSeats) url.searchParams.set('duel', '1');
+        iframe.src = url.href;
 
         this.broadcastToAll({
           type: 'SWITCH_CONTROLLER',
@@ -2355,12 +2418,12 @@
         document.getElementById('btn-teacher-pause').textContent = this.paused ? '繼續' : '暫停';
         document.getElementById('btn-teacher-pause').disabled = !current || this.waitingForControl;
         document.getElementById('btn-teacher-lobby').disabled = !current && document.getElementById('range-result-modal').classList.contains('hidden');
-        document.getElementById('teacher-player-count').textContent = `${online.length} 人連線 · ${online.filter(p => p.practiceReady).length} 人已準備`;
+        document.getElementById('teacher-player-count').textContent = `${online.length} 人連線 · ${online.filter(p => p.lobbyControl).length} 人已準備`;
         document.getElementById('teacher-roster').replaceChildren(...players.map(player => {
           const item = document.createElement('li');
           item.className = 'rounded-lg bg-amber-50 px-3 py-1.5';
-          const control = LOBBY_CONTROLS.find(option => option.id === (player.gameControl || player.practiceControl));
-          const status = player.disconnectedAt ? '重連中 · 保留座位' : player.practiceReady ? '已準備' : '練習／選擇操控中';
+          const control = LOBBY_CONTROLS.find(option => option.id === (player.gameControl || player.lobbyControl));
+          const status = player.disconnectedAt ? '重連中 · 保留座位' : player.lobbyControl ? '已準備' : '設定操控中';
           item.textContent = `P${player.seatIndex} ${player.name} · ${status}${control ? ' · ' + control.title : ''}`;
           return item;
         }));
@@ -2389,8 +2452,8 @@
             TargetRangeGame.start();
           } else {
             const connected = [...this.players.values()].filter(p => !p.disconnectedAt);
-            const lead = connected.find(p => p.playerId === this.leaderId && p.practiceReady)
-              || connected.find(p => p.practiceReady) || connected[0];
+            const lead = connected.find(p => p.playerId === this.leaderId && p.lobbyControl)
+              || connected.find(p => p.lobbyControl) || connected[0];
             this.launchGame(select.value, lead);
           }
           this.toggleTeacherPanel(false);
@@ -2404,6 +2467,9 @@
 
       bindHostEvents() {
         this.bindTeacherPanel();
+        document.querySelectorAll('[data-quality-toggle]').forEach(button => {
+          button.addEventListener('click', () => this.setQuality(this.quality === 'smooth' ? 'standard' : 'smooth'));
+        });
         const qrModal = document.getElementById('qr-modal');
         const toggleQR = (show) => {
           const shouldShow = typeof show === 'boolean' ? show : qrModal.classList.contains('hidden');
@@ -2413,6 +2479,7 @@
         document.getElementById('btn-open-qr').addEventListener('click', () => toggleQR(true));
         document.getElementById('mini-qr-card').addEventListener('click', () => toggleQR(true));
         document.getElementById('btn-close-qr').addEventListener('click', () => toggleQR(false));
+        document.getElementById('qr-exit-target').addEventListener('click', () => toggleQR(false));
         qrModal.addEventListener('click', (e) => { if (e.target === qrModal) toggleQR(false); });
 
         document.getElementById('btn-copy-url').addEventListener('click', () => {
@@ -2503,6 +2570,7 @@
             const mask = document.getElementById('game-loading-mask');
             if (mask) mask.classList.add('hidden');
             this.syncPlayersToIframe();
+            this.forwardToGameIframe('SET_QUALITY', { mode: this.quality });
             if (this.paused) this.forwardToGameIframe('GAME_PAUSE', { paused: true });
             if (this.gameStartInfo) this.forwardToGameIframe('GAME_START', this.gameStartInfo);
           } else if (d.event === 'REQUEST_HAPTIC') {
@@ -2555,12 +2623,12 @@
           const savedRoom = sessionStorage.getItem('mc_room');
           if (savedRoom !== roomCode) {
             sessionStorage.setItem('mc_room', roomCode);
-            ['mc_seat', 'mc_control', 'mc_ready'].forEach(key => sessionStorage.removeItem(key));
+            ['mc_seat', 'mc_control'].forEach(key => sessionStorage.removeItem(key));
           }
           this.playerId = sessionStorage.getItem('mc_pid') || generatePlayerId();
           sessionStorage.setItem('mc_pid', this.playerId);
           this.preferredSeat = Number(sessionStorage.getItem('mc_seat')) || null;
-          this.name = defaultName || sessionStorage.getItem('mc_name') || FUN_NICKNAMES[Math.floor(Math.random() * FUN_NICKNAMES.length)];
+          this.name = cleanPlayerName(defaultName || sessionStorage.getItem('mc_name')) || FUN_NICKNAMES[Math.floor(Math.random() * FUN_NICKNAMES.length)];
         } else {
           this.playerId = generatePlayerId();
           this.preferredSeat = null;
@@ -2570,13 +2638,9 @@
         this.seatIndex = this.preferredSeat || 1;
         this.color = '#E84838';
         this.connected = false;
-        this.hasStarted = !isVirtual && Boolean(this.preferredSeat);
+        this.hasStarted = !isVirtual;
         this.managed = false;
         this.roomPaused = false;
-        this.practice = false;
-        this.practiceReady = !isVirtual && sessionStorage.getItem('mc_ready') === 'yes';
-        this.practiceTarget = { nx: 0.72, ny: 0.36 };
-        this.practiceHit = false;
         this.retryDelay = 500;
         this.connecting = false;
         this.lastHostSeen = 0;
@@ -2604,6 +2668,9 @@
         this.gestureLastSwipeTs = 0;
 
         if (!isVirtual) {
+          this.mountEl.addEventListener('pointerdown', () => {
+            navigator.wakeLock?.request('screen').catch(() => {});
+          }, { once: true });
           document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
               this.releaseTrigger();
@@ -2637,7 +2704,7 @@
               <div>
                 <h2 class="text-2xl font-black text-ink">領取嘉年華光束槍</h2>
                 <p class="text-xs text-amber-900/65 font-bold mt-1.5 px-2 leading-relaxed">
-                  連線後可先選手機觸控、陀螺儀或相機手勢，再選擇遊戲。
+                  連線後，滑動瞄準盤移動大屏準心，再按發射選關。
                 </p>
               </div>
               <div class="text-left max-w-xs mx-auto">
@@ -2658,10 +2725,9 @@
         const statusText = this.mountEl.querySelector('.ctrl-status-text');
 
         startBtn.addEventListener('click', () => {
-          this.name = (nameInput.value || this.name).trim().slice(0, 10) || '神射手';
+          this.name = cleanPlayerName(nameInput.value || this.name) || '神射手';
           if (!this.isVirtual) sessionStorage.setItem('mc_name', this.name);
           this.hasStarted = true;
-          if (!this.isVirtual && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
           startBtn.disabled = true;
           statusText.textContent = '正在連線嘉年華攤位...';
           this.connectToHost();
@@ -2800,13 +2866,11 @@
         const now = performance.now();
         if (!force && now - this.lastSendTs < 33) return;
         this.lastSendTs = now;
-        if (!this.practice) {
-          this.sendToHost({
-            type: 'SENSOR_FRAME', playerId: this.playerId, ts: Date.now(),
-            pointer: { nx: this.pointer.nx, ny: this.pointer.ny }, orientation, accel: this.lastAccel
-          });
-        }
-        this.mountEl.querySelectorAll('.ctrl-pad-dot, .ctrl-practice-dot').forEach(dot => {
+        this.sendToHost({
+          type: 'SENSOR_FRAME', playerId: this.playerId, ts: Date.now(),
+          pointer: { nx: this.pointer.nx, ny: this.pointer.ny }, orientation, accel: this.lastAccel
+        });
+        this.mountEl.querySelectorAll('.ctrl-pad-dot').forEach(dot => {
           dot.style.left = `${this.pointer.nx * 100}%`;
           dot.style.top = `${this.pointer.ny * 100}%`;
         });
@@ -2818,10 +2882,6 @@
       }
 
       sendAction(action, cancelled = false) {
-        if (this.practice) {
-          if (action === 'TRIGGER_DOWN') this.firePractice();
-          return;
-        }
         if (this.roomPaused) return;
         if (action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
         this.sendToHost({ type: 'ACTION', playerId: this.playerId, action, cancelled });
@@ -2866,7 +2926,7 @@
         this.renderActiveController();
       }
 
-      applyControl(choice, showGames = false) {
+      applyControl(choice) {
         this.releaseTrigger();
         this.stopGestureCamera();
         this.useGyro = choice === 'GYRO';
@@ -2879,10 +2939,10 @@
         if (!inGame || !this.lobbyControl) {
           this.lobbyControl = choice;
           if (!this.isVirtual) sessionStorage.setItem('mc_control', choice);
-          this.reportPractice();
+          this.reportLobbyControl();
         }
         if (inGame && choice !== 'GESTURE') this.confirmControl(choice);
-        this.mode = showGames && !this.practice ? 'LOBBY_GAMES' : choice === 'GESTURE' ? 'GESTURE_CAM' : inGame ? this.targetMode : 'LOBBY_POINTER';
+        this.mode = choice === 'GESTURE' ? 'GESTURE_CAM' : inGame ? this.targetMode : 'LOBBY_POINTER';
         this.renderActiveController();
       }
 
@@ -2914,12 +2974,10 @@
             this.color = msg.color;
             this.managed = Boolean(msg.managed);
             this.roomPaused = Boolean(msg.paused);
-            this.reportPractice();
           }
           this.mode = msg.mode || 'LOBBY_POINTER';
           this.targetMode = msg.targetMode || 'AIM_TRIGGER';
           this.activeGameId = (msg.type === 'WELCOME' ? msg.activeGame : msg.gameId) || null;
-          if (this.activeGameId) this.practice = false;
           this.roleLabel = '';
           this.duel = false;
           this.controlOptions = msg.controlOptions || [];
@@ -2928,19 +2986,15 @@
           if (this.mode === 'LEADERBOARD_SUBMIT') {
             this.scorePayload = { score: msg.score || 0, detail: msg.detail || '' };
             this.useGyro = false;
-          } else if (this.activeGame && this.controlOptions.some(opt => opt.id === (msg.gameControl || this.lobbyControl))) {
-            this.applyControl(msg.gameControl || this.lobbyControl);
+          } else if (this.activeGame && this.controlOptions.some(opt => opt.id === (msg.gameControl || this.lobbyControl || 'TOUCH'))) {
+            this.applyControl(msg.gameControl || this.lobbyControl || 'TOUCH');
             return;
           } else if (this.mode === 'LOBBY_POINTER') {
-            if (this.lobbyControl) {
-              this.applyControl(this.lobbyControl, !this.activeGameId);
-              return;
-            }
-            this.mode = 'SELECT_CONTROL';
+            this.applyControl(this.lobbyControl || 'TOUCH');
+            return;
           }
           this.renderActiveController();
         } else if (msg.type === 'CLASSROOM_STATE') {
-          const changed = this.managed !== Boolean(msg.managed);
           this.managed = Boolean(msg.managed);
           if (msg.paused && !this.roomPaused) {
             this.heldTrigger = false;
@@ -2951,7 +3005,7 @@
           if (status) status.textContent = this.classroomStatus();
           const home = this.mountEl.querySelector('.ctrl-home-btn');
           if (home) home.hidden = this.managed;
-          if (changed && this.mode === 'LOBBY_GAMES') this.renderModeBody();
+          this.updateBackupVisibility();
         } else if (msg.type === 'GAME_ROLE' && msg.gameId === this.activeGameId) {
           this.duel = !!msg.duel;
           this.roleLabel = msg.label;
@@ -2992,9 +3046,33 @@
             </div>
             <div class="ctrl-classroom-status empty:hidden bg-sky-100 px-3 py-1 text-xs font-bold text-sky-950" role="status">${this.classroomStatus()}</div>
             <div class="ctrl-gyro-status empty:hidden px-3 pt-1 text-xs font-bold text-sky-900" role="status"></div>
+            ${['LOBBY_POINTER', 'GESTURE_CAM'].includes(this.mode) && !this.activeGameId ? `
+              <details class="ctrl-game-backup self-end shrink-0 mx-3 mt-1 text-xs text-amber-900">
+                <summary class="cursor-pointer px-2 py-1">備援選關</summary>
+                <form class="flex items-center gap-2 pt-1">
+                  <select aria-label="備援選關" required class="rounded border border-amber-300 bg-white px-2 py-1">
+                    <option value="">選擇關卡</option>
+                    ${ROOM_GAMES.map(game => game.id === 'aero-sol-3d'
+                      ? '<option value="aero-sol-3d" data-flight="solo">AERO SOL 3D · 單人</option><option value="aero-sol-3d" data-flight="duel">AERO SOL 3D · 雙人</option>'
+                      : `<option value="${game.id}">${game.title}</option>`).join('')}
+                  </select>
+                  <button type="submit" class="rounded bg-amber-100 px-2 py-1 font-bold">開始</button>
+                </form>
+              </details>
+            ` : ''}
             <div class="ctrl-mode-body flex-1 min-h-0 p-3.5 flex flex-col gap-3 overflow-hidden"></div>
           </div>
         `;
+
+        this.updateBackupVisibility();
+        const backup = this.mountEl.querySelector('.ctrl-game-backup');
+        backup?.querySelector('form').addEventListener('submit', event => {
+          event.preventDefault();
+          const choice = backup.querySelector('select').selectedOptions[0];
+          if (!choice.value || backup.hidden || !this.connected) return;
+          this.sendToHost({ type: 'LAUNCH_GAME', playerId: this.playerId, gameId: choice.value, flightMode: choice.dataset.flight });
+          backup.open = false;
+        });
 
         const switchBtn = this.mountEl.querySelector('.ctrl-switch-mode-btn');
         if (switchBtn) {
@@ -3024,7 +3102,6 @@
         homeBtn.addEventListener('pointercancel', cancelHold);
 
         this.renderModeBody();
-        if (this.practice) this.renderPracticeTarget();
         if (!this.isVirtual && this.useGyro && this.baseAlpha === null) {
           const status = this.mountEl.querySelector('.ctrl-gyro-status');
           setTimeout(() => {
@@ -3037,7 +3114,7 @@
 
       classroomStatus() {
         if (this.roomPaused) return '老師已暫停，請等候繼續。';
-        if (this.managed && !this.activeGameId) return '老師將統一開始和換關，可先完成練習。';
+        if (this.managed && !this.activeGameId) return '老師將統一開始和換關。';
         return '';
       }
 
@@ -3061,58 +3138,16 @@
         this.triggerLocalFeedback([20]);
       }
 
-      reportPractice() {
+      reportLobbyControl() {
         if (!this.lobbyControl) return;
-        this.sendToHost({ type: 'PRACTICE_READY', playerId: this.playerId, control: this.lobbyControl, ready: this.practiceReady });
+        this.sendToHost({ type: 'LOBBY_CONTROL', playerId: this.playerId, control: this.lobbyControl });
       }
 
-      renderPracticeTarget() {
-        const body = this.mountEl.querySelector('.ctrl-mode-body');
-        const pad = body.querySelector('.ctrl-touchpad, .ctrl-gesture-canvas');
-        if (!pad) return;
-        const area = pad.matches('canvas') ? pad.parentElement : pad;
-        const overlay = document.createElement('div');
-        overlay.className = 'absolute inset-0 pointer-events-none z-10';
-        const target = this.practiceTarget;
-        overlay.innerHTML = `
-          <div class="ctrl-practice-target absolute -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-4 border-white bg-red-600 grid place-items-center shadow-lg"
-            style="left:${target.nx * 100}%;top:${target.ny * 100}%"><div class="w-4 h-4 rounded-full bg-white"></div></div>
-          <div class="ctrl-practice-dot absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full border-2 border-sky-300 shadow"
-            style="left:${this.pointer.nx * 100}%;top:${this.pointer.ny * 100}%"></div>`;
-        area.appendChild(overlay);
-        const controls = document.createElement('div');
-        controls.className = 'shrink-0 flex items-center justify-between gap-2 text-xs';
-        controls.innerHTML = `
-          <p class="ctrl-practice-status font-bold text-ink" role="status">${this.practiceHit ? '命中！可以進入大廳。' : '把準心移到紅靶，再按板機或握拳。'}</p>
-          <button type="button" class="ctrl-practice-done shrink-0 rounded-xl bg-amber-100 px-3 py-2 font-black">${this.practiceHit ? '完成練習' : '略過練習'}</button>`;
-        body.prepend(controls);
-        controls.querySelector('button').onclick = () => {
-          this.practice = false;
-          this.practiceReady = true;
-          this.practiceHit = false;
-          if (!this.isVirtual) sessionStorage.setItem('mc_ready', 'yes');
-          this.reportPractice();
-          this.applyControl(this.lobbyControl || this.currentControl, true);
-        };
-      }
-
-      firePractice() {
-        if (this.practiceHit) return;
-        const target = this.mountEl.querySelector('.ctrl-practice-target');
-        const status = this.mountEl.querySelector('.ctrl-practice-status');
-        if (!target || !status) return;
-        const bounds = target.parentElement.getBoundingClientRect();
-        const dx = (this.pointer.nx - this.practiceTarget.nx) * bounds.width;
-        const dy = (this.pointer.ny - this.practiceTarget.ny) * bounds.height;
-        if (Math.hypot(dx, dy) > target.offsetWidth / 2) {
-          status.textContent = '未命中。移動準心到紅靶，再試一次。';
-          return;
-        }
-        this.practiceHit = true;
-        target.classList.replace('bg-red-600', 'bg-emerald-600');
-        status.textContent = '命中！可以進入大廳。';
-        this.mountEl.querySelector('.ctrl-practice-done').textContent = '完成練習';
-        this.triggerLocalFeedback([45, 30, 65]);
+      updateBackupVisibility() {
+        const menu = this.mountEl.querySelector('.ctrl-game-backup');
+        if (!menu) return;
+        menu.hidden = this.managed || this.roomPaused || Boolean(this.activeGameId);
+        if (menu.hidden) menu.open = false;
       }
 
       renderModeBody() {
@@ -3125,6 +3160,9 @@
           body.innerHTML = `
             <div class="text-center space-y-1 shrink-0">
               <div class="text-sm font-black text-ink">${this.activeGame ? `選擇「${this.gameTitle}」的操控方式` : '選擇操控方式'}</div>
+              <label class="inline-flex items-center gap-2 text-xs">暱稱
+                <input class="ctrl-change-name rounded border border-amber-200 px-2 py-1 w-28" type="text" maxlength="10" value="${this.name}">
+              </label>
               <div class="ctrl-choice-status text-[11px] font-bold text-amber-900/70" role="status"></div>
             </div>
             <div class="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
@@ -3140,6 +3178,13 @@
               `).join('')}
             </div>
           `;
+          body.querySelector('.ctrl-change-name').addEventListener('change', event => {
+            this.name = cleanPlayerName(event.target.value) || this.name;
+            event.target.value = this.name;
+            if (!this.isVirtual) sessionStorage.setItem('mc_name', this.name);
+            this.sendToHost({ type: 'SET_NAME', playerId: this.playerId, name: this.name });
+            this.setConnectionStatus(`已連線 · ${this.name}`);
+          });
           body.querySelectorAll('.ctrl-choice-btn').forEach(btn => {
             btn.addEventListener('click', async () => {
               const choice = btn.dataset.controlChoice;
@@ -3150,47 +3195,7 @@
               }
               if (!body.isConnected || this.mode !== 'SELECT_CONTROL') return;
               this.triggerLocalFeedback([30]);
-              if (!this.activeGameId && !this.practiceReady) this.practice = true;
-              this.applyControl(choice, !this.activeGameId && choice === 'TOUCH');
-            });
-          });
-          return;
-        }
-
-        if (this.mode === 'LOBBY_GAMES') {
-          body.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-black text-ink">${this.managed ? '等待老師開始' : '選擇遊戲'}</h2>
-              <div class="flex gap-2">
-                <button type="button" class="ctrl-start-practice px-3 py-2 rounded-xl bg-sky-100 text-xs font-black">試瞄試射</button>
-                ${this.managed ? '' : '<button type="button" class="ctrl-aim-view px-3 py-2 rounded-xl bg-amber-100 text-xs font-black">操作大屏</button>'}
-              </div>
-            </div>
-            <div class="grid gap-2 overflow-y-auto">
-              ${(this.managed ? [] : ROOM_GAMES).map(game => game.id === 'aero-sol-3d' ? `
-                <div class="rounded-xl border-2 border-amber-200 bg-cream p-3 text-sm font-black">
-                  ✈️ AERO SOL 3D
-                  <div class="grid grid-cols-2 mt-2 gap-2">
-                    <button data-launch-game="aero-sol-3d" data-flight="solo" class="rounded-xl bg-amber-200 p-3">單人挑戰</button>
-                    <button data-launch-game="aero-sol-3d" data-flight="duel" class="rounded-xl bg-sky-700 text-white p-3">雙人搶分</button>
-                  </div>
-                </div>` : `
-                <button type="button" data-launch-game="${game.id}" class="flex items-center gap-3 rounded-xl border-2 border-amber-200 bg-cream p-3 text-left">
-                  <span class="text-xl">${game.emoji}</span>
-                  <span class="min-w-0"><span class="block text-sm font-black text-ink">${game.title}</span><span class="block text-[11px] text-amber-900/70">${game.playersLabel}</span></span>
-                </button>
-              `).join('')}
-            </div>
-          `;
-          body.querySelector('.ctrl-aim-view')?.addEventListener('click', () => this.applyControl(this.lobbyControl));
-          body.querySelector('.ctrl-start-practice').addEventListener('click', () => {
-            this.practice = true;
-            this.practiceHit = false;
-            this.applyControl(this.lobbyControl);
-          });
-          body.querySelectorAll('[data-launch-game]').forEach(button => {
-            button.addEventListener('click', () => {
-              this.sendToHost({ type: 'LAUNCH_GAME', playerId: this.playerId, gameId: button.dataset.launchGame, flightMode: button.dataset.flight });
+              this.applyControl(choice);
             });
           });
           return;
@@ -3216,14 +3221,12 @@
             </div>
             <div class="flex gap-2 shrink-0">
               <button type="button" class="ctrl-gesture-fist flex-1 py-3 rounded-2xl bg-emerald-600 text-white font-black text-xs shadow btn-tactile">✊ 握拳 / 觸發動作</button>
-              ${!this.activeGameId && !this.practice ? '<button type="button" class="ctrl-game-list px-3 rounded-xl bg-amber-100 text-xs font-black">選擇遊戲</button>' : ''}
               <button type="button" class="ctrl-gesture-swipe px-4 py-3 rounded-2xl bg-amber-100 text-amber-900 font-black text-xs btn-tactile">👋 揮手</button>
             </div>
           `;
           this.bindTrigger(body.querySelector('.ctrl-gesture-fist'));
           this.renderExtraActions(body);
           body.querySelector('.ctrl-gesture-swipe').addEventListener('click', () => { this.sendAction('SHAKE'); this.triggerLocalFeedback([25]); });
-          body.querySelector('.ctrl-game-list')?.addEventListener('click', () => this.applyControl(this.lobbyControl, true));
           this.startGestureCamera(body);
           return;
         }
@@ -3273,7 +3276,6 @@
               <span class="px-2.5 py-1 rounded-full ${isAim ? 'bg-orange-100 text-carnival' : 'bg-red-100 text-carnival'}">
                 ${isAim ? '🎯 瞄準互動板機' : '🔫 嘉年華光束槍 · 全域遙控'}
               </span>
-              ${!isAim && !this.activeGameId && !this.practice ? '<button type="button" class="ctrl-game-list px-2.5 py-1 rounded-full bg-white border border-amber-200">選擇遊戲</button>' : ''}
               <span class="text-amber-900/75">${this.useGyro ? '陀螺儀瞄準' : '觸控瞄準'}</span>
             </div>
             <div class="ctrl-touchpad relative flex-1 rounded-3xl bg-gradient-to-b from-[#2E2119] to-[#453124] border-[3px] border-[#9A603C] shadow-inner overflow-hidden flex items-center justify-center touch-none cursor-crosshair">
@@ -3302,7 +3304,6 @@
           this.bindTouchpad(body.querySelector('.ctrl-touchpad'), body.querySelector('.ctrl-pad-dot'));
           this.bindTrigger(body.querySelector('.ctrl-trigger-btn'));
           body.querySelector('.ctrl-shake-btn').addEventListener('click', () => { this.sendAction('SHAKE'); this.triggerLocalFeedback([25]); });
-          body.querySelector('.ctrl-game-list')?.addEventListener('click', () => this.applyControl(this.lobbyControl, true));
           this.renderExtraActions(body);
           return;
         }
@@ -3435,6 +3436,7 @@
           if (!this.activeGame && this.lobbyControl === 'GESTURE') {
             this.lobbyControl = 'TOUCH';
             if (!this.isVirtual) sessionStorage.setItem('mc_control', 'TOUCH');
+            this.reportLobbyControl();
           }
           this.confirmControl('TOUCH');
         };

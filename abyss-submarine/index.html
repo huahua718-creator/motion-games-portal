@@ -883,6 +883,7 @@
     }
 
     function spawnParticles(x, y, color, count = 14) {
+      count = window.MotionBridge?.effectCount(count) ?? count;
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 60 + Math.random() * 200;
@@ -1045,7 +1046,8 @@
       elapsed += dt;
 
       // 背景氣泡持續流動（即使在大廳也有動態感）
-      state.bubbles.forEach((b) => {
+      state.bubbles.forEach((b, i) => {
+        if (window.MotionBridge?.isSmooth() && i % 4 !== 0) return;
         b.x -= b.s * dt;
         if (b.x < -10) {
           b.x = W + 10;
@@ -1268,7 +1270,8 @@
 
       // 背景氣泡
       ctx.fillStyle = 'rgba(148, 210, 255, 0.16)';
-      state.bubbles.forEach((b) => {
+      state.bubbles.forEach((b, i) => {
+        if (window.MotionBridge?.isSmooth() && i % 4 !== 0) return;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
         ctx.fill();
@@ -1385,7 +1388,7 @@
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.shadowColor = '#22d3ee';
-        ctx.shadowBlur = 16;
+        ctx.shadowBlur = window.MotionBridge?.isSmooth() ? 0 : 16;
         ctx.fillStyle = '#22d3ee';
         ctx.beginPath();
         ctx.moveTo(0, -c.r);
