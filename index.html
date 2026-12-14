@@ -289,6 +289,7 @@
        A. 大屏主機端：3D 嘉年華紙雕射擊攤位（Host Shell）
        ========================================================================= -->
   <div id="host-app" class="hidden fixed inset-0 flex flex-col overflow-hidden">
+    <audio id="lobby-music" src="./audio/carnival-waltz.mp3" preload="none" loop></audio>
 
     <!-- 1. 遠景嘉年華背景層 -->
     <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
@@ -413,7 +414,7 @@
             <span>🏆</span>
             <span class="hidden md:inline">排行榜 (L)</span>
           </button>
-          <button id="btn-sound-toggle" type="button" title="切換音效" class="paper-badge w-10 h-10 sm:w-11 sm:h-11 rounded-2xl text-ink flex items-center justify-center text-base sm:text-lg btn-tactile hover:bg-amber-50">
+          <button id="btn-sound-toggle" type="button" title="切換背景音樂與音效" aria-label="背景音樂與音效" aria-pressed="true" class="paper-badge w-10 h-10 sm:w-11 sm:h-11 rounded-2xl text-ink flex items-center justify-center text-base sm:text-lg btn-tactile hover:bg-amber-50">
             <span id="sound-icon">🔊</span>
           </button>
           <button id="btn-toggle-sim" type="button" class="paper-badge px-3 sm:px-3.5 py-2 rounded-2xl bg-sky-50 text-skyplay text-xs sm:text-sm font-black btn-tactile flex items-center gap-1.5 hover:bg-sky-100">
@@ -2227,6 +2228,7 @@
         document.getElementById('qr-modal').classList.add('hidden');
 
         this.state = 'IN_GAME';
+        this.updateLobbyMusic();
         this.activeGame = game;
         this.gameIframeReady = false;
         this.gameStartInfo = null;
@@ -2293,6 +2295,7 @@
         if (this.state !== 'IN_GAME') return;
         this.setPaused(false);
         this.state = 'LOBBY';
+        this.updateLobbyMusic();
         this.duelSeats = null;
         this.activeGame = null;
         this.waitingForControl = false;
@@ -2470,7 +2473,25 @@
         };
       },
 
+      updateLobbyMusic() {
+        const music = document.getElementById('lobby-music');
+        if (!SoundFX.enabled || this.state !== 'LOBBY' || document.hidden) {
+          music.pause();
+        } else if (music.paused) {
+          music.play().catch(() => {
+            // Browsers can require a local interaction before playing audio.
+          });
+        }
+      },
+
       bindHostEvents() {
+        document.getElementById('lobby-music').volume = 0.42;
+        const unlockMusic = (event) => {
+          if (event.isTrusted) this.updateLobbyMusic();
+        };
+        document.addEventListener('click', unlockMusic);
+        document.addEventListener('keydown', unlockMusic);
+        document.addEventListener('visibilitychange', () => this.updateLobbyMusic());
         this.bindTeacherPanel();
         document.querySelectorAll('[data-quality-toggle]').forEach(button => {
           button.addEventListener('click', () => this.setQuality(this.quality === 'smooth' ? 'standard' : 'smooth'));
@@ -2558,10 +2579,12 @@
         });
         document.getElementById('btn-wait-exit-lobby').addEventListener('click', () => this.exitGameToLobby());
 
-        document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+        document.getElementById('btn-sound-toggle').addEventListener('click', (event) => {
           SoundFX.enabled = !SoundFX.enabled;
           document.getElementById('sound-icon').textContent = SoundFX.enabled ? '🔊' : '🔇';
-          showToast(SoundFX.enabled ? '已開啟嘉年華音效' : '已靜音', 'info');
+          event.currentTarget.setAttribute('aria-pressed', String(SoundFX.enabled));
+          this.updateLobbyMusic();
+          showToast(SoundFX.enabled ? '已開啟嘉年華音樂與音效' : '已靜音', 'info');
         });
 
         // 接收子遊戲 postMessage
