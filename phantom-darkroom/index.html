@@ -3309,6 +3309,131 @@
       });
     }
 
+    // Room details stay behind all targets. Only the viewfinder disturbs them.
+    let haunt;
+    function drawHaunt(w, h, now) {
+      const x = state.viewX, y = state.viewY;
+      const side = story.night % 2 === 1 ? 1 : 0;
+      const u = side ? 1-x : x;
+      if (!haunt || haunt.round !== roundId || haunt.start !== story.start) {
+        haunt = { round:roundId, start:story.start, flight:-Infinity, bats:[],
+          web:-Infinity, mist:now+850, dissolved:Infinity, spot:side ? .32 : .68 };
+      }
+      const a = haunt;
+      const still = reducedMotion.matches;
+      const flash = unit(1-(now-lightningStart)/850);
+      const scale = Math.min(w,h);
+      const near = unit(1-Math.hypot(u*w,y*h)/(.46*scale));
+      ctx.save();
+      ctx.translate(side*w,0);
+      if (side) ctx.scale(-1,1);
+
+      // Radial silk, sagging cross threads and small beads of moisture.
+      if (near > .24 && now-a.web > 1800) a.web = now;
+      const age = (now-a.web)/1000;
+      const ripple = still || age > 1.8 ? 0 : Math.sin(19*age)*Math.exp(-2.5*age);
+      const R = scale*.34;
+      ctx.save();
+      ctx.scale(R,R);
+      ctx.translate(.22+.048*ripple,.15+.03*ripple);
+      ctx.lineWidth = .8/R;
+      ctx.strokeStyle = '#c5d2da';
+      ctx.fillStyle = '#ffeacd';
+      const light = .135 + .26*near + .19*flash;
+      for (let j=0;j<12;j++) {
+        const b = j*Math.PI/6+.09;
+        const dx = Math.cos(b), dy = Math.sin(b);
+        const len = .72+.18*Math.cos(5*j);
+        ctx.globalAlpha = light;
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(dx*len,dy*len); ctx.stroke();
+        for (let k=1;k<7;k++) {
+          if (k>3 && (j*3+k)%7<2) continue;
+          const r = .045*k+.011*k*k;
+          ctx.globalAlpha = light*(.5+.4*Math.sin(j+k)**2);
+          ctx.beginPath(); ctx.moveTo(dx*r,dy*r);
+          ctx.quadraticCurveTo(.79*r*Math.cos(b+.262),.79*r*Math.sin(b+.262)+.022,
+            r*Math.cos(b+Math.PI/6),r*Math.sin(b+Math.PI/6));
+          ctx.stroke();
+          if ((j+3*k)%8===1) {
+            ctx.globalAlpha = light*1.4;
+            ctx.beginPath(); ctx.arc(dx*r,dy*r,1.3/R,0,Math.PI*2); ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+
+      if (!still && (story.searching || !inStory()) && now-a.flight>12400 &&
+          (near>.18 || (flash>.65 && !a.bats.length))) {
+        a.flight = now;
+        a.bats = Array.from({length:5},(_,i)=>({
+          delay:i*93, speed:1250+Math.random()*650, rise:.10+Math.random()*.22,
+          span:.036+Math.random()*.052, phase:Math.random()*6
+        }));
+      }
+      if (!still) for (const bat of a.bats) {
+        const t = (now-a.flight-bat.delay)/bat.speed;
+        if (t<0 || t>1) continue;
+        const beat = Math.sin(t*bat.speed*.032+bat.phase);
+        const size = scale*bat.span*(.38+t);
+        ctx.save();
+        ctx.translate(w*(1.22*t-.08),h*(.085+bat.rise*Math.sin(Math.PI*t)+.012*beat));
+        ctx.rotate(.45*Math.cos(Math.PI*t)-.22);
+        ctx.scale(size,size);
+        ctx.fillStyle = '#060508';
+        ctx.strokeStyle = 'rgba(161,146,145,.36)';
+        ctx.lineWidth = .65/size;
+        for (const sign of [-1,1]) {
+          ctx.save();
+          ctx.scale(sign,1);
+          ctx.beginPath(); ctx.moveTo(0,.15);
+          ctx.quadraticCurveTo(.22,.01,.34,.21+.26*beat);
+          ctx.quadraticCurveTo(.45,-.03,.63,.1+.42*beat);
+          ctx.quadraticCurveTo(.65,-.15+.5*beat,1,-.26+.69*beat);
+          ctx.quadraticCurveTo(.7,-.33+.5*beat,.42,-.38+.28*beat);
+          ctx.lineTo(.08,-.07); ctx.lineTo(.08,-.24); ctx.lineTo(0,-.12);
+          ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Incomplete faces form in the mist, then scatter in the beam.
+      if (!story.searching || still || now<a.mist) return;
+      if (now-a.mist>5800 || now-a.dissolved>850) {
+        a.mist = now+4500+Math.random()*4000;
+        a.spot = 1-a.spot;
+        a.dissolved = Infinity;
+        return;
+      }
+      const t = now-a.mist;
+      const px = a.spot+.034*Math.sin(t*.00085), py = .39+.035*Math.cos(t*.0013);
+      const item = itemView();
+      if (Math.hypot(px*w-item.x,py*h-item.y)<scale*.23) return;
+      if (Math.hypot((px-x)*w,(py-y)*h)<scale*.16 && a.dissolved===Infinity) a.dissolved=now;
+      const scatter = unit((now-a.dissolved)/850);
+      const alpha = ease(unit(t/1150))*ease(unit((5800-t)/1400))*(1-scatter);
+      ctx.save();
+      ctx.translate(px*w,py*h);
+      ctx.scale(scale*.081,scale*.081);
+      function haze(cx,cy,rx,ry,opacity,dark=false) {
+        ctx.save(); ctx.translate(cx,cy); ctx.scale(rx,ry);
+        ctx.globalAlpha = alpha*opacity;
+        const mist = ctx.createRadialGradient(0,0,0,0,0,1);
+        mist.addColorStop(0,dark?'#010408':'#b1d0ce');
+        mist.addColorStop(1,'transparent');
+        ctx.fillStyle=mist; ctx.fillRect(-1,-1,2,2); ctx.restore();
+      }
+      for (let j=0;j<12;j++) {
+        const z=j/11;
+        haze((.14+z*.62+scatter*2)*Math.sin(j*4+t*.002),z*1.85-scatter*z,
+          .55+.6*z,1.05,.084*(1-z*.8));
+      }
+      haze(0,-.18,.69,1,.19);
+      for(const d of [-1,1]) haze(d*.225,-.18,.185,.14,.65);
+      haze(.02,.23,.12,.24,.4);
+      ctx.restore();
+    }
+
     function drawViewfinder(w, h, now) {
       const vx = state.viewX * w;
       const vy = state.viewY * h;
@@ -3537,6 +3662,7 @@
         if (state.phase === 'ENDING') drawFinale(canvas.width, canvas.height, now);
         else drawMansion(canvas.width, canvas.height, now);
         if (state.phase === 'HUNT') {
+          if (!thief.chasing && !thief.shakes && !splitScene()) drawHaunt(canvas.width, canvas.height, now);
           if (!thief.shakes) drawViewfinder(canvas.width, canvas.height, now);
           drawThief(canvas.width, canvas.height, now);
           const dist = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
