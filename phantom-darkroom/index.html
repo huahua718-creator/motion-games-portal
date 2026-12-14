@@ -794,7 +794,7 @@
         this.music.connect(this.output);
         this.mix();
         document.addEventListener('visibilitychange', () => this.mix());
-        for (const name of ['cue','veil','stairs','breath','curtain','silk','chuckle','thirteenth']) {
+        for (const name of ['shutter','cue','veil','stairs','breath','curtain','silk','chuckle','thirteenth']) {
           fetch('./audio/' + name + '.mp3')
             .then(response => {
               if (!response.ok) throw Error(response.status);
@@ -879,33 +879,14 @@
         osc.stop(now + 0.04);
       }
 
-      playShutter() {
-        if (this.muted || !this.ctx) return;
-        const now = this.ctx.currentTime;
-        const len = this.ctx.sampleRate * 0.08;
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
-        const noise = this.ctx.createBufferSource();
-        noise.buffer = buf;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 1900;
-        const g = this.ctx.createGain();
-        g.gain.value = 0.35;
-        noise.connect(bp); bp.connect(g); g.connect(this.output);
-        noise.start(now);
-
-        // 閃光燈充電嘯叫
-        const whine = this.ctx.createOscillator();
-        const wg = this.ctx.createGain();
-        whine.frequency.setValueAtTime(1100, now + 0.05);
-        whine.frequency.exponentialRampToValueAtTime(3600, now + 0.5);
-        wg.gain.setValueAtTime(0.001, now + 0.05);
-        wg.gain.linearRampToValueAtTime(0.009, now + 0.2);
-        wg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
-        whine.connect(wg); wg.connect(this.output);
-        whine.start(now + 0.05); whine.stop(now + 0.55);
+      playShutter(distant = false) {
+        if (this.muted || !this.clips.shutter) return;
+        const shot = this.ctx.createBufferSource();
+        shot.buffer = this.clips.shutter;
+        const gain = this.ctx.createGain();
+        gain.gain.value = distant ? .36 : .72;
+        shot.connect(gain).connect(this.output);
+        shot.start();
       }
 
       playDecoyGlitch() {
@@ -2740,7 +2721,7 @@
       if (story.night === 0) {
         const exposure = roundId;
         MotionBridge.after(480, () => {
-          if (roundId === exposure && story.night === 0 && state.phase !== 'IDLE') audio.playShutter();
+          if (roundId === exposure && story.night === 0 && state.phase !== 'IDLE') audio.playShutter(true);
         });
       }
 
