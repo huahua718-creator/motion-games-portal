@@ -767,7 +767,7 @@
       constructor() {
         this.ctx = null;
         this.muted = false;
-        this.droneGain = null;
+        this.clips = {};
       }
 
       init() {
@@ -781,35 +781,85 @@
 
       toggleMute() {
         this.muted = !this.muted;
-        if (this.muted) this.thunder?.stop();
-        if (this.droneGain) {
-          this.droneGain.gain.setTargetAtTime(this.muted ? 0 : 0.045, this.ctx.currentTime, 0.1);
-        }
+        this.mix();
         return this.muted;
       }
 
       startAmbience() {
+        const ac = this.ctx;
+        this.output = ac.createGain();
+        this.output.connect(ac.destination);
+        this.music = ac.createGain();
+        this.music.gain.value = 0;
+        this.music.connect(this.output);
+        this.mix();
+        document.addEventListener('visibilitychange', () => this.mix());
+        for (const name of ['cue','veil','stairs','breath','curtain','silk','chuckle','thirteenth']) {
+          fetch('./audio/' + name + '.mp3')
+            .then(response => {
+              if (!response.ok) throw Error(response.status);
+              return response.arrayBuffer();
+            })
+            .then(data => ac.decodeAudioData(data))
+            .then(buffer => {
+              if (name !== 'thirteenth') {
+                this.clips[name] = buffer;
+                return;
+              }
+              const score = ac.createBufferSource();
+              score.buffer = buffer;
+              score.loop = true;
+              score.connect(this.music);
+              score.start();
+            })
+            .catch(error => console.warn('無法載入音軌', name, error));
+        }
+      }
+
+      mix() {
         if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const lfo = this.ctx.createOscillator();
-        const lfoGain = this.ctx.createGain();
-        const filter = this.ctx.createBiquadFilter();
-        const gain = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.value = 46;
-        filter.type = 'lowpass';
-        filter.frequency.value = 105;
-        lfo.frequency.value = 0.22;
-        lfoGain.gain.value = 16;
-        lfo.connect(lfoGain);
-        lfoGain.connect(filter.frequency);
-        gain.gain.value = this.muted ? 0 : 0.045;
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start();
-        lfo.start();
-        this.droneGain = gain;
+        const now = this.ctx.currentTime;
+        const silent = this.muted || document.hidden || window.MotionBridge?.isPaused();
+        const hunting = state.phase === 'HUNT';
+        if (silent || !hunting) this.stopVoice();
+        const volume = silent ? 0 : 1;
+        if (this.volume !== volume) {
+          this.output.gain.setTargetAtTime(volume, now, .012);
+          this.volume = volume;
+        }
+        const level = state.appMode === 'MOBILE' ? 0 : hunting ? (listening() ? .065 : this.activeVoice ? .16 : .32)
+          : ['MENU','CLUE','DEVELOP','REVEALED'].includes(state.phase) ? .17 : 0;
+        if (this.level !== level) {
+          this.music.gain.setTargetAtTime(level, now, level < this.level ? .12 : .72);
+          this.level = level;
+        }
+      }
+
+      stopVoice() {
+        if (!this.activeVoice) return;
+        const { source, gain } = this.activeVoice;
+        gain.gain.setTargetAtTime(0, this.ctx.currentTime, .025);
+        source.stop(this.ctx.currentTime + .15);
+        this.activeVoice = null;
+      }
+
+      speak(name, volume, side) {
+        const ac = this.ctx;
+        if (!this.clips[name] || this.muted || document.hidden || window.MotionBridge?.isPaused()) return;
+        if (name === 'cue') this.stopVoice();
+        if (this.activeVoice) return;
+        const source = ac.createBufferSource();
+        source.buffer = this.clips[name];
+        const gain = ac.createGain();
+        const pan = ac.createStereoPanner();
+        pan.pan.value = side;
+        gain.gain.value = volume;
+        source.connect(gain).connect(pan).connect(this.output);
+        this.activeVoice = { source, gain };
+        source.onended = () => {
+          if (this.activeVoice?.source === source) this.activeVoice = null;
+        };
+        source.start();
       }
 
       playEmfTick(emf, isDecoy = false) {
@@ -817,14 +867,14 @@
         const now = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = isDecoy ? 'sawtooth' : 'square';
-        const baseFreq = isDecoy ? 260 + Math.random() * 500 : 520 + emf * 9;
+        osc.type = isDecoy ? 'triangle' : 'sine';
+        const baseFreq = isDecoy ? 260 + Math.random() * 500 : 240 + emf * 3;
         osc.frequency.setValueAtTime(baseFreq, now);
         osc.frequency.exponentialRampToValueAtTime(140, now + 0.032);
-        gain.gain.setValueAtTime(0.035 + (emf / 100) * 0.07, now);
+        gain.gain.setValueAtTime(0.014 + (emf / 100) * 0.037, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
         osc.start(now);
         osc.stop(now + 0.04);
       }
@@ -843,7 +893,7 @@
         bp.frequency.value = 1900;
         const g = this.ctx.createGain();
         g.gain.value = 0.35;
-        noise.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
+        noise.connect(bp); bp.connect(g); g.connect(this.output);
         noise.start(now);
 
         // 閃光燈充電嘯叫
@@ -852,9 +902,9 @@
         whine.frequency.setValueAtTime(1100, now + 0.05);
         whine.frequency.exponentialRampToValueAtTime(3600, now + 0.5);
         wg.gain.setValueAtTime(0.001, now + 0.05);
-        wg.gain.linearRampToValueAtTime(0.04, now + 0.2);
+        wg.gain.linearRampToValueAtTime(0.009, now + 0.2);
         wg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
-        whine.connect(wg); wg.connect(this.ctx.destination);
+        whine.connect(wg); wg.connect(this.output);
         whine.start(now + 0.05); whine.stop(now + 0.55);
       }
 
@@ -868,7 +918,7 @@
         osc.frequency.linearRampToValueAtTime(55, now + 0.35);
         g.gain.setValueAtTime(0.18, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-        osc.connect(g); g.connect(this.ctx.destination);
+        osc.connect(g); g.connect(this.output);
         osc.start(now); osc.stop(now + 0.4);
       }
 
@@ -885,7 +935,7 @@
         volume.gain.setValueAtTime(.001, start);
         volume.gain.linearRampToValueAtTime(.14, start + .014);
         volume.gain.exponentialRampToValueAtTime(.001, start + .26);
-        knock.connect(volume).connect(pan).connect(ac.destination);
+        knock.connect(volume).connect(pan).connect(this.output);
         knock.start();
         knock.stop(start + .27);
       }
@@ -907,26 +957,15 @@
         volume.gain.setValueAtTime(0, start);
         volume.gain.linearRampToValueAtTime(0.48, start + 0.12);
         volume.gain.exponentialRampToValueAtTime(0.001, start + 2);
-        rumble.connect(filter).connect(volume).connect(ac.destination);
+        rumble.connect(filter).connect(volume).connect(this.output);
         rumble.start();
         this.thunder = rumble;
       }
 
       playBossWhisper() {
-        if (this.muted || !this.ctx) return;
-        const now = this.ctx.currentTime;
-        [110, 116.5, 164.8].forEach(f => {
-          const osc = this.ctx.createOscillator();
-          const g = this.ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(f, now);
-          osc.frequency.linearRampToValueAtTime(f * 0.85, now + 1.1);
-          g.gain.setValueAtTime(0.001, now);
-          g.gain.linearRampToValueAtTime(0.08, now + 0.25);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-          osc.connect(g); g.connect(this.ctx.destination);
-          osc.start(now); osc.stop(now + 1.2);
-        });
+        if (listening() || this.activeVoice || gameNow() < this.whisperUntil) return;
+        this.speak('breath', .43, state.ghostX < .5 ? -.46 : .46);
+        this.whisperUntil = gameNow() + 9500;
       }
 
       playShake() {
@@ -943,7 +982,7 @@
         hp.frequency.value = 1000;
         const g = this.ctx.createGain();
         g.gain.value = 0.2;
-        src.connect(hp); hp.connect(g); g.connect(this.ctx.destination);
+        src.connect(hp); hp.connect(g); g.connect(this.output);
         src.start(now);
       }
 
@@ -956,9 +995,9 @@
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(f, now + idx * 0.04);
           g.gain.setValueAtTime(0.001, now + idx * 0.04);
-          g.gain.linearRampToValueAtTime(0.1, now + idx * 0.04 + 0.05);
+          g.gain.linearRampToValueAtTime(0.042, now + idx * 0.04 + 0.05);
           g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
-          osc.connect(g); g.connect(this.ctx.destination);
+          osc.connect(g); g.connect(this.output);
           osc.start(now + idx * 0.04); osc.stop(now + 0.95);
         });
       }
@@ -2016,29 +2055,17 @@
     let vanishUntil = 0;
     let nextJump = 0;
     let nextVoice = 0;
-    let voiceIndex = 0;
-    const voices = ['hall', 'chuckle', 'behind'].map(name => {
-      const clip = new Audio('./' + name + '.wav');
-      clip.preload = 'auto';
-      clip.volume = 0.29;
-      return clip;
-    });
-
-    function hushVoices() {
-      for (const clip of voices) if (!clip.paused) clip.pause();
-    }
-
+    let previousVoice = '';
     function updateVoices(now) {
-      if (state.phase !== 'HUNT' || audio.muted || window.MotionBridge?.isPaused()) {
-        hushVoices();
-        return;
-      }
-      if (now < nextVoice) return;
-      const clip = voices[voiceIndex];
-      voiceIndex = (voiceIndex + 1) % voices.length;
-      clip.currentTime = 0;
-      clip.play().catch(() => {});
-      nextVoice = now + 9300 + Math.random() * 6400;
+      audio.mix();
+      if (state.phase !== 'HUNT' || state.appMode === 'MOBILE' || audio.muted ||
+          document.hidden || window.MotionBridge?.isPaused() || listening() ||
+          now < nextVoice || thief.chasing || audio.activeVoice) return;
+      const pool = Math.random() < .42 ? ['silk','curtain','chuckle'] : ['veil','stairs'];
+      const choices = pool.filter(name => name !== previousVoice);
+      previousVoice = choices[Math.floor(Math.random()*choices.length)];
+      audio.speak(previousVoice, .29 + Math.random()*.11, Math.random()*1.34 - .67);
+      nextVoice = now + 12600 + Math.random()*9800;
     }
 
     function dismissThief(now) {
@@ -2357,7 +2384,7 @@
       state.lastHeartbeat = Date.now();
       dismissThief(gameNow());
       thief.next = index === 3 && owner ? gameNow() + 900 : Infinity;
-      nextVoice = index === 2 ? Infinity : gameNow() + 5200;
+      nextVoice = listening() ? Infinity : gameNow() + 4100 + Math.random()*3900;
       bossStarted = index === 4;
       spawnGhost(true);
       state.ghostHp = bossStarted ? 2 : 1;
@@ -2392,7 +2419,7 @@
       gain.gain.setValueAtTime(0, ac.currentTime);
       gain.gain.linearRampToValueAtTime(.07, ac.currentTime + .09);
       gain.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + 1.8);
-      voice.connect(gain).connect(ac.destination);
+      voice.connect(gain).connect(audio.output);
       voice.start();
       voice.stop(ac.currentTime + 1.8);
     }
@@ -2476,16 +2503,19 @@
         '鐘聲停止，照片上的人又回到了原位。已拍下的失物會保留。', [['重試本段', () => beginNight(story.night, !story.searching)], ['回到選單', () => selectMode()]]);
     }
 
-    function playBell() {
+    function playBell(side) {
       if (audio.muted || !audio.ctx) return;
       const ac = audio.ctx;
+      const pan = ac.createStereoPanner();
+      pan.pan.value = side;
+      pan.connect(audio.output);
       for (const frequency of [660, 1324, 2020]) {
         const tone = ac.createOscillator();
         const level = ac.createGain();
         tone.frequency.value = frequency;
         level.gain.setValueAtTime(55 / frequency, ac.currentTime);
         level.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 1.3);
-        tone.connect(level).connect(ac.destination);
+        tone.connect(level).connect(pan);
         tone.start();
         tone.stop(ac.currentTime + 1.4);
       }
@@ -2498,12 +2528,9 @@
         story.cue = step;
         if (cue < 4) {
           const bell = (cue === 0 || cue === 3) === story.leftTrue;
-          if (bell) playBell();
-          else if (!audio.muted) {
-            const voice = voices[1];
-            voice.currentTime = 0;
-            voice.play().catch(() => {});
-          }
+          const side = cue < 2 ? -.62 : .62;
+          if (bell) playBell(side);
+          else audio.speak('cue', .68, side);
         }
       }
       ctx.save();
@@ -2557,7 +2584,7 @@
       thief.next = gameNow() + 8000;
       if (!reducedMotion.matches) thiefMotion.src = motionPath('thief');
       nextVoice = gameNow() + 4800;
-      voiceIndex = Math.random() < 0.5 ? 0 : 2;
+      audio.whisperUntil = 0;
       nextLightning = gameNow() + 3200;
       lightningStart = -Infinity;
       thunderAt = Infinity;
