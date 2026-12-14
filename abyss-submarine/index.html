@@ -541,6 +541,24 @@
         border-top: 1px solid #1e3a5f;
       }
     }
+
+    .overlay {overflow:auto;justify-content:safe center;gap:clamp(6px,1.4vh,15px);padding:14px;}
+    .overlay > * {flex-shrink:0}
+    #modeSelect,#nextMode {padding:10px 14px;background:#092a40;color:#bffcf7;border:1px solid #317682;border-radius:10px;font-weight:700}
+    #gameCanvas { touch-action:none; }
+    #modeSelect,#nextMode {cursor:pointer}
+    .canvas-frame {container-type:inline-size}
+    @container (max-width:940px) {
+      #lobbyOverlay{gap:7px;padding:8px}
+      #lobbyOverlay .lobby-top{padding:5px}
+      #lobbyOverlay .role-card{padding:5px}
+      #lobbyOverlay .btn-start{padding:9px;font-size:.9rem}
+      #lobbyOverlay .room-code{font-size:1.3rem}
+    }
+    #endSummary {line-height:1.9;white-space:pre-line}
+    #lobbyOverlay h1 {color:#c2fffa;font-size:clamp(1rem,2.2vw,2rem)}
+    .stage-wrapper{min-width:0}
+    @media(max-height:800px){.overlay .role-card{padding:7px}.overlay .btn-start{padding:10px 14px}.overlay .lobby-top{padding:6px}}
   </style>
 </head>
 <body>
@@ -620,15 +638,15 @@
     <!-- 機械臂觸控區 -->
     <div id="mClawPad" class="m-pad">
       <div style="font-size:2rem; pointer-events:none;">🦾</div>
-      <div style="font-weight:700; pointer-events:none;">機械臂觸控區（滑動瞄準＋按住抓取）</div>
+      <div style="font-weight:700; pointer-events:none;">機械臂觸控區（拖曳抓一次，再放開）</div>
       <div id="mClawState" style="font-size:0.78rem; color:#7dd3fc; pointer-events:none;">等待操作</div>
     </div>
 
     <!-- 輪機長降溫＋聲納區 -->
     <div id="mEngineerPanel" style="display:flex; flex-direction:column; gap:8px;">
-      <button id="mShakeBtn" class="btn-shake">📳 狂搖手機或連點降溫 (-14%)</button>
+      <button id="mShakeBtn" class="btn-shake">📳 降溫 · 65～94% 啟動護盾</button>
       <button id="mSonarBtn" class="btn-sonar">
-        <span id="mSonarText">📡 發射全螢幕聲納脈衝</span>
+        <span id="mSonarText">📡 近距聲納 · 暈眩／清墨</span>
         <div id="mSonarBar" class="cooldown-bar"></div>
       </button>
     </div>
@@ -642,7 +660,7 @@
 
         <!-- 大廳畫面 -->
         <div id="lobbyOverlay" class="overlay">
-          <h1>深淵特遣隊：失控潛艇</h1>
+          <h1>深淵特遣隊 Ⅱ ｜ 巨章逃生</h1>
 
           <div class="lobby-top">
             <!-- 即時連線 QR Code -->
@@ -666,18 +684,18 @@
             </div>
             <div class="role-card">
               <h3>2. 機械臂 (觸控/手勢)</h3>
-              <p>手機觸控板或滑鼠移動<br />扯斷觸手與吸收水晶</p>
+              <p>手機觸控板或滑鼠移動<br />抓粉紅吸盤、收集三顆金核</p>
               <div id="roleStatusClaw" class="role-status">● 電腦待命 (滑鼠)</div>
             </div>
             <div class="role-card">
               <h3>3. 輪機長 (搖晃＋盲按)</h3>
-              <p>搖晃手機降溫避免過熱<br />盲按發射聲納震碎威脅</p>
+              <p>搖晃手機降溫避免過熱<br />聲納震暈巨章、清除墨汁</p>
               <div id="roleStatusEngineer" class="role-status">● 電腦待命 (R / Space)</div>
             </div>
           </div>
 
           <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
-            <button id="startBtn" class="btn-start">潛艇出航（開始任務）</button>
+            <select aria-label="任務模式" id="modeSelect"><option value="sprint">極速逃生 · 約 70 秒</option><option value="story">深海冒險 · 約 3 分鐘</option><option value="endless">無盡深淵 · 逐輪加難</option><option value="practice">巨章練習 · 直達 BOSS</option></select><button id="startBtn" class="btn-start">潛艇出航（開始任務）</button>
             <button id="startGestureBtn" class="btn-start" style="background:linear-gradient(135deg,#059669,#0d9488); box-shadow:0 0 22px rgba(16,185,129,0.45);">🖐️ 雙手 AI 手勢出航</button>
           </div>
           <div style="font-size:0.78rem; color:#94a3b8; max-width:560px; line-height:1.4;">
@@ -690,7 +708,7 @@
           <h1 id="endTitle">任務結束</h1>
           <p id="endStats" style="font-size: 1.2rem; color: #e2f1ff;"></p>
           <p id="endSummary" style="font-size: 0.95rem; color: #94a3b8;"></p>
-          <button id="restartBtn" class="btn-start">再挑戰一次</button>
+          <select aria-label="任務模式" id="nextMode"><option value="sprint">極速逃生 · 約 70 秒</option><option value="story">深海冒險 · 約 3 分鐘</option><option value="endless">無盡深淵 · 逐輪加難</option><option value="practice">巨章練習 · 直達 BOSS</option></select><button id="restartBtn" class="btn-start">再挑戰一次</button>
         </div>
       </div>
     </div>
@@ -758,16 +776,18 @@
           <span>⚙️ 3. 輪機長 (Engineer)</span>
           <span class="kbd">R 降溫 / Space 聲納</span>
         </div>
-        <p class="phone-desc">引擎超過 75% 會亮紅燈警報，滿 95% 開始扣血，請連點搖晃降溫！</p>
-        <button id="shakeBtn" class="btn-shake">📳 狂搖手機降溫 (-14% 熱度)</button>
+        <p class="phone-desc">熱度 65～94% 時降溫可獲 3 秒護盾。聲納熱度 +8%，冷卻 11 秒。</p>
+        <button id="shakeBtn" class="btn-shake">📳 降溫 −16% · 精準 −32%</button>
         <button id="sonarBtn" class="btn-sonar">
-          <span id="sonarBtnText">📡 發射全螢幕聲納脈衝</span>
+          <span id="sonarBtnText">📡 近距聲納 · 暈眩／清墨</span>
           <div id="sonarBar" class="cooldown-bar"></div>
         </button>
       </div>
     </aside>
   </div>
 
+  <script src="./mission.js"></script>
+  <script src="./ocean.js"></script>
   <script>
     // ==========================================
     // 1. Web Audio API 簡易程序化音效引擎
@@ -834,9 +854,9 @@
     let elapsed = 0;
     let spawnMineTimer = 0;
     let spawnCrystalTimer = 0;
-    let spawnTentacleTimer = 0;
+
     let heatDamageTimer = 0;
-    let tentacleDamageTimer = 0;
+
     let screenShake = 0;
 
     const keys = { up: false, down: false };
@@ -849,7 +869,7 @@
       crystalsCollected: 0,
       tentaclesCleared: 0,
       sonarCooldown: 0,
-      sonarMaxCooldown: 5.0,
+      dive: newDive("sprint"), sonarMaxCooldown: 11,
       sonarWave: 0,
       tiltAngle: 0,
       sub: { x: 240, y: H / 2, targetY: H / 2, r: 38 },
@@ -940,47 +960,16 @@
     canvas.addEventListener('pointermove', updateClawFromPointer);
     canvas.addEventListener('pointerdown', (e) => {
       updateClawFromPointer(e);
-      state.claw.isGrabbing = true;
+      grip(true);
     });
     window.addEventListener('pointerup', () => {
-      state.claw.isGrabbing = false;
+      grip(false);
     });
 
     // 輪機長：搖晃降溫
-    function triggerShakeCool() {
-      if (!gameRunning) return;
-      state.heat = Math.max(0, state.heat - 14);
-      sfx.cool();
-      triggerHaptic('engineer');
-      addPopup(state.sub.x, state.sub.y - 45, '降溫 -14%', '#38bdf8');
-    }
+    const triggerShakeCool = coolEngine;
+    const triggerSonarBlast = pulse;
     document.getElementById('shakeBtn').addEventListener('click', triggerShakeCool);
-
-    // 輪機長：聲納脈衝
-    function triggerSonarBlast() {
-      if (!gameRunning || state.sonarCooldown > 0) return;
-      state.sonarCooldown = state.sonarMaxCooldown;
-      state.sonarWave = 15;
-      sfx.sonar();
-      triggerHaptic(null);
-
-      let cleared = 0;
-      state.obstacles = state.obstacles.filter((o) => {
-        if (Math.hypot(o.x - state.sub.x, o.y - state.sub.y) <= 480) {
-          spawnParticles(o.x, o.y, '#ef4444', 12);
-          cleared++;
-          return false;
-        }
-        return true;
-      });
-      if (state.tentacles.length > 0) {
-        state.tentaclesCleared += state.tentacles.length;
-        spawnParticles(state.sub.x - 10, state.sub.y, '#e879f9', 18);
-        state.tentacles = [];
-      }
-      state.score += 50 + cleared * 25;
-      addPopup(state.sub.x + 40, state.sub.y - 50, '📡 聲納震波！', '#22d3ee');
-    }
     sonarBtn.addEventListener('click', triggerSonarBlast);
 
     // 鍵盤快捷控制
@@ -992,7 +981,9 @@
       if ((e.key === 'r' || e.key === 'R') && !e.repeat) triggerShakeCool();
     });
 
+    window.addEventListener('pointercancel',()=>grip(false,true));
     window.addEventListener('blur', () => {
+      grip(false,true);
       Object.keys(keys).forEach(key => { keys[key] = false; });
     });
     window.addEventListener('keyup', (e) => {
@@ -1003,14 +994,23 @@
     // ==========================================
     // 4. 開始與重置流程
     // ==========================================
+    const modeSelect=document.getElementById('modeSelect'),nextMode=document.getElementById('nextMode');
+    const selectedMission=new URLSearchParams(location.search).get('mission');
+    if(Object.hasOwn(Missions,selectedMission))modeSelect.value=selectedMission;
+    nextMode.onchange=()=>modeSelect.value=nextMode.value;
     function startGame() {
+      state.dive=newDive(modeSelect.value);
+      nextMode.value=modeSelect.value;
+      state.claw={x:520,y:H/2,targetX:520,targetY:H/2,isGrabbing:false,lockedTarget:null};
+      heatDamageTimer=0;
+      Object.keys(keys).forEach(k=>keys[k]=false);
       initAudio();
       document.getElementById('lobbyOverlay').classList.add('hidden');
       document.getElementById('endOverlay').classList.add('hidden');
       Object.assign(state, {
         hull: 100,
         heat: 15,
-        depth: 3000,
+        depth: state.dive.mode==='practice'?900:3000,
         score: 0,
         crystalsCollected: 0,
         tentaclesCleared: 0,
@@ -1026,7 +1026,7 @@
       state.sub.y = state.sub.targetY;
       spawnMineTimer = 0.8;
       spawnCrystalTimer = 1.8;
-      spawnTentacleTimer = 4.5;
+
       screenShake = 0;
       gameRunning = true;
     }
@@ -1061,13 +1061,9 @@
       if (keys.up) setTilt(state.tiltAngle - 95 * dt);
       if (keys.down) setTilt(state.tiltAngle + 95 * dt);
 
-      // 推進深度（觸手纏繞時減速）
-      const speedPenalty = state.tentacles.length > 0 ? 0.35 : 1;
-      state.depth = Math.max(0, state.depth - 52 * speedPenalty * dt);
-
-      // 引擎持續升溫
-      state.heat = Math.min(100, state.heat + 4.1 * dt);
-
+      advanceDive(dt);
+      const d=state.dive;
+      document.getElementById('shakeBtn').disabled=d.coolant>0;
       if (state.heat >= 95) {
         heatDamageTimer += dt;
         if (heatDamageTimer >= 0.55) {
@@ -1090,13 +1086,13 @@
         sonarBar.style.width = `${((state.sonarMaxCooldown - state.sonarCooldown) / state.sonarMaxCooldown) * 100}%`;
       } else {
         sonarBtn.disabled = false;
-        sonarBtnText.textContent = '📡 發射全螢幕聲納脈衝';
+        sonarBtnText.textContent = '📡 近距聲納 · 暈眩／清墨';
         sonarBar.style.width = '100%';
       }
 
       if (state.sonarWave > 0) {
         state.sonarWave += 980 * dt;
-        if (state.sonarWave > 560) state.sonarWave = 0;
+        if (state.sonarWave > 480) state.sonarWave = 0;
       }
 
       if (screenShake > 0) screenShake = Math.max(0, screenShake - 28 * dt);
@@ -1104,17 +1100,17 @@
       // Lerp 平滑移動潛艇與機械爪
       const subLerp = 1 - Math.exp(-8 * dt);
       const clawLerp = 1 - Math.exp(-15 * dt);
-      state.sub.y += (state.sub.targetY - state.sub.y) * subLerp;
+      state.sub.y += (Math.max(112,Math.min(618,state.sub.targetY+d.current)) - state.sub.y) * subLerp;
       state.claw.x += (state.claw.targetX - state.claw.x) * clawLerp;
       state.claw.y += (state.claw.targetY - state.claw.y) * clawLerp;
 
       // 生成水雷、能量水晶與觸手
       spawnMineTimer -= dt;
       if (spawnMineTimer <= 0) {
-        spawnMineTimer = 1.05 + Math.random() * 0.45;
+        spawnMineTimer = Math.max(1.05,[2.15,1.9,1.75,3.9,2.3][d.zone] + Math.random() * .6 - .12*(d.lap-1));
         state.obstacles.push({
           x: W + 45,
-          y: 100 + Math.random() * (H - 180),
+          y: 126 + Math.random() * (H - 252),
           r: 25 + Math.random() * 14,
           vx: 250 + Math.random() * 150,
           phase: Math.random() * Math.PI * 2
@@ -1132,82 +1128,21 @@
         });
       }
 
-      spawnTentacleTimer -= dt;
-      if (spawnTentacleTimer <= 0 && state.tentacles.length < 2) {
-        spawnTentacleTimer = 5.2 + Math.random() * 2.0;
-        state.tentacles.push({
-          offsetY: (Math.random() - 0.5) * 84,
-          wobble: Math.random() * Math.PI * 2
-        });
-        triggerHaptic('claw');
-        addPopup(state.sub.x - 10, state.sub.y - 60, '🦑 觸手纏繞！快抓掉！', '#e879f9');
-      }
-
       // 障礙物更新與碰撞
       state.obstacles = state.obstacles.filter((o) => {
-        o.x -= o.vx * dt;
+        o.x -= o.vx * dt; o.y+=Math.cos(d.time*2+o.phase)*dt*38;
         if (Math.hypot(o.x - state.sub.x, o.y - state.sub.y) < o.r + state.sub.r) {
-          state.hull -= 15;
-          screenShake = 14;
-          sfx.hit();
-          triggerHaptic(null);
-          spawnParticles(o.x, o.y, '#ef4444', 20);
-          addPopup(state.sub.x + 20, state.sub.y - 40, '💥 撞擊水雷 -15%', '#f87171');
+          damage(12,'撞擊');
+          spawnParticles(o.x,o.y,'#ef4444',20);
           return false;
         }
         return o.x > -60;
       });
 
-      // 磁吸機械爪（85px 自動鎖定）
-      state.claw.lockedTarget = null;
-      const magnetRadius = 88;
-
-      state.crystals = state.crystals.filter((c) => {
-        c.x -= c.vx * dt;
-        const dist = Math.hypot(c.x - state.claw.x, c.y - state.claw.y);
-        if (dist < magnetRadius) {
-          state.claw.lockedTarget = { x: c.x, y: c.y, type: 'crystal' };
-          if (state.claw.isGrabbing) {
-            state.hull = Math.min(100, state.hull + 12);
-            state.score += 120;
-            state.crystalsCollected++;
-            sfx.crystal();
-            triggerHaptic('claw');
-            spawnParticles(c.x, c.y, '#22d3ee', 16);
-            addPopup(c.x, c.y - 20, '+120 水晶修復!', '#22d3ee');
-            return false;
-          }
-        }
-        return c.x > -40;
-      });
-
-      tentacleDamageTimer += dt;
-      const dealTentacleDmg = tentacleDamageTimer >= 1.0;
-      if (dealTentacleDmg) tentacleDamageTimer = 0;
-
-      state.tentacles = state.tentacles.filter((t) => {
-        const tx = state.sub.x - 12;
-        const ty = state.sub.y + t.offsetY;
-        if (dealTentacleDmg) state.hull -= 2;
-        const dist = Math.hypot(tx - state.claw.x, ty - state.claw.y);
-        if (dist < magnetRadius) {
-          state.claw.lockedTarget = { x: tx, y: ty, type: 'tentacle' };
-          if (state.claw.isGrabbing) {
-            state.score += 150;
-            state.tentaclesCleared++;
-            sfx.tentacleRip();
-            triggerHaptic('claw');
-            spawnParticles(tx, ty, '#e879f9', 18);
-            addPopup(tx, ty - 25, '+150 扯斷觸手!', '#e879f9');
-            return false;
-          }
-        }
-        return true;
-      });
-
+      collect(dt);
       // 更新右側機械臂狀態標籤
       if (state.claw.isGrabbing) {
-        clawBadge.textContent = '✊ 抓取中！';
+        clawBadge.textContent = d.armed?'✊ 抓取中！':'放開後再抓';
         clawBadge.className = 'badge-pill grabbing';
       } else if (state.claw.lockedTarget) {
         clawBadge.textContent = '🧲 磁吸鎖定！點擊抓取';
@@ -1235,16 +1170,22 @@
       if (state.hull <= 0 || state.depth <= 0) {
         gameRunning = false;
         const win = state.depth <= 0 && state.hull > 0;
-        document.getElementById('endTitle').textContent = win ? '🎉 成功浮出水面！任務達成' : '💀 潛艇解體... 深淵吞噬了一切';
+        if(win)state.score+=Math.round(state.hull)*5;
+        const grade=win?(state.hull>=80?'S':state.hull>=50?'A':'B'):'';
+        document.getElementById('endTitle').textContent = win ? '成功浮上海面  ·  '+grade+' 級' : '深淵失聯  ·  '+sectors[d.zone];
+        const recordKey='abyss-v2-'+d.mode;
+        let record=state.score;
+        try {record=Math.max(record,Number(localStorage.getItem(recordKey))||0);localStorage.setItem(recordKey,String(record));} catch {}
+        const report=Missions[d.mode].title+' ｜ '+Math.floor(d.time)+' 秒 ｜ 第 '+d.lap+' 輪 ｜ 本機最高 '+record;
+        document.getElementById('endSummary').textContent=report+'\n舵手閃避 '+d.dodges+' 次 ｜ 機械臂抓取 '+d.grabs+' 次 ｜ 輪機支援 '+d.saves+' 次\n水晶 '+state.crystalsCollected+' 顆 ｜ 解救 '+state.tentaclesCleared+' 次 ｜ 核心 '+d.cores+'/3';
         document.getElementById('endStats').textContent = `總分：${state.score} ｜ 剩餘船體：${Math.max(0, Math.round(state.hull))}%`;
-        document.getElementById('endSummary').textContent = `吸收水晶：${state.crystalsCollected} 顆 ｜ 清除觸手：${state.tentaclesCleared} 條`;
         document.getElementById('endOverlay').classList.remove('hidden');
-        if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+        if (d.mode!=='practice' && window.MotionBridge && window.MotionBridge.isEmbedded()) {
           window.MotionBridge.reportScore({
             gameId: 'abyss-submarine',
             gameTitle: '深淵特遣隊：失控潛艇',
             score: state.score,
-            detail: `${win ? '浮出水面' : '深淵失聯'} · 水晶 ${state.crystalsCollected} 顆`
+            detail: Missions[d.mode].title+' · '+(win?'浮出水面':'深淵失聯')+' · 核心 '+d.cores+'/3 · 閃避 '+d.dodges+' · 抓取 '+d.grabs+' · 支援 '+d.saves
           });
         }
       }
@@ -1259,15 +1200,9 @@
         ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
       }
 
-      // 深海漸層背景（越接近水面越明亮）
-      const progress = 1 - state.depth / 3000;
-      const topBlue = Math.round(24 + progress * 48);
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, `rgb(6, ${topBlue}, ${Math.round(44 + progress * 70)})`);
-      grad.addColorStop(1, '#020812');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
+      const d=state.dive;
+      Ocean.sea(d,elapsed);
+      Ocean.threat(d,elapsed);
       // 背景氣泡
       ctx.fillStyle = 'rgba(148, 210, 255, 0.16)';
       state.bubbles.forEach((b, i) => {
@@ -1286,7 +1221,7 @@
 
       // 聲納擴散波
       if (state.sonarWave > 0) {
-        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0.1, 1 - state.sonarWave / 560)})`;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.max(0.1, 1 - state.sonarWave / 480)})`;
         ctx.lineWidth = 7;
         ctx.beginPath();
         ctx.arc(state.sub.x, state.sub.y, state.sonarWave, 0, Math.PI * 2);
@@ -1309,53 +1244,7 @@
       ctx.fill();
       ctx.restore();
 
-      // 繪製潛艇
-      ctx.save();
-      ctx.translate(state.sub.x, state.sub.y);
-      const pitchRad = ((state.sub.targetY - state.sub.y) / 300) * 0.45;
-      ctx.rotate(pitchRad);
-
-      // 螺旋槳尾翼
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(-68, -14 + Math.sin(elapsed * 30) * 4, 12, 28);
-      // 指揮塔
-      ctx.fillStyle = '#eab308';
-      ctx.fillRect(-14, -42, 26, 20);
-      // 船體
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 58, 30, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // 觀景窗
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(24, -3, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      ctx.beginPath();
-      ctx.arc(28, -7, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // 纏繞觸手
-      state.tentacles.forEach((t) => {
-        const tx = state.sub.x - 12;
-        const ty = state.sub.y + t.offsetY;
-        const wave = Math.sin(elapsed * 6 + t.wobble) * 18;
-        ctx.strokeStyle = '#a855f7';
-        ctx.lineWidth = 15;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-20, ty + 110);
-        ctx.quadraticCurveTo(tx - 65, ty + 30 + wave, tx, ty);
-        ctx.stroke();
-
-        ctx.fillStyle = '#f0abfc';
-        ctx.beginPath();
-        ctx.arc(tx, ty, 16, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
+      Ocean.vessel(elapsed,d);
       // 深海水雷
       state.obstacles.forEach((o) => {
         ctx.save();
@@ -1387,9 +1276,15 @@
       state.crystals.forEach((c) => {
         ctx.save();
         ctx.translate(c.x, c.y);
-        ctx.shadowColor = '#22d3ee';
+        if(c.core) {
+          Ocean.wash(0,0,80,'#ffc43a99');
+          ctx.strokeStyle='#ffdf88'; ctx.lineWidth=3;
+          ctx.beginPath();ctx.arc(0,0,39+3*Math.sin(elapsed*5),0,Math.PI*2);ctx.stroke();
+          ctx.fillStyle='#ffe9a1';ctx.font='bold 18px system-ui';ctx.fillText('核心',-18,-51);
+        }
+        ctx.shadowColor = c.core?'#ffa424':'#22d3ee';
         ctx.shadowBlur = window.MotionBridge?.isSmooth() ? 0 : 16;
-        ctx.fillStyle = '#22d3ee';
+        ctx.fillStyle = c.core?'#ffaf23':'#22d3ee';
         ctx.beginPath();
         ctx.moveTo(0, -c.r);
         ctx.lineTo(c.r * 0.72, 0);
@@ -1460,6 +1355,7 @@
       ctx.globalAlpha = 1;
       ctx.textAlign = 'left';
 
+      Ocean.hud(d,elapsed);
       // HUD 儀表板
       ctx.fillStyle = 'rgba(10, 20, 38, 0.84)';
       ctx.fillRect(18, 16, W - 36, 56);
@@ -1472,7 +1368,7 @@
       ctx.fillText(`船體血量：${Math.max(0, Math.round(state.hull))}%`, 36, 51);
 
       ctx.fillStyle = state.heat > 75 ? '#f87171' : '#fb923c';
-      ctx.fillText(`引擎熱度：${Math.round(state.heat)}% ${state.heat > 75 ? '[快搖晃降溫!]' : ''}`, 240, 51);
+      ctx.fillText(`引擎熱度：${Math.round(state.heat)}% ${state.heat>=95?' 過熱！':state.heat>=65?' 降溫獲盾':''}`, 240, 51);
 
       ctx.fillStyle = '#38bdf8';
       ctx.fillText(`剩餘深度：${Math.round(state.depth)} m`, 595, 51);
@@ -1503,7 +1399,7 @@
             depth: Math.round(state.depth),
             score: state.score,
             sonarCooldown: Number(state.sonarCooldown.toFixed(1)),
-            locked: Boolean(state.claw.lockedTarget),
+            coolant:state.dive.coolant, locked: Boolean(state.claw.lockedTarget),
             running: gameRunning
           });
         }
@@ -1607,7 +1503,7 @@
           state.claw.targetY = ny * H;
           clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
         }
-        if (typeof pkt.grabbing === 'boolean') state.claw.isGrabbing = pkt.grabbing;
+        if (typeof pkt.grabbing === 'boolean') grip(pkt.grabbing);
       } else if (pkt.type === 'engineer') {
         if (pkt.action === 'SHAKE') triggerShakeCool();
         if (pkt.action === 'SONAR') triggerSonarBlast();
@@ -1621,6 +1517,13 @@
 
       const qrBox = document.getElementById('qrBox');
       qrBox.innerHTML = '';
+      if (location.protocol==='file:') {
+        qrBox.style.color='#183252'; qrBox.textContent='本機練習';
+        document.getElementById('roomHint').textContent='手機配對需以網站開啟。可直接用鍵盤、滑鼠出航。';
+        document.getElementById('copyRoomLinkBtn').hidden=true;
+        document.getElementById('peerHostStatus').textContent='單機預覽模式';
+        return;
+      }
       if (typeof QRCode !== 'undefined') {
         new QRCode(qrBox, { text: joinUrl, width: 116, height: 116, colorDark: '#0f172a', colorLight: '#ffffff' });
       } else {
@@ -1689,23 +1592,24 @@
 
       function applyHostState(s) {
         if (!s || s.type !== 'state') return;
+        document.getElementById('mShakeBtn').disabled=s.coolant>0;
         document.getElementById('mHull').textContent = `${s.hull}%`;
         document.getElementById('mHeat').textContent = `${s.heat}%`;
         document.getElementById('mDepth').textContent = `${s.depth}m`;
         if (s.sonarCooldown > 0) {
           mSonarBtn.disabled = true;
           mSonarText.textContent = `聲納充能中 (${s.sonarCooldown.toFixed(1)}s)`;
-          mSonarBar.style.width = `${((5 - s.sonarCooldown) / 5) * 100}%`;
+          mSonarBar.style.width = `${((state.sonarMaxCooldown - s.sonarCooldown) / state.sonarMaxCooldown) * 100}%`;
         } else {
           mSonarBtn.disabled = false;
-          mSonarText.textContent = '📡 發射全螢幕聲納脈衝';
+          mSonarText.textContent = '📡 近距聲納 · 暈眩／清墨';
           mSonarBar.style.width = '100%';
         }
         if (s.locked) {
-          mClawState.textContent = '🧲 磁吸鎖定目標！按住即可抓取';
+          mClawState.textContent = '🧲 磁吸鎖定目標！抓取後請放開';
           mClawState.style.color = '#facc15';
         } else {
-          mClawState.textContent = '滑動瞄準水晶／觸手';
+          mClawState.textContent = '抓藍晶／金核／粉紅吸盤';
           mClawState.style.color = '#7dd3fc';
         }
       }
@@ -1762,10 +1666,10 @@
           btn.classList.add('active');
           activeRole = btn.dataset.mrole;
           document.getElementById('mGesturePanel').style.display = (activeRole === 'gesture') ? 'flex' : 'none';
-          document.getElementById('mSensorBtn').style.display = (activeRole === 'gesture') ? 'none' : 'block';
+          document.getElementById('mSensorBtn').style.display = (activeRole === 'gesture' || activeRole === 'claw') ? 'none' : 'block';
           document.getElementById('mHelmPanel').style.display = (activeRole === 'all' || activeRole === 'helm') ? 'flex' : 'none';
           document.getElementById('mClawPad').style.display = (activeRole === 'all' || activeRole === 'claw') ? 'flex' : 'none';
-          document.getElementById('mEngineerPanel').style.display = (activeRole === 'all' || activeRole === 'engineer') ? 'flex' : 'none';
+          document.getElementById('mEngineerPanel').style.display = (activeRole === 'all' || activeRole === 'engineer' || activeRole === 'gesture') ? 'flex' : 'none';
           if (activeRole !== 'gesture') stopSubGestureEngine();
           sendToSubHost({ type: 'join', role: activeRole });
         };
@@ -1805,7 +1709,7 @@
         if (!sensorBound) {
           sensorBound = true;
           window.addEventListener('deviceorientation', (e) => {
-            if (e.beta === null) return;
+            if (!['helm','all'].includes(activeRole) || e.beta === null) return;
             if (baseBeta === null) baseBeta = e.beta;
             // 上傾(beta變大)讓潛艇往上(-angle)，下傾讓潛艇往下(+angle)
             const angle = Math.max(-40, Math.min(40, -(e.beta - baseBeta) * 1.1));
@@ -1819,7 +1723,7 @@
             if (!acc) return;
             const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
             const now = Date.now();
-            if (mag > 14 && now - lastShakeAt > 260) {
+            if (['engineer','all'].includes(activeRole) && mag > 14 && now - lastShakeAt > 1400) {
               lastShakeAt = now;
               sendToSubHost({ type: 'engineer', action: 'SHAKE' });
               if (navigator.vibrate) navigator.vibrate(25);
@@ -1851,6 +1755,7 @@
       }
       mClawPad.addEventListener('pointerdown', (e) => {
         initAudio();
+        mClawPad.setPointerCapture(e.pointerId);
         mClawPad.classList.add('grabbing');
         sendClawTouch(e, true);
       });
@@ -1858,7 +1763,7 @@
         if (e.buttons === 0 && e.pointerType === 'mouse') return;
         sendClawTouch(e, mClawPad.classList.contains('grabbing'));
       });
-      window.addEventListener('pointerup', () => {
+      for(const event of ['pointerup','pointercancel']) window.addEventListener(event, () => {
         if (mClawPad.classList.contains('grabbing')) {
           mClawPad.classList.remove('grabbing');
           sendToSubHost({ type: 'claw', grabbing: false });
@@ -2193,7 +2098,7 @@
           state.claw.targetX = nx * W;
           state.claw.targetY = ny * H;
           clawCoord.textContent = `X:${nx.toFixed(2)} Y:${ny.toFixed(2)}`;
-          state.claw.isGrabbing = grabbing;
+          grip(grabbing);
         },
         onShakeCool: () => triggerShakeCool()
       });
@@ -2210,10 +2115,12 @@
       initHostQR();
       let crew = [];
       window.MotionBridge.init({
-        onGameStart() {
+        onGameStart(info) {
+          if(Object.hasOwn(Missions,info?.mission)) modeSelect.value=info.mission;
           if (!gameRunning) startGame();
         },
         onPlayers(players) {
+          if(crew[crew.length===1?0:1]?.playerId!==players[players.length===1?0:1]?.playerId)grip(false,true);
           crew = players;
         },
         onSensor(msg) {
@@ -2229,17 +2136,17 @@
           const seat = crew.findIndex(player => player.playerId === msg.playerId);
           if (seat === (crew.length === 1 ? 0 : 1)) {
             if (msg.action === 'TRIGGER_DOWN') {
-              if (!gameRunning) startGame();
+              if (!gameRunning) return;
               handlePhonePacket({ type: 'claw', grabbing: true });
             } else if (msg.action === 'TRIGGER_UP') {
               handlePhonePacket({ type: 'claw', grabbing: false });
             }
           }
-          if (seat !== (crew.length < 3 ? 0 : 2)) return;
-          if (msg.action === 'BTN_A') {
+          if (!gameRunning || seat !== (crew.length < 3 ? 0 : 2)) return;
+          if (msg.action === 'BTN_A' && state.sonarCooldown<=0) {
             handlePhonePacket({ type: 'engineer', action: 'SONAR' });
             window.MotionBridge.vibrate(msg.playerId, [45]);
-          } else if (msg.action === 'SHAKE') {
+          } else if (msg.action === 'SHAKE' && state.dive.coolant<=0) {
             handlePhonePacket({ type: 'engineer', action: 'SHAKE' });
             window.MotionBridge.vibrate(msg.playerId, [30]);
           }

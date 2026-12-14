@@ -559,7 +559,7 @@
             <p class="text-xs sm:text-sm text-amber-900/70 font-bold leading-relaxed">
               請在手機上選擇本局要使用的操控模式（如陀螺儀體感、AI 相機手勢或觸控模式），選定後雙端立即同步開始！
             </p>
-            <div id="wait-options-preview" class="flex flex-wrap justify-center gap-2"></div>
+            <select hidden id="sub-wait-mode" aria-label="潛艇任務模式" class="rounded-xl bg-sky-50 p-2 text-xs font-bold text-sky-900"><option value="sprint">極速逃生</option><option value="story">深海冒險</option><option value="endless">無盡深淵</option></select><div id="wait-options-preview" class="flex flex-wrap justify-center gap-2"></div>
             <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
               <button id="btn-skip-control-wait" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-skyplay to-indigo-600 text-white font-black text-xs sm:text-sm shadow-md btn-tactile">
                 ⚡ 直接開始（鍵盤 / 滑鼠）
@@ -689,7 +689,7 @@
           <div id="sub-save-status" class="text-xs font-bold text-emerald-600 min-h-[16px] ml-1"></div>
         </div>
         <div class="grid grid-cols-3 gap-2 pt-1">
-          <button id="btn-sub-replay" type="button" class="py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-skyplay border border-sky-200 font-black text-xs btn-tactile">
+          <select hidden id="sub-replay-mode" aria-label="潛艇任務模式" class="rounded-xl bg-sky-50 p-2 text-xs font-bold text-sky-900"><option value="sprint">極速逃生</option><option value="story">深海冒險</option><option value="endless">無盡深淵</option></select><button id="btn-sub-replay" type="button" class="py-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-skyplay border border-sky-200 font-black text-xs btn-tactile">
             🔄 再玩一次
           </button>
           <button id="btn-sub-view-lb" type="button" class="py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs btn-tactile">
@@ -1908,6 +1908,10 @@
       startActiveGame(controlType, player = null) {
         this.waitingForControl = false;
         this.gameStartInfo = { controlType, playerId: player?.playerId || null };
+        if(this.activeGame?.id==='abyss-submarine') {
+          this.gameStartInfo.mission=document.getElementById('sub-wait-mode').value;
+          document.getElementById('sub-replay-mode').value=this.gameStartInfo.mission;
+        }
         if (this.duelSeats) this.gameStartInfo.joinUrl = this.getShareUrl();
         document.getElementById('control-wait-overlay').classList.add('hidden');
         const label = LOBBY_CONTROLS.find(opt => opt.id === controlType)?.title || '鍵盤 / 滑鼠';
@@ -1978,7 +1982,7 @@
           this.forwardToGameIframe('ACTION', { playerId: player.playerId, action: 'TRIGGER_UP', cancelled: true });
         }
         player.disconnectedAt = Date.now();
-        if (this.duelSeats || this.activeGame?.id === 'phantom-darkroom') this.syncPlayersToIframe();
+        if (this.duelSeats || ['phantom-darkroom','abyss-submarine'].includes(this.activeGame?.id)) this.syncPlayersToIframe();
         const conn = player.conn;
         player.conn = null;
         conn?.close?.();
@@ -2243,6 +2247,7 @@
         document.getElementById('game-stage-overlay').classList.remove('hidden');
 
         const waitOverlay = document.getElementById('control-wait-overlay');
+        for(const id of ['sub-replay-mode','sub-wait-mode']) document.getElementById(id).hidden=game.id!=='abyss-submarine';
         if (this.waitingForControl) {
           document.getElementById('wait-game-emoji').textContent = game.emoji || '🎪';
           document.getElementById('wait-game-title').textContent = `${game.title} · 請選擇控制方式`;
@@ -2341,7 +2346,7 @@
           return;
         }
         const list = [...this.players.values()]
-          .filter(p => p.gameControl && (this.activeGame?.id !== 'phantom-darkroom' || !p.disconnectedAt))
+          .filter(p => p.gameControl && (!['phantom-darkroom','abyss-submarine'].includes(this.activeGame?.id) || !p.disconnectedAt))
           .sort((a, b) => (b.playerId === this.leaderId) - (a.playerId === this.leaderId) || a.seatIndex - b.seatIndex)
           .map(p => ({ playerId: p.playerId, seatIndex: p.seatIndex, name: p.name, color: p.color }));
         if (this.activeGame?.id === 'phantom-darkroom') {
@@ -2356,7 +2361,7 @@
             : list.length === 2 ? ['舵手兼輪機長：控深、聲納與降溫', '機械臂：瞄準與抓取']
             : ['舵手：控深', '機械臂：瞄準與抓取', '輪機長：聲納與降溫'];
           list.forEach(({ playerId }, idx) => {
-            this.sendToPlayer(this.players.get(playerId), { type: 'GAME_ROLE', gameId: this.activeGame.id, label: roles[idx] || '觀戰' });
+            this.sendToPlayer(this.players.get(playerId), { type: 'GAME_ROLE', gameId: this.activeGame.id, seat:idx, crewSize:list.length, label: roles[idx] || '觀戰' });
           });
         }
       },
@@ -2539,6 +2544,7 @@
         document.getElementById('btn-sub-replay').addEventListener('click', () => {
           const gid = this.activeGame ? this.activeGame.id : null;
           LeaderboardManager.closeScoreSubmit();
+          if(gid==='abyss-submarine') document.getElementById('sub-wait-mode').value=document.getElementById('sub-replay-mode').value;
           if (gid) this.launchGame(gid);
         });
         document.getElementById('btn-sub-exit').addEventListener('click', () => {
@@ -2648,7 +2654,7 @@
         this.targetMode = 'AIM_TRIGGER';
         this.activeGameId = null;
         this.controlOptions = [];
-        this.roleLabel = '';
+        this.roleLabel = ''; this.subSeat=null;
         this.lobbyControl = isVirtual ? null : sessionStorage.getItem('mc_control');
         this.currentControl = null;
         this.heldTrigger = false;
@@ -2978,7 +2984,7 @@
           this.mode = msg.mode || 'LOBBY_POINTER';
           this.targetMode = msg.targetMode || 'AIM_TRIGGER';
           this.activeGameId = (msg.type === 'WELCOME' ? msg.activeGame : msg.gameId) || null;
-          this.roleLabel = '';
+          this.roleLabel = ''; this.subSeat=null;
           this.duel = false;
           this.controlOptions = msg.controlOptions || [];
           this.gameTitle = msg.gameTitle || '嘉年華 3D 紙雕射擊攤';
@@ -3009,6 +3015,10 @@
         } else if (msg.type === 'GAME_ROLE' && msg.gameId === this.activeGameId) {
           this.duel = !!msg.duel;
           this.roleLabel = msg.label;
+          if(msg.gameId==='abyss-submarine'){
+            this.subSeat=msg;
+            this.applySubSeat();
+          }
           const label = this.mountEl.querySelector('.ctrl-role-label');
           if (label) label.textContent = this.roleLabel;
         } else if (msg.type === 'HAPTIC') {
@@ -3102,6 +3112,7 @@
         homeBtn.addEventListener('pointercancel', cancelHold);
 
         this.renderModeBody();
+        this.applySubSeat();
         if (!this.isVirtual && this.useGyro && this.baseAlpha === null) {
           const status = this.mountEl.querySelector('.ctrl-gyro-status');
           setTimeout(() => {
@@ -3148,6 +3159,22 @@
         if (!menu) return;
         menu.hidden = this.managed || this.roomPaused || Boolean(this.activeGameId);
         if (menu.hidden) menu.open = false;
+      }
+
+      applySubSeat() {
+        if(this.activeGameId!=='abyss-submarine'||!this.subSeat||['SELECT_CONTROL','LEADERBOARD_SUBMIT'].includes(this.mode))return;
+        const {seat,crewSize}=this.subSeat;
+        const claw=seat===(crewSize===1?0:1), engine=seat===(crewSize<3?0:2);
+        const body=this.mountEl.querySelector('.ctrl-mode-body');
+        if(!body)return;
+        const show=(selector,enabled)=>body.querySelectorAll(selector).forEach(el=>el.style.display=enabled?'':'none');
+        show('.ctrl-trigger-btn,.ctrl-gesture-fist',claw);
+        show('.ctrl-shake-btn,.ctrl-gesture-swipe,.ctrl-btn-a,[data-sub-sonar]',engine);
+        show('.ctrl-touchpad',seat===0||claw);
+        const hint=body.querySelector('.sub-instructions');
+        if(hint)hint.textContent=seat>2?'觀戰中':crewSize===1?'上下控深，移動瞄準後點抓。抓完放開。':seat===1?'瞄準藍晶、金核或粉紅吸盤，每次抓取後放開。':seat===2?'65～94% 降溫獲盾。聲納震暈巨章、清除墨汁。':engine?'上下控深，避開警示。降溫獲盾、聲納清墨。':'上下控深，避開警示帶。';
+        const row=body.querySelector('.sub-actions');
+        if(row)row.style.gridTemplateColumns='repeat('+Math.max(1,Number(claw)+2*Number(engine))+',minmax(0,1fr))';
       }
 
       renderModeBody() {
@@ -3311,7 +3338,7 @@
         // 2. 深淵潛艇 / 方向盤模式（STEER_WHEEL）
         if (this.mode === 'STEER_WHEEL') {
           body.innerHTML = `
-            <div class="text-center text-xs font-extrabold text-cyan-900 bg-cyan-100 border border-cyan-200 rounded-2xl py-2 px-3">🌊 ${this.hintText}</div>
+            <div class="sub-instructions text-center text-xs font-extrabold text-cyan-900 bg-cyan-100 border border-cyan-200 rounded-2xl py-2 px-3">🌊 ${this.hintText}</div>
             <div class="ctrl-touchpad relative flex-1 rounded-3xl bg-gradient-to-b from-[#083344] to-[#164E63] border-[3px] border-cyan-600 shadow-inner overflow-hidden flex items-center justify-center touch-none cursor-crosshair">
               <div class="text-center pointer-events-none">
                 <div class="text-3xl mb-1">🧭</div>
@@ -3320,7 +3347,7 @@
               <div class="ctrl-pad-dot absolute w-8 h-8 rounded-full border-[3px] border-white shadow-lg pointer-events-none -translate-x-1/2 -translate-y-1/2"
                 style="left: ${this.pointer.nx * 100}%; top: ${this.pointer.ny * 100}%; background: #06B6D4; box-shadow: 0 0 18px #22D3EE"></div>
             </div>
-            <div class="grid grid-cols-3 gap-2 shrink-0">
+            <div class="sub-actions grid grid-cols-3 gap-2 shrink-0">
               <button type="button" class="ctrl-trigger-btn py-3.5 rounded-2xl bg-cyan-600 text-white font-black text-xs shadow btn-tactile">🦾 抓取</button>
               <button type="button" class="ctrl-btn-a py-3.5 rounded-2xl bg-sky-600 text-white font-black text-xs shadow btn-tactile">📡 聲納</button>
               <button type="button" class="ctrl-shake-btn py-3.5 rounded-2xl bg-amber-500 text-white font-black text-xs shadow btn-tactile">❄️ 降溫</button>
@@ -3372,6 +3399,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'flex-1 rounded-xl bg-sky-100 px-2 py-3 text-xs font-black text-sky-900';
+          if(this.activeGameId==='abyss-submarine')btn.dataset.subSonar='1';
           btn.textContent = label;
           btn.addEventListener('click', () => { this.sendAction(action); this.triggerLocalFeedback([25]); });
           row.appendChild(btn);

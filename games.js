@@ -199,8 +199,8 @@ window.GAMES_REGISTRY = [
   {
     id: 'abyss-submarine',
     title: '深淵特遣隊：失控潛艇',
-    shortTag: '深海潛艇 · 章魚觸手',
-    subtitle: '深海潛艇生存任務！操控潛艇深度、抓取水晶觸手、搖晃降溫與聲納震波。',
+    shortTag: '深海逃生 · 巨章來襲',
+    subtitle: '穿越五層海域，閃避巨章拍擊、掙脫觸手，奪回三顆金色核心！',
     subjectTag: '深海生存 · 多人協作',
     emoji: '🌊',
     themeColor: '#06B6D4',
@@ -209,7 +209,7 @@ window.GAMES_REGISTRY = [
     controllerMode: 'STEER_WHEEL',
     gripLabel: '陀螺儀 / AI 手勢 / 觸控',
     playersLabel: '1-3 人協作',
-    hintText: '控制潛艇深度與機械臂抓取，按聲納震波、搖晃降溫！',
+    hintText: '閃避警示帶，抓粉紅吸盤解救隊友，聲納清墨，收集三顆金核！',
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀舵手', desc: '傾斜控制深度與機械臂・按鍵抓取及聲納・甩動降溫' },
       { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌控制深度與機械臂・握拳抓取・捏合聲納・揮手降溫' },
