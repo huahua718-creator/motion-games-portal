@@ -73,8 +73,8 @@ window.GAMES_REGISTRY = [
   {
     id: 'phantom-darkroom',
     title: '靈異顯影室',
-    shortTag: '暗房抓鬼 · 拍立得顯影',
-    subtitle: '維多利亞暗房抓鬼攝影！依 EMF 震動盲拍幽靈，甩動手機顯影拍立得。',
+    shortTag: '五夜探索 · 限時抓拍',
+    subtitle: '《第十三張底片》五夜探索，或挑戰限時抓鬼。跟著訊號拍照，甩動顯影。',
     subjectTag: '暗房攝影 · 1P/2P',
     emoji: '📸',
     themeColor: '#7C3AED',
@@ -83,7 +83,7 @@ window.GAMES_REGISTRY = [
     controllerMode: 'AIM_TRIGGER',
     gripLabel: '指向快門＋甩動顯影',
     playersLabel: '1-2 人協作',
-    hintText: '跟著 EMF 找幽靈，拍照後輕搖或連按顯影。雙人時 1P 紫光定身、2P 拍照。',
+    hintText: '甩動切換模式，快門確認。雙人時 1P 紫光定身、2P 拍照顯影。',
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀取景器', desc: '舉起手機瞄準暗房・按板機拍照・甩動顯影' },
       { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌取景・握拳拍照・揮手顯影' },

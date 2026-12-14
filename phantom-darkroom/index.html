@@ -135,6 +135,32 @@
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: #0c0a09; }
     ::-webkit-scrollbar-thumb { background: #44403c; border-radius: 4px; }
+    #case-panel:not([hidden]) {
+      position:absolute; inset:0; z-index:48; display:flex; padding:5%;
+      background:linear-gradient(95deg,#040a10a8,#080809eb); overflow:auto;
+    }
+    #case-panel article {
+      max-width:870px; width:100%; margin:auto; display:grid; align-items:center;
+      grid-template-columns:32% 1fr; gap:8%; color:#e9e3d9;
+    }
+    #case-panel figure {
+      transform:rotate(-6deg); padding:4% 4% 15%; background:#dcd1ba;
+      box-shadow:0 12px 50px #000; border:1px solid #fffbef;
+    }
+    #case-print { width:100%; aspect-ratio:1; object-fit:cover; filter:sepia(.22); }
+    #case-label, #chapter { color:#e7c897; font:600 14px serif; letter-spacing:.15em; }
+    #case-title { font:bold clamp(26px,4vw,52px)/1.4 serif; letter-spacing:.08em; margin:10px 0; }
+    #case-text { white-space:pre-line; font:17px/1.9 serif; text-wrap:pretty; }
+    #case-actions { display:flex; flex-wrap:wrap; gap:12px; margin:26px 0 12px; }
+    #case-actions button { padding:12px 19px; border:1px solid #b79967; color:#ebd5af; background:#171516; font-weight:bold; }
+    #case-actions button:is([aria-pressed=true],:hover) { background:#edd6af; color:#2c1915; }
+    #case-controls { color:#b6b1ab; font-size:13px; }
+    #chapter { position:absolute; top:12px; left:12px; background:#09090bba; padding:7px 12px; pointer-events:none; }
+    @media (max-width:750px),(max-height:490px) {
+      #case-panel article { grid-template-columns:1fr; }
+      #case-panel figure { display:none; }
+      #case-text { font-size:15px; }
+    }
   </style>
 </head>
 <body class="flex flex-col">
@@ -214,7 +240,7 @@
         <p class="text-xs font-mono-tech tracking-[0.3em] text-amber-500 uppercase mb-2">VICTORIAN GOTHIC DUAL-SCREEN EXPERIENCE</p>
         <h2 class="text-3xl sm:text-5xl font-black text-stone-100 tracking-wider mb-2">靈異顯影室：旗艦版</h2>
         <p class="text-xs sm:text-sm text-stone-400 max-w-2xl mx-auto leading-relaxed">
-          整合真實跨屏雲端房間、iOS/Android 感測器相容降級、暗房動態光影與化學顯影、四大差異化幽靈 AI 與 2P 不對稱協作模式。
+          走進《第十三張底片》，用五個夜晚找出神祕的寄件人。也可以選擇限時挑戰，和朋友比拚抓拍分數。
         </p>
       </div>
 
@@ -299,6 +325,21 @@
     <section id="big-screen-section" class="relative flex-1 h-full bg-[#040406] overflow-hidden cursor-crosshair">
       <canvas id="mansion-canvas" class="block w-full h-full"></canvas>
 
+      <img id="spirit-motion" alt="" hidden class="absolute left-0 top-0 pointer-events-none max-w-none" style="mask-image:radial-gradient(circle closest-side,black 38%,transparent 100%);mix-blend-mode:screen">
+      <img id="thief-motion" alt="" hidden class="absolute left-0 top-0 pointer-events-none max-w-none" style="mix-blend-mode:screen">
+      <div id="chapter" hidden></div>
+      <section id="case-panel" hidden>
+        <article>
+          <figure><img id="case-print" alt=""></figure>
+          <div>
+            <small id="case-label"></small>
+            <h1 id="case-title"></h1>
+            <p id="case-text"></p>
+            <div id="case-actions"></div>
+            <footer id="case-controls"></footer>
+          </div>
+        </article>
+      </section>
       <div id="hunt-guide" class="pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 rounded-lg bg-black/75 px-4 py-2 text-sm font-bold text-amber-100 text-center hidden"></div>
       <!-- 2P 協作狀態列 -->
       <div id="coop-banner" class="hidden pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-purple-950/85 border border-purple-600/60 text-purple-200 text-xs font-mono-tech flex items-center gap-3">
@@ -515,6 +556,7 @@
 
     <!-- 底部校準與方向微調 -->
     <div class="mt-3 flex gap-2">
+      <button hidden id="case-toggle" class="px-3 rounded-xl bg-amber-200 text-stone-900 font-bold">切換選項</button>
       <button id="btn-mobile-calibrate" class="flex-1 py-3.5 rounded-xl bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-100 font-bold text-sm active:scale-95 transition">
         🎯 一鍵置中校準 (重置零點)
       </button>
@@ -1347,6 +1389,7 @@
 
     function switchView(mode) {
       state.appMode = mode;
+      if (mode === 'LAUNCHER') panel.hidden = true;
       document.getElementById('view-launcher').classList.toggle('hidden', mode !== 'LAUNCHER');
       document.getElementById('view-stage').classList.toggle('hidden', mode !== 'SIM' && mode !== 'HOST');
       document.getElementById('view-mobile').classList.toggle('hidden', mode !== 'MOBILE');
@@ -1444,6 +1487,8 @@
           state.shakeTriggered = true;
           if (state.appMode === 'MOBILE') {
             sendMobileAction('SHAKE');
+          } else if (state.phase === 'HUNT' && thief.shakes) {
+            shakeFree();
           } else if (state.phase === 'DEVELOP') {
             triggerShakeStep((acc.x || 1) > 0 ? 1 : -1);
           }
@@ -1557,7 +1602,12 @@
         if (typeof pkt.rawGamma === 'number') state.rawGamma = pkt.rawGamma;
 
         if (isCoop && role === 'p1') return;
-        if (pkt.action === 'SHUTTER' && state.phase === 'HUNT') {
+        if (reading() && (pkt.action === 'SHUTTER' || pkt.action === 'SHAKE')) {
+          return caseInput(pkt.action === 'SHAKE');
+        }
+        if (pkt.action === 'SHAKE' && state.phase === 'HUNT') {
+          shakeFree();
+        } else if (pkt.action === 'SHUTTER' && state.phase === 'HUNT') {
           triggerShutter();
         } else if (pkt.action === 'SHAKE' && state.phase === 'DEVELOP') {
           triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
@@ -1568,6 +1618,7 @@
     function applyMobileHostState(d) {
       if (!d) return;
       mobilePhase = d.phase || 'IDLE';
+      document.getElementById('case-toggle').hidden = !d.canSwitch || (d.coopMode && state.mobileRole === 'p1');
       const emf = d.emf || 0;
       updateEmfUI('mobile', emf);
 
@@ -1594,6 +1645,19 @@
         shakeWrap.classList.add('hidden');
         document.getElementById('mobile-pad-icon').textContent = '🔦';
         document.getElementById('mobile-pad-title').textContent = '移動紫光定身，等待攝影師拍照';
+        return;
+      }
+      if (['MENU','CLUE','ENDING'].includes(d.phase)) {
+        shakeWrap.classList.add('hidden');
+        document.getElementById('mobile-pad-icon').textContent = '✉';
+        document.getElementById('mobile-pad-title').textContent = '甩動切換 · 點按確認';
+        return;
+      }
+      if (d.shakes) {
+        mobilePhase = 'CAUGHT';
+        shakeWrap.classList.add('hidden');
+        document.getElementById('mobile-pad-icon').textContent = '👋';
+        document.getElementById('mobile-pad-title').textContent = '甩動或連點掙脫 · 還需 ' + d.shakes + ' 次';
         return;
       }
       if (d.phase === 'DEVELOP') {
@@ -1909,11 +1973,348 @@
 
     const gameNow = () => window.MotionBridge?.now() ?? performance.now();
 
-    async function startGame(isCoop = state.coopMode) {
+    // Native image elements advance GIF frames. Canvas snapshots retain the still portrait.
+    const spiritMotion = document.getElementById('spirit-motion');
+    const thiefMotion = document.getElementById('thief-motion');
+    const motionPath = id => './ghosts/' + id + '.gif';
+    function placeMotion(image, x, y, size, opacity) {
+      if (reducedMotion.matches || !image.complete || !image.naturalWidth) {
+        image.hidden = true;
+        return false;
+      }
+      image.hidden = false;
+      image.style.width = size + 'px';
+      image.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+      image.style.opacity = opacity;
+      return true;
+    }
+
+    const thiefImage = new Image();
+    thiefImage.src = './thief.webp';
+    const thief = { chasing: false, shakes: 0, next: Infinity, lastShake: 0 };
+    let vanishUntil = 0;
+    let nextJump = 0;
+    let nextVoice = 0;
+    let voiceIndex = 0;
+    const voices = ['hall', 'chuckle', 'behind'].map(name => {
+      const clip = new Audio('./' + name + '.wav');
+      clip.preload = 'auto';
+      clip.volume = 0.29;
+      return clip;
+    });
+
+    function hushVoices() {
+      for (const clip of voices) if (!clip.paused) clip.pause();
+    }
+
+    function updateVoices(now) {
+      if (state.phase !== 'HUNT' || audio.muted || window.MotionBridge?.isPaused()) {
+        hushVoices();
+        return;
+      }
+      if (now < nextVoice) return;
+      const clip = voices[voiceIndex];
+      voiceIndex = (voiceIndex + 1) % voices.length;
+      clip.currentTime = 0;
+      clip.play().catch(() => {});
+      nextVoice = now + 9300 + Math.random() * 6400;
+    }
+
+    function dismissThief(now) {
+      if (story.night === 3 && thief.chasing) story.cleared = true;
+      thief.chasing = false;
+      thief.shakes = 0;
+      thief.next = inStory() ? Infinity : now + 10500 + Math.random() * 5000;
+    }
+
+    function shakeFree() {
+      const now = gameNow();
+      if (!thief.shakes || state.phase !== 'HUNT' || window.MotionBridge?.isPaused() || now - thief.lastShake < 110) return;
+      thief.lastShake = now;
+      audio.playShake();
+      if (--thief.shakes === 0) {
+        dismissThief(now);
+        showToast('已甩開奪鏡者，快門恢復！');
+      }
+      syncHostState();
+    }
+
+    function updateThief(now, elapsed) {
+      if (thief.shakes) return;
+      if (!thiefImage.naturalWidth) {
+        if (story.night === 3 && thiefImage.complete) story.cleared = true;
+        return;
+      }
+      if (!thief.chasing) {
+        if (now < thief.next || bossStarted || state.timeLeft <= finaleTime() + 4) return;
+        thief.chasing = true;
+        thief.x = state.viewX < 0.5 ? 0.88 : 0.12;
+        thief.y = 0.25 + Math.random() * 0.5;
+        thief.started = now;
+      }
+      const dx = state.viewX - thief.x;
+      const dy = state.viewY - thief.y;
+      const distance = Math.hypot(dx, dy);
+      if (now - thief.started > 4000) {
+        dismissThief(now);
+        showToast('躲過了奪鏡者！');
+      } else if (distance < 0.095) {
+        thief.shakes = 3;
+        thief.caught = now;
+        thief.lastShake = now;
+        thief.mouseX = null;
+        thief.direction = 0;
+        audio.playBossWhisper();
+        syncHostState();
+      } else {
+        const step = Math.min(1, elapsed * 0.00029 / distance);
+        thief.x += dx * step;
+        thief.y += dy * step;
+      }
+    }
+
+    function drawThief(w, h, now) {
+      if (!thief.chasing) return;
+      const distance = Math.hypot(state.viewX - thief.x, state.viewY - thief.y);
+      const size = Math.min(w, h) * (thief.shakes ? 1.24 : 0.28 + 0.28 * Math.max(0, 1 - distance * 2));
+      const x = (thief.shakes ? state.viewX : thief.x) * w;
+      const y = (thief.shakes ? state.viewY : thief.y) * h;
+      ctx.save();
+      if (thief.shakes) {
+        ctx.fillStyle = 'rgba(3, 2, 1, .69)';
+        ctx.fillRect(0, 0, w, h);
+      }
+      if (!placeMotion(thiefMotion, x - size / 2, y - size * 0.41, size, 1)) {
+        ctx.globalCompositeOperation = 'screen';
+        ctx.drawImage(thiefImage, x - size / 2, y - size * 0.41, size, size);
+      }
+      ctx.restore();
+    }
+
+    function vanish(now) {
+      vanishUntil = now + 430;
+      state.ghostX = state.ghostX < 0.5 ? 0.72 + Math.random() * 0.13 : 0.15 + Math.random() * 0.13;
+      state.ghostY = 0.21 + Math.random() * 0.58;
+      state.lingerTime = 0;
+      nextJump = vanishUntil + 3100 + Math.random() * 2400;
+    }
+
+    const nights = [
+      { room: '相館大廳', id: 'bride', task: '追蹤新娘，按快門拍下她的眼睛。',
+        clue: '新娘的瞳孔裡有兩架相機。你按下快門之後，背後那架也響了。她在相紙上寫著：「去化妝間，看看鏡裡的人。」' },
+      { room: '新娘化妝間', id: 'peeper', task: '拍下鏡中人。試著先照住金色印記一秒。',
+        clue: '鏡裡，黑爵士正在替你拍照。相框背面刻著館員的規矩：「鐘先響，才信人聲。話先響，那是它在學我。」' },
+      { room: '古宅音樂室', id: 'musicbox', task: '辨認兩側的聲音順序，拍下先響鐘的琴師。',
+        clue: '琴譜裡夾著半張底片。金眼女子用手擋住黑爵士的鏡頭。那聲訕笑來自你背後。「快去暗房，他只差最後一張了。」' },
+      { room: '地下暗房', id: 'bellkeeper', task: '先躲過奪鏡者或甩開她，再拍下守夜人。',
+        clue: '顯影液中浮出三道指印，指向一面鏡子。奪鏡者一直在阻止他拍你。「第一拍讓他現形，第二拍，記得拍倒影。」' },
+      { room: '鏡中相館', id: 'duke', task: '拍下黑爵士，再決定第十三張底片留給誰。' }
+    ];
+    const rooms = new Image();
+    rooms.src = './rooms.webp';
+    const panel = document.getElementById('case-panel');
+    const chapter = document.getElementById('chapter');
+    const story = { night: -1, choice: 0 };
+    const inStory = () => story.night >= 0;
+    const listening = () => story.night === 2;
+    const splitScene = () => listening() || (story.night === 4 && state.ghostHp === 1);
+    const reading = () => ['MENU', 'CLUE', 'ENDING'].includes(state.phase);
+
+    function casePage(phase, label, title, text, buttons, photo) {
+      state.phase = phase;
+      story.choice = 0;
+      story.canSwitch = buttons.length > 1;
+      story.ready = gameNow() + 350;
+      panel.hidden = false;
+      document.getElementById('case-label').textContent = label;
+      document.getElementById('case-title').textContent = title;
+      document.getElementById('case-text').textContent = text;
+      const print = document.getElementById('case-print');
+      print.src = photo || './ghosts/bride.gif';
+      print.alt = photo ? '剛顯影的照片' : '相館裡的新娘';
+      const actions = document.getElementById('case-actions');
+      actions.replaceChildren();
+      buttons.forEach(([caption, action], index) => {
+        const button = document.createElement('button');
+        button.textContent = caption;
+        button.setAttribute('aria-pressed', index === 0);
+        button.onclick = () => {
+          if (!window.MotionBridge?.isPaused() && gameNow() >= story.ready) action();
+        };
+        actions.append(button);
+      });
+      document.getElementById('case-controls').textContent = buttons.length > 1
+        ? '甩動或方向鍵切換　·　快門或空白鍵確認' : '按快門或空白鍵繼續';
+      syncHostState();
+    }
+
+    function caseInput(toggle) {
+      if (!reading() || window.MotionBridge?.isPaused() || gameNow() < story.ready) return;
+      const buttons = document.querySelectorAll('#case-actions button');
+      if (!toggle) return buttons[story.choice].click();
+      if (buttons.length < 2) return;
+      story.ready = gameNow() + 240;
+      story.choice = (story.choice + 1) % buttons.length;
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', i === story.choice));
+    }
+
+    function selectMode(coop = state.coopMode) {
+      if (window.MotionBridge?.isPaused()) return;
+      audio.init();
+      clearInterval(gameTimer);
+      roundId++;
+      story.night = -1;
+      state.coopMode = coop;
+      bossStarted = false;
+      for (const id of ['result-overlay','develop-overlay','host-lobby-overlay','hud-bar','coop-banner']) {
+        document.getElementById(id).classList.add('hidden');
+      }
+      document.getElementById('hud-bar').classList.remove('flex');
+      casePage('MENU', '午夜委託  ／  失物招領', '第十三張底片',
+        '你收到一封來自明天的信。十二張陌生人的肖像，一張空白相紙。寄件人寫著你的名字。\n\n「今晚請沖洗十三張。最後一張，請客人本人來取。」',
+        [['五夜探索', () => startGame(state.coopMode, true)], ['限時挑戰 · ' + config.duration + ' 秒', () => startGame(state.coopMode)]]);
+    }
+
+    function beginNight(index) {
+      story.night = index;
+      story.focus = 0;
+      story.cleared = false;
+      story.mirror = false;
+      story.cue = -1;
+      story.leftTrue = index === 4 || Math.random() < 0.5;
+      story.start = gameNow();
+      panel.hidden = true;
+      state.phase = 'HUNT';
+      state.timeLeft = 45;
+      state.cooldownEnd = state.lensFogUntil = 0;
+      state.lastHeartbeat = Date.now();
+      dismissThief(gameNow());
+      thief.next = index === 3 ? gameNow() + 900 : Infinity;
+      nextVoice = index === 2 ? Infinity : gameNow() + 5200;
+      bossStarted = index === 4;
+      spawnGhost(true);
+      state.ghost = GHOSTS.find(g => g.id === nights[index].id);
+      state.ghostHp = bossStarted ? 2 : 1;
+      if (!reducedMotion.matches) spiritMotion.src = motionPath(state.ghost.id);
+      if (listening()) positionPair();
+      if (bossStarted) audio.playBossWhisper();
+      updateHud();
+      syncHostState();
+    }
+
+    function positionPair() {
+      state.ghostX = story.leftTrue ? 0.25 : 0.75;
+      state.ghostY = 0.5;
+      state.uvFrozen = false;
+      vanishUntil = 0;
+    }
+
+    function finishNight() {
+      const index = story.night;
+      const photo = state.photos.at(-1);
+      document.getElementById('develop-overlay').classList.add('hidden');
+      if (index < 4) {
+        const extra = index === 1 && story.postmark ? '\n隱藏印記：明天的郵戳下，有你的指紋。' : '';
+        photo.clue = nights[index].clue + extra;
+        casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  相紙背面', nights[index].room, photo.clue,
+          [['下一夜 · ' + nights[index+1].room, () => beginNight(index + 1)]], photo.imgUrl);
+        return;
+      }
+      const ending = !story.mirror
+        ? ['交件', '照片裡多了一個背對你的人，握著你的相機。打字機敲出：「明晚請再來一位攝影師。」你成了第十三張照片。']
+        : story.postmark
+          ? ['明日郵戳', '倒影碎裂。你在郵戳下認出自己的指紋。上一個深夜，沒能離開的你寄出了這封信。這一次，你把回信交給了門外的自己。']
+          : ['退件', '鏡面變黑，十二位客人先後離開。相紙上只剩黑爵士坐在椅子上。新娘笑了：「這一次，換他等。」'];
+      story.ending = ending[0];
+      photo.clue = ending[1];
+      casePage('ENDING', '第十三張底片  ／  結局', ending[0], ending[1], [['翻閱相簿', endGame]], photo.imgUrl);
+    }
+
+    function retryNight() {
+      dismissThief(gameNow());
+      document.getElementById('develop-overlay').classList.add('hidden');
+      casePage('CLUE', '午夜已過  ／  底片未曝光', nights[story.night].room,
+        '鐘聲停止，照片上的人又回到了原位。已找到的線索仍在相簿中。', [['重試本夜', () => beginNight(story.night)], ['回到選單', () => selectMode()]]);
+    }
+
+    function playBell() {
+      if (audio.muted || !audio.ctx) return;
+      const ac = audio.ctx;
+      for (const frequency of [660, 1324, 2020]) {
+        const tone = ac.createOscillator();
+        const level = ac.createGain();
+        tone.frequency.value = frequency;
+        level.gain.setValueAtTime(55 / frequency, ac.currentTime);
+        level.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 1.3);
+        tone.connect(level).connect(ac.destination);
+        tone.start();
+        tone.stop(ac.currentTime + 1.4);
+      }
+    }
+
+    function pairScene(w, h, now) {
+      const step = Math.floor((now - story.start) / 1600);
+      const cue = step % 6;
+      if (listening() && step !== story.cue) {
+        story.cue = step;
+        if (cue < 4) {
+          const bell = (cue === 0 || cue === 3) === story.leftTrue;
+          if (bell) playBell();
+          else if (!audio.muted) {
+            const voice = voices[1];
+            voice.currentTime = 0;
+            voice.play().catch(() => {});
+          }
+        }
+      }
+      ctx.save();
+      for (let side = 0; side < 2; side++) {
+        const x = w * (side ? .75 : .25);
+        const correct = Boolean(side) !== story.leftTrue;
+        const size = Math.min(w * .4, h * .55);
+        const sprite = state.ghost.sprite;
+        ctx.save();
+        ctx.translate(x, h * .5);
+        if (correct) ctx.scale(-1, 1);
+        if (sprite) ctx.drawImage(sprite, -size/2, -size/2, size, size);
+        else {
+          ctx.translate(-size / 2, -size / 2);
+          state.ghost.draw(ctx, size, size);
+        }
+        ctx.restore();
+        let label = correct ? '◇  鏡面倒影' : '◆  黑爵士本尊';
+        if (listening()) {
+          const heard = Math.min(2, cue + 1 - side * 2);
+          const sounds = correct ? ['鐘聲','人聲'] : ['人聲','鐘聲'];
+          label = heard < 1 ? '靜候聲音' : sounds.slice(0, heard).join(' → ');
+        }
+        ctx.fillStyle = 'rgba(0,0,0,.8)';
+        ctx.fillRect(x-70,h*.78-19,140,34);
+        ctx.fillStyle = '#ffe0a1';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 16px serif';
+        ctx.fillText(label,x,h*.78+4);
+      }
+      ctx.restore();
+    }
+
+    async function startGame(isCoop, explore = false) {
       audio.init();
       if (window.MotionBridge?.isPaused()) return;
+      panel.hidden = true;
+      state.phase = 'STARTING';
+      const requestRound = roundId;
       if (!embedded) await requestSensors();
+      if (roundId !== requestRound || state.phase !== 'STARTING') return;
+      story.night = -1;
+      story.postmark = false;
+      story.ending = '';
       roundId++;
+      dismissThief(gameNow());
+      thief.next = gameNow() + 8000;
+      if (!reducedMotion.matches) thiefMotion.src = motionPath('thief');
+      nextVoice = gameNow() + 4800;
+      voiceIndex = Math.random() < 0.5 ? 0 : 2;
       nextLightning = gameNow() + 3200;
       lightningStart = -Infinity;
       thunderAt = Infinity;
@@ -1937,9 +2338,10 @@
 
       localStats.plays++;
       updateHud();
-      spawnGhost(true);
+      if (explore) beginNight(0);
+      else spawnGhost(true);
       syncHostState();
-      showToast(state.coopMode ? '🔦 2P 協作開始！1P 紫光定身，2P 抓拍顯影' : '👻 幽靈已現身古宅，循著 EMF 雷達盲找！');
+      if (!explore) showToast(state.coopMode ? '🔦 2P 協作開始！1P 紫光定身，2P 抓拍顯影' : '👻 幽靈已現身古宅，循著 EMF 雷達盲找！');
 
       clearInterval(gameTimer);
       let nextTick = gameNow() + 1000;
@@ -1948,12 +2350,13 @@
         nextTick += 1000;
         if (state.phase === 'HUNT' || state.phase === 'DEVELOP') {
           // Finish an exposed photo without taking time away from the finale.
-          if (state.phase === 'DEVELOP' && state.timeLeft <= finaleTime()) {
+          if (inStory() && state.phase === 'DEVELOP') return;
+          if (!inStory() && state.phase === 'DEVELOP' && state.timeLeft <= finaleTime()) {
             triggerShakeStep();
             return;
           }
           state.timeLeft--;
-          if (state.phase === 'HUNT' && !bossStarted && state.timeLeft <= finaleTime()) spawnGhost();
+          if (!inStory() && state.phase === 'HUNT' && !bossStarted && state.timeLeft <= finaleTime()) spawnGhost();
           updateHud();
           // Host 模式下若有手機曾連線，檢查 15 秒閒置防呆
           const hasRemotePlayer = (remotePlayerTs.p1 > 0 || remotePlayerTs.p2 > 0);
@@ -1963,6 +2366,7 @@
             return;
           }
           if (state.timeLeft <= 0) {
+            if (inStory()) return retryNight();
             endGame();
             syncHostState();
           }
@@ -1978,6 +2382,8 @@
       state.ghostY = 0.2 + Math.random() * 0.56;
       state.lingerTime = 0;
       lastHuntFrame = gameNow();
+      vanishUntil = 0;
+      nextJump = lastHuntFrame + 3300 + Math.random() * 2000;
       if (first) {
         state.ghost = GHOSTS[0];
         state.ghostX = 0.6;
@@ -1994,6 +2400,7 @@
           && !(previous?.aiType === 'DECOY' && g.aiType === 'DECOY'));
         state.ghost = pool[Math.floor(Math.random() * pool.length)];
       }
+      if (!reducedMotion.matches) spiritMotion.src = motionPath(state.ghost.id);
       decoyUntil = gameNow() + 3200;
     }
 
@@ -2004,15 +2411,23 @@
     }
 
     function triggerShutter() {
-      if (state.phase !== 'HUNT' || window.MotionBridge?.isPaused()) return;
+      if (state.phase !== 'HUNT' || window.MotionBridge?.isPaused() || thief.shakes || gameNow() < vanishUntil) return;
       const now = gameNow();
       if (now < state.cooldownEnd) {
         showToast('⚡ 閃光燈回充中...');
         return;
       }
 
+      if (story.night === 3 && !story.cleared) return showToast('先避開金眼幽靈，守夜人才會現身。');
+      if (listening() && now - story.start < 4900) return showToast('先聽完左右兩側的聲音。');
       state.cooldownEnd = now + config.flashCooldown * 1000;
       audio.playShutter();
+      if (story.night === 0) {
+        const exposure = roundId;
+        MotionBridge.after(480, () => {
+          if (roundId === exposure && story.night === 0 && state.phase !== 'IDLE') audio.playShutter();
+        });
+      }
 
       // 閃光白光
       elFlash.style.transition = 'none';
@@ -2023,7 +2438,19 @@
       });
 
       const dist = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
+      if (splitScene() && Math.hypot(state.viewX - (1 - state.ghostX), state.viewY - 0.5) < .15) {
+        if (listening()) {
+          state.timeLeft = Math.max(1, state.timeLeft - 4);
+          state.lensFogUntil = now + 1600;
+          updateHud();
+          return showToast('先說話的是模仿者 · 扣 4 秒，再聽一次');
+        }
+        story.mirror = false;
+        state.currentGrade = 'A';
+        return enterDevelopPhase();
+      }
       if (dist < 0.15) {
+        if (story.night === 4 && state.ghostHp === 1) story.mirror = true;
         // 干擾靈陷阱判定
         if (state.ghost.aiType === 'DECOY') {
           audio.playDecoyGlitch();
@@ -2039,8 +2466,11 @@
         // Boss 需要 2 次抓拍
         if (state.ghost.aiType === 'BOSS' && state.ghostHp > 1) {
           state.ghostHp--;
-          state.ghostX = 0.18 + Math.random() * 0.64;
-          state.ghostY = 0.22 + Math.random() * 0.52;
+          if (story.night === 4) {
+            positionPair();
+            return showToast('第十三張底片 · 只剩一次選擇');
+          }
+          vanish(now);
           showToast('🔥 命中怨靈第一擊！它逃竄了，再補拍一次封印！');
           return;
         }
@@ -2056,6 +2486,7 @@
     }
 
     function enterDevelopPhase() {
+      if (thief.chasing) dismissThief(gameNow());
       state.phase = 'DEVELOP';
       state.devProgress = 0;
       document.querySelector('#develop-overlay h2').textContent = (state.photos.length ? '顯影 2 次' : '顯影 4 次') + ' · 輕搖手機、連按快門或空白鍵';
@@ -2124,6 +2555,7 @@
       const capturedRound = roundId;
       const resumeHunt = () => {
         if (roundId !== capturedRound || state.phase !== 'REVEALED') return;
+        if (inStory()) return finishNight();
         if (state.ghost.aiType === 'BOSS') {
           endGame();
           syncHostState();
@@ -2140,7 +2572,9 @@
     }
 
     async function endGame() {
+      panel.hidden = true;
       clearInterval(gameTimer);
+      dismissThief(gameNow());
       state.phase = 'RESULT';
       document.getElementById('develop-overlay').classList.add('hidden');
       elIosGlow.style.opacity = '0';
@@ -2156,6 +2590,10 @@
       else if (state.score >= 2500) rank = '深夜古宅攝影師';
 
       document.getElementById('result-rank').textContent = `${state.photos.some(p => p.ghost.aiType === 'BOSS') ? '黑爵士已封印' : '午夜已過，封印未完成'} · ${rank}`;
+      if (inStory()) {
+        rank = '第十三張底片 · ' + story.ending;
+        document.getElementById('result-rank').textContent = rank;
+      }
       document.getElementById('result-score').textContent = state.score;
       document.getElementById('result-count').textContent = state.photos.length;
       document.getElementById('result-grades').textContent = `S:${sCnt} A:${aCnt} B:${bCnt}`;
@@ -2179,11 +2617,17 @@
               <div class="text-[10px] font-mono-tech text-emerald-800">+${p.score}</div>
             </div>
           </div>`;
+        if (p.clue) {
+          const note = document.createElement('p');
+          note.className = 'w-36 text-xs text-amber-100 mt-3 leading-relaxed';
+          note.textContent = p.clue;
+          card.appendChild(note);
+        }
         grid.appendChild(card);
       });
 
       document.getElementById('result-overlay').classList.remove('hidden');
-      if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
+      if (!inStory() && embedded) {
         window.MotionBridge.reportScore({
           gameId: 'phantom-darkroom',
           gameTitle: '靈異顯影室',
@@ -2215,7 +2659,7 @@
         try { bcChannel.postMessage(resultPacket); } catch (e) {}
       }
 
-      await saveScoreToCloud(rank);
+      if (!inStory()) await saveScoreToCloud(rank);
     }
 
     /*************************************************************************
@@ -2341,6 +2785,8 @@
       const payload = {
         type: 'host-state',
         phase: state.phase,
+        canSwitch: reading() && story.canSwitch,
+        shakes: state.phase === 'HUNT' ? thief.shakes : 0,
         emf: state.emf,
         devProgress: state.devProgress,
         coopMode: state.coopMode
@@ -2362,6 +2808,7 @@
     }
 
     function forceResetToLobby() {
+      panel.hidden = true;
       if (embedded) return MotionBridge.exitToLobby();
       clearInterval(gameTimer);
       state.phase = 'IDLE';
@@ -2399,14 +2846,14 @@
     ];
 
     function drawRoomLights(now) {
-      if (state.phase === 'HUNT' && now >= nextLightning) {
+      if (state.phase === 'HUNT' && !listening() && now >= nextLightning) {
         lightningStart = now;
         nextLightning = now + 6500 + Math.random() * 6000;
         thunderAt = now + 450 + Math.random() * 550;
       }
       if (now >= thunderAt) {
         thunderAt = Infinity;
-        if (state.phase === 'HUNT') audio.playThunder();
+        if (state.phase === 'HUNT' && !listening()) audio.playThunder();
       }
       ctx.globalCompositeOperation = 'screen';
       const age = now - lightningStart;
@@ -2421,7 +2868,13 @@
         ctx.fillRect(0, 0, 1672, 941);
       }
 
-      for (const [x, y] of candles) {
+      const flames = [
+        [[1070,324],[1104,276],[1140,315],[1600,648]],
+        [[627,244],[680,204],[1315,220],[1350,232]],
+        [[773,386],[811,376]],
+        [[63,256],[130,225],[886,175],[1104,342],[1380,429]]
+      ];
+      for (const [x, y] of (flames[story.night - 1] || candles)) {
         const flicker = Math.sin(now / 167 + x) + 0.5 * Math.sin(now / 79 + y);
         ctx.globalAlpha = reducedMotion.matches ? 0.54 : 0.54 + flicker * 0.075;
         const glow = ctx.createRadialGradient(x, y, 1, x, y, 64);
@@ -2442,7 +2895,11 @@
         const scale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
         const width = studio.naturalWidth * scale;
         const height = studio.naturalHeight * scale;
-        ctx.drawImage(studio, (w - width) / 2, (h - height) / 2, width, height);
+        if (story.night > 0 && rooms.naturalWidth) {
+          const cell = story.night - 1;
+          ctx.drawImage(rooms, cell % 2 * 836 + 2, Math.floor(cell / 2) * 470 + 2, 832, 466,
+            (w - width) / 2, (h - height) / 2, width, height);
+        } else ctx.drawImage(studio, (w - width) / 2, (h - height) / 2, width, height);
         const vx = w * state.viewX;
         const vy = h * state.viewY;
         const radius = Math.max(145, Math.min(w, h) * 0.34);
@@ -2477,12 +2934,31 @@
       const gy = state.ghostY * h;
 
       const distance = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
-      if (state.ghost.sprite) {
+      if (story.night === 1 && !story.postmark) {
+        ctx.strokeStyle = '#ffda84';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w * .72, h * .42, 24, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(w * .72, h * .42, 30, -Math.PI/2, -Math.PI/2 + story.focus * Math.PI/500);
+        ctx.stroke();
+      }
+      if (now < vanishUntil) return;
+      if (splitScene()) {
+        spiritMotion.hidden = true;
+        pairScene(w, h, now);
+      } else if (story.night === 3 && !story.cleared) {
+        spiritMotion.hidden = true;
+      } else if (state.ghost.sprite || spiritMotion.naturalWidth) {
         const proximity = Math.max(0, 1 - distance / 0.34);
         const size = Math.min(w, h) * (bossStarted ? 0.54 : 0.39);
         ctx.save();
         ctx.globalAlpha = state.uvFrozen ? 0.94 : 0.1 + 0.78 * proximity + 0.05 * Math.sin(now / 440);
-        ctx.drawImage(state.ghost.sprite, gx - size / 2, gy - size * 0.42, size, size);
+        if (!placeMotion(spiritMotion, gx - size / 2, gy - size * 0.42, size, ctx.globalAlpha) && state.ghost.sprite) {
+          ctx.drawImage(state.ghost.sprite, gx - size / 2, gy - size * 0.42, size, size);
+        }
         ctx.restore();
       }
 
@@ -2550,6 +3026,18 @@
 
       const elapsed = Math.min(100, now - lastHuntFrame);
       lastHuntFrame = now;
+      updateThief(now, elapsed);
+      if (splitScene()) return;
+      if (story.night === 1 && !story.postmark) {
+        const aiming = Math.hypot(state.viewX - .72, state.viewY - .42) < .095;
+        const lit = state.coopMode && state.appMode !== 'SIM' && Math.hypot(state.uvX - .72, state.uvY - .42) < .095;
+        story.focus = aiming || lit ? story.focus + elapsed : 0;
+        if (story.focus >= 1000) {
+          story.postmark = true;
+          showToast('發現隱藏郵戳 · 上面有你的指紋');
+        }
+      }
+      if (now < vanishUntil || (story.night === 3 && !story.cleared)) return;
       if (state.ghost.aiType === 'DECOY' && now >= decoyUntil) {
         showToast('識破干擾，保住連擊！');
         spawnGhost();
@@ -2572,8 +3060,13 @@
 
       // 若未被紫光定身，執行各類 AI
       if (!state.uvFrozen) {
-        if (state.ghost.aiType === 'WANDER' || state.ghost.aiType === 'BOSS') {
-          const step = elapsed * 0.06 * (!state.photos.length && !bossStarted ? 0.35 : 1);
+        if (state.ghost.aiType !== 'DECOY') {
+          if (now >= nextJump) {
+            vanish(now);
+            return;
+          }
+          const speed = bossStarted ? 5.8 : state.photos.length ? 4.8 : 2.8;
+          const step = elapsed * 0.06 * speed;
           state.ghostX += state.ghostVx * step;
           state.ghostY += state.ghostVy * step;
           if (state.ghostX < 0.14 || state.ghostX > 0.86) state.ghostVx *= -1;
@@ -2583,12 +3076,7 @@
           const d = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
           if (d < 0.14) {
             state.lingerTime += elapsed;
-            if (state.lingerTime > 1800) {
-              state.lingerTime = 0;
-              state.ghostX = 0.16 + Math.random() * 0.68;
-              state.ghostY = 0.2 + Math.random() * 0.56;
-              showToast('⚡ 畏光靈被照太久，驚嚇瞬移逃跑了！');
-            }
+            if (state.lingerTime > 1350) vanish(now);
           } else {
             state.lingerTime = Math.max(0, state.lingerTime - elapsed);
           }
@@ -2598,24 +3086,41 @@
 
     function updateGuide(dist, now) {
       let hint = '移動取景框，追蹤更強的 EMF 訊號';
-      if (state.ghost.aiType === 'DECOY') hint = '雜訊干擾 · 停拍，等它消散';
+      if (inStory()) hint = nights[story.night].task;
+      if (thief.shakes) hint = '鏡頭被奪！甩動手機、左右晃滑鼠或按空白鍵 · 還需 ' + thief.shakes + ' 次';
+      else if (thief.chasing) hint = '奪鏡者逼近 · 移開取景框躲避金眼幽靈！';
+      else if (now < vanishUntil) hint = '幽靈消失了，注意另一側！';
+      else if (splitScene()) hint = listening() ? nights[2].task : '最後一拍 · 選擇鏡中倒影或本尊';
+      else if (story.night === 3 && !story.cleared) hint = nights[3].task;
+      else if (state.ghost.aiType === 'DECOY') hint = '雜訊干擾 · 停拍，等它消散';
       else if (state.ghost.aiType === 'BOSS') hint = state.ghostHp === 2 ? '黑爵士現身 · 拍中兩次封印' : '已命中一次 · 追蹤新位置再拍';
       else if (state.lingerTime > 900) hint = '畏光靈即將逃走，快拍！';
       else if (now < state.cooldownEnd) hint = '閃光燈回充中 · 跟住幽靈';
       else if (dist < 0.15) hint = '已入鏡 · 按快門拍照';
-      else if (!state.photos.length) {
+      else if (!state.photos.length && !inStory()) {
         const horizontal = Math.abs(state.ghostX - state.viewX) > Math.abs(state.ghostY - state.viewY);
         const arrow = horizontal ? (state.ghostX > state.viewX ? '→' : '←') : (state.ghostY > state.viewY ? '↓' : '↑');
         hint = '跟著冷霧移動取景框 ' + arrow;
       }
+      if (story.night === 1 && !story.postmark && now >= vanishUntil) hint = nights[1].task;
+      if (story.night === 1 && story.postmark) hint = '已收集郵戳 · 快拍鏡中人';
+      if (story.night === 3 && story.cleared && now >= vanishUntil) hint = '已擺脫奪鏡者 · 拍下守夜人';
       if (guide.textContent !== hint) guide.textContent = hint;
     }
 
     function gameLoop() {
       requestAnimationFrame(gameLoop);
+      updateVoices(gameNow());
       if (window.MotionBridge?.isPaused()) return;
       const now = gameNow();
-      guide.classList.toggle('hidden', state.phase !== 'HUNT');
+      const hunting = state.phase === 'HUNT';
+      chapter.hidden = !hunting || !inStory();
+      if (!chapter.hidden && chapter.dataset.night !== String(story.night)) {
+        chapter.dataset.night = story.night;
+        chapter.textContent = '第' + '一二三四五'[story.night] + '夜 · ' + nights[story.night].room;
+      }
+      if (!hunting) spiritMotion.hidden = thiefMotion.hidden = true;
+      guide.classList.toggle('hidden', !hunting);
       // 閃光燈冷卻條更新
       const cdLeft = Math.max(0, state.cooldownEnd - now);
       const cdPct = Math.min(100, 100 - (cdLeft / (config.flashCooldown * 1000)) * 100);
@@ -2625,11 +3130,17 @@
 
       if (state.appMode === 'SIM' || state.appMode === 'HOST') {
         updateGhostAI(now);
+        if (now < vanishUntil || thief.shakes) spiritMotion.hidden = true;
+        if (!thief.chasing) thiefMotion.hidden = true;
 
         // 柔和磁吸效應 + Lerp 平滑
         let dx = state.targetX, dy = state.targetY;
         state.magneticSnap = false;
-        if (state.phase === 'HUNT') {
+        if (state.phase === 'HUNT' && thief.shakes) {
+          const age = now - thief.caught;
+          dx = 0.5 + 0.13 * Math.sin(age / 540);
+          dy = 0.5 + 0.09 * Math.cos(age / 410);
+        } else if (state.phase === 'HUNT' && !splitScene() && now >= vanishUntil) {
           const dist = Math.hypot(state.targetX - state.ghostX, state.targetY - state.ghostY);
           if (dist < 0.13) {
             state.magneticSnap = true;
@@ -2642,11 +3153,13 @@
 
         drawMansion(canvas.width, canvas.height, now);
         if (state.phase === 'HUNT') {
-          drawViewfinder(canvas.width, canvas.height, now);
+          if (!thief.shakes) drawViewfinder(canvas.width, canvas.height, now);
+          drawThief(canvas.width, canvas.height, now);
           const dist = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
           const isDecoy = state.ghost.aiType === 'DECOY';
           let rawEmf = Math.max(0, Math.min(100, Math.round((1 - dist / 0.55) * 100)));
           if (isDecoy && rawEmf > 30) rawEmf = Math.min(100, Math.max(20, rawEmf + Math.round((Math.random() - 0.5) * 35)));
+          if (thief.shakes || now < vanishUntil || splitScene() || (story.night === 3 && !story.cleared)) rawEmf = 0;
           state.emf = rawEmf;
 
           updateEmfUI('vphone', rawEmf);
@@ -2686,7 +3199,7 @@
       if (now - state.lastEmit >= 33) {
         state.lastEmit = now;
         if (state.appMode === 'MOBILE') sendMobileAction(null);
-        if (state.appMode === 'HOST' && (state.phase === 'HUNT' || state.phase === 'DEVELOP')) {
+        if (state.appMode === 'HOST' && (state.phase === 'HUNT' || state.phase === 'DEVELOP' || reading())) {
           syncHostState();
         }
         if (!document.getElementById('admin-drawer').classList.contains('hidden')) {
@@ -2712,6 +3225,16 @@
       const ny = Math.max(0.05, Math.min(0.95, (clientY - rect.top) / rect.height));
       if (window.MotionBridge?.isPaused()) return;
       if (state.phase === 'HUNT') {
+        if (thief.shakes) {
+          if (thief.mouseX === null) thief.mouseX = clientX;
+          const delta = clientX - thief.mouseX;
+          if (Math.abs(delta) >= 40) {
+            const direction = Math.sign(delta);
+            if (direction !== thief.direction) shakeFree();
+            thief.direction = direction;
+            thief.mouseX = clientX;
+          }
+        }
         state.targetX = nx; state.targetY = ny;
         state.rawGamma = Math.round((nx - 0.5) * 72);
         state.rawBeta = Math.round(45 + (ny - 0.5) * 60);
@@ -2732,7 +3255,8 @@
     document.getElementById('develop-overlay').addEventListener('mousemove', e => handleMove(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()));
     document.getElementById('vphone-touchpad').addEventListener('mousemove', e => handleMove(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()));
     document.getElementById('vphone-touchpad').addEventListener('click', () => {
-      if (state.phase === 'HUNT') triggerShutter();
+      if (reading()) caseInput(false);
+      else if (state.phase === 'HUNT') triggerShutter();
       else if (state.phase === 'DEVELOP') triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
     });
 
@@ -2772,7 +3296,7 @@
       if (!gyroBound && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         requestSensors();
       }
-      if (mobilePhase === 'DEVELOP') {
+      if (mobilePhase === 'DEVELOP' || mobilePhase === 'CAUGHT') {
         sendMobileAction('SHAKE');
       } else {
         sendMobileAction('SHUTTER');
@@ -2781,16 +3305,23 @@
     });
 
     window.addEventListener('keydown', e => {
+      if (reading() && ['Space','Enter','ArrowLeft','ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) caseInput(e.code.startsWith('Arrow'));
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
-        if (state.phase === 'HUNT') triggerShutter();
+        if (state.phase === 'HUNT' && thief.shakes) {
+          if (!e.repeat) shakeFree();
+        } else if (state.phase === 'HUNT') triggerShutter();
         else if (state.phase === 'DEVELOP') triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
       }
     });
 
     // 啟動器按鈕
-    document.getElementById('btn-launch-sim-1p').onclick = () => { switchView('SIM'); startGame(false); };
-    document.getElementById('btn-launch-sim-2p').onclick = () => { switchView('SIM'); startGame(true); };
+    document.getElementById('btn-launch-sim-1p').onclick = () => { switchView('SIM'); selectMode(false); };
+    document.getElementById('btn-launch-sim-2p').onclick = () => { switchView('SIM'); selectMode(true); };
     document.getElementById('btn-launch-host').onclick = launchHostMode;
     document.getElementById('btn-launch-mobile').onclick = () => {
       const code = document.getElementById('input-room-code').value.trim();
@@ -2801,12 +3332,13 @@
 
     // 其他控制按鈕
     document.getElementById('btn-home').onclick = () => { clearInterval(gameTimer); state.phase = 'IDLE'; switchView('LAUNCHER'); };
-    document.getElementById('btn-host-start-now').onclick = () => startGame(state.coopMode);
-    document.getElementById('btn-restart').onclick = () => startGame(state.coopMode);
+    document.getElementById('btn-host-start-now').onclick = () => selectMode(state.coopMode);
+    document.getElementById('btn-restart').onclick = () => selectMode(state.coopMode);
     document.getElementById('btn-back-launcher').onclick = () => { clearInterval(gameTimer); switchView('LAUNCHER'); };
     document.getElementById('btn-download-souvenir').onclick = downloadSouvenirPolaroid;
     document.getElementById('btn-manual-shake').onclick = () => triggerShakeStep(Math.random() > 0.5 ? 1 : -1);
     document.getElementById('btn-vphone-calibrate').onclick = calibrateZero;
+    document.getElementById('case-toggle').onclick = () => sendMobileAction('SHAKE');
     document.getElementById('btn-mobile-calibrate').onclick = calibrateZero;
     document.getElementById('btn-mobile-invert').onclick = () => {
       state.invertX = !state.invertX;
@@ -2830,17 +3362,32 @@
       const modal = document.getElementById('gallery-modal');
       const grid = document.getElementById('gallery-grid');
       const countEl = document.getElementById('gallery-count');
-      if (countEl) countEl.textContent = String(GHOSTS.length);
+      const gallery = [...GHOSTS, {
+        id: 'thief', name: '奪鏡者', aiType: 'THIEF', aiLabel: '附身靈',
+        note: '遠離金眼幽靈。被附身時甩動三次才能奪回鏡頭。',
+        draw(c, w, h) { if (thiefImage.naturalWidth) c.drawImage(thiefImage, 0, 0, w, h); }
+      }];
+      if (countEl) countEl.textContent = String(gallery.length);
       grid.innerHTML = '';
-      GHOSTS.forEach((ghost) => {
+      gallery.forEach((ghost) => {
         const card = document.createElement('div');
         card.className = 'bg-stone-900/90 border border-stone-800 rounded-xl p-2.5 flex flex-col gap-2 hover:border-sky-500/60 transition';
-        const c = document.createElement('canvas');
-        c.width = 200;
-        c.height = 200;
-        c.className = 'w-full aspect-square rounded-lg bg-black border border-stone-800';
-        const gCtx = c.getContext('2d');
-        ghost.draw(gCtx, c.width, c.height);
+        const portrait = new Image();
+        portrait.alt = ghost.name;
+        portrait.className = 'w-full aspect-square rounded-lg bg-black border border-stone-800';
+        const showStill = () => {
+          const still = document.createElement('canvas');
+          still.width = still.height = 200;
+          still.className = portrait.className;
+          ghost.draw(still.getContext('2d'), 200, 200);
+          portrait.replaceWith(still);
+        };
+        card.appendChild(portrait);
+        if (reducedMotion.matches) showStill();
+        else {
+          portrait.onerror = showStill;
+          portrait.src = motionPath(ghost.id);
+        }
 
         const tagColor = ghost.aiType === 'DECOY'
           ? 'bg-red-950 text-red-300 border-red-800/60'
@@ -2858,7 +3405,6 @@
           </div>
           <p class="text-[11px] text-stone-400 leading-snug line-clamp-2">${ghost.note}</p>
         `;
-        card.appendChild(c);
         card.appendChild(meta);
         grid.appendChild(card);
       });
@@ -2867,6 +3413,7 @@
     document.getElementById('btn-gallery').onclick = openGhostGallery;
     document.getElementById('btn-close-gallery').onclick = () => {
       document.getElementById('gallery-modal').classList.add('hidden');
+      document.getElementById('gallery-grid').replaceChildren();
     };
 
     // 場控抽屜與分頁
@@ -2921,7 +3468,7 @@
         document.getElementById('btn-back-launcher').onclick = () => MotionBridge.exitToLobby();
         window.MotionBridge.init({
           onGameStart() {
-            startGame(bridgeRoleMap.size >= 2);
+            selectMode(bridgeRoleMap.size >= 2);
           },
           onPlayers(list) {
             bridgeRoleMap.clear();
@@ -2946,12 +3493,15 @@
             const role = bridgeRoleMap.get(msg.playerId);
             if (!role) return;
             if (MotionBridge.isPaused() || (state.coopMode && role === 'p1')) return;
+            if (reading() && ['TRIGGER_DOWN','SHAKE'].includes(msg.action)) {
+              return caseInput(msg.action === 'SHAKE');
+            }
             if (msg.action === 'HEARTBEAT') {
               remotePlayerTs[role] = Date.now();
               state.lastHeartbeat = remotePlayerTs[role];
             } else if (msg.action === 'TRIGGER_DOWN') {
               if (state.phase === 'RESULT') {
-                startGame(state.coopMode);
+                selectMode(state.coopMode);
               } else if (state.phase === 'HUNT') {
                 handleHostIncomingPacket({ type: 'action', role, action: 'SHUTTER', ts: Date.now() });
                 window.MotionBridge.vibrate(msg.playerId, [50]);
