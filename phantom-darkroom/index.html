@@ -729,6 +729,7 @@
 
       toggleMute() {
         this.muted = !this.muted;
+        if (this.muted) this.thunder?.stop();
         if (this.droneGain) {
           this.droneGain.gain.setTargetAtTime(this.muted ? 0 : 0.045, this.ctx.currentTime, 0.1);
         }
@@ -817,6 +818,28 @@
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
         osc.connect(g); g.connect(this.ctx.destination);
         osc.start(now); osc.stop(now + 0.4);
+      }
+
+      playThunder() {
+        if (this.muted || this.ctx?.state !== 'running') return;
+        const ac = this.ctx;
+        const start = ac.currentTime;
+        const noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const samples = noise.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        const rumble = ac.createBufferSource();
+        rumble.buffer = noise;
+        const filter = ac.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(270, start);
+        filter.frequency.exponentialRampToValueAtTime(80, start + 1.8);
+        const volume = ac.createGain();
+        volume.gain.setValueAtTime(0, start);
+        volume.gain.linearRampToValueAtTime(0.48, start + 0.12);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + 2);
+        rumble.connect(filter).connect(volume).connect(ac.destination);
+        rumble.start();
+        this.thunder = rumble;
       }
 
       playBossWhisper() {
@@ -1891,6 +1914,9 @@
       if (window.MotionBridge?.isPaused()) return;
       if (!embedded) await requestSensors();
       roundId++;
+      nextLightning = gameNow() + 3200;
+      lightningStart = -Infinity;
+      thunderAt = Infinity;
       bossStarted = false;
       state.coopMode = isCoop;
       state.phase = 'HUNT';
@@ -2362,6 +2388,52 @@
       }
     }
 
+    let nextLightning = Infinity;
+    let lightningStart = -Infinity;
+    let thunderAt = Infinity;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    // Flame centres in the original 1672 × 941 studio image.
+    const candles = [
+      [117, 680], [469, 499], [708, 369], [1051, 353],
+      [1266, 422], [1308, 437], [846, 59], [945, 62]
+    ];
+
+    function drawRoomLights(now) {
+      if (state.phase === 'HUNT' && now >= nextLightning) {
+        lightningStart = now;
+        nextLightning = now + 6500 + Math.random() * 6000;
+        thunderAt = now + 450 + Math.random() * 550;
+      }
+      if (now >= thunderAt) {
+        thunderAt = Infinity;
+        if (state.phase === 'HUNT') audio.playThunder();
+      }
+      ctx.globalCompositeOperation = 'screen';
+      const age = now - lightningStart;
+      if (age < 1400) {
+        const pulse = Math.min(1, age / 85) * Math.exp(-age / 350);
+        ctx.globalAlpha = pulse * (reducedMotion.matches ? 0.24 : 0.86);
+        const spill = ctx.createRadialGradient(280, 235, 40, 360, 325, 1070);
+        spill.addColorStop(0, '#c8edff');
+        spill.addColorStop(0.4, '#5682af');
+        spill.addColorStop(1, 'rgba(46,72,130,0)');
+        ctx.fillStyle = spill;
+        ctx.fillRect(0, 0, 1672, 941);
+      }
+
+      for (const [x, y] of candles) {
+        const flicker = Math.sin(now / 167 + x) + 0.5 * Math.sin(now / 79 + y);
+        ctx.globalAlpha = reducedMotion.matches ? 0.54 : 0.54 + flicker * 0.075;
+        const glow = ctx.createRadialGradient(x, y, 1, x, y, 64);
+        glow.addColorStop(0, '#ffe4a6');
+        glow.addColorStop(0.075, '#db7826');
+        glow.addColorStop(0.36, '#411d08');
+        glow.addColorStop(1, 'rgba(83,22,0,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - 64, y - 64, 128, 128);
+      }
+    }
+
     function drawMansion(w, h, now) {
       ctx.fillStyle = '#050507';
       ctx.fillRect(0, 0, w, h);
@@ -2371,8 +2443,21 @@
         const width = studio.naturalWidth * scale;
         const height = studio.naturalHeight * scale;
         ctx.drawImage(studio, (w - width) / 2, (h - height) / 2, width, height);
-        ctx.fillStyle = bossStarted ? 'rgba(42, 2, 16, .46)' : 'rgba(3, 10, 18, .32)';
+        const vx = w * state.viewX;
+        const vy = h * state.viewY;
+        const radius = Math.max(145, Math.min(w, h) * 0.34);
+        const shade = ctx.createRadialGradient(vx, vy, 0, vx, vy, radius);
+        shade.addColorStop(0, 'rgba(12, 13, 15, .26)');
+        shade.addColorStop(0.38, 'rgba(9, 12, 17, .43)');
+        shade.addColorStop(0.73, 'rgba(5, 9, 15, .69)');
+        shade.addColorStop(1, bossStarted ? 'rgba(18, 3, 10, .84)' : 'rgba(1, 5, 12, .79)');
+        ctx.fillStyle = state.phase === 'HUNT' ? shade : 'rgba(1, 5, 12, .79)';
         ctx.fillRect(0, 0, w, h);
+        ctx.save();
+        ctx.translate((w - width) / 2, (h - height) / 2);
+        ctx.scale(width / 1672, height / 941);
+        drawRoomLights(now);
+        ctx.restore();
       }
 
       // 微塵粒子
@@ -2417,7 +2502,7 @@
 
       // 主觀景窗手電筒光錐
       const light = ctx.createRadialGradient(vx, vy, 12, vx, vy, 150);
-      light.addColorStop(0, 'rgba(254, 243, 199, 0.19)');
+      light.addColorStop(0, 'rgba(254, 243, 199, 0.075)');
       light.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = light;
       ctx.beginPath(); ctx.arc(vx, vy, 150, 0, Math.PI * 2); ctx.fill();
