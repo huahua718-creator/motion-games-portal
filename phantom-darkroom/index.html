@@ -2199,7 +2199,7 @@
       const distance = Math.hypot(state.viewX-state.ghostX, state.viewY-state.ghostY);
       if (hunt.stage === 'storm') return;
       if (hunt.stage === 'shadow') {
-        hunt.focus = distance < .105 ? hunt.focus + elapsed : 0;
+        hunt.focus = now - hunt.since >= 1250 && distance < .105 ? hunt.focus + elapsed : 0;
         if (hunt.focus >= 260) {
           hunt.stage = 'turn';
           hunt.since = now;
@@ -2249,23 +2249,35 @@
     }
 
     const nights = [
-      { room: '相館大廳', id: 'bride', task: '追蹤新娘，按快門拍下她的眼睛。',
-        clue: '新娘的瞳孔裡有兩架相機。你按下快門之後，背後那架也響了。她在相紙上寫著：「去化妝間，看看鏡裡的人。」' },
-      { room: '新娘化妝間', id: 'peeper', task: '拍下鏡中人。試著先照住金色印記一秒。',
-        clue: '鏡裡，黑爵士正在替你拍照。相框背面刻著館員的規矩：「鐘先響，才信人聲。話先響，那是它在學我。」' },
+      { room: '相館大廳', id: 'bride', task: '拍下手捧白花的新娘。',
+        item: '褪色的捧花', at: [.164,.697], hint: '找一束白花，拍下它',
+        note: '緞帶裡縫著一張婚宴座次表。十二個名字，和信裡的肖像一一相合。新娘在自己名字旁寫下：「拍完合照，只有攝影師走出了大廳。」',
+        clue: '新娘的眼裡映著兩架相機。「我聽見兩聲快門。第二聲之後，我就困在相紙裡了。伴娘當時拿著手鏡，她一定看見了。」去化妝間找那面鏡子。' },
+      { room: '新娘化妝間', id: 'peeper', task: '拍下困在鏡中的伴娘。',
+        item: '伴娘的裂鏡', at: [.718,.516], hint: '找裂開的手鏡，停留一秒再拍',
+        note: '裂縫裡映出一道暗門。黑爵士躲在門後，用第二架相機拍下所有人。伴娘伸手去擋，手指卻只敲在鏡子的另一面。',
+        clue: '伴娘在鏡上呵出一行字：「他會學我們說話。琴師發現了，便和守夜人約好，先響鐘、再開口。」音樂室裡，兩個聲音同時喊你去取琴譜。' },
       { room: '古宅音樂室', id: 'musicbox', task: '辨認兩側的聲音順序，拍下先響鐘的琴師。',
-        clue: '琴譜裡夾著半張底片。金眼女子用手擋住黑爵士的鏡頭。那聲訕笑來自你背後。「快去暗房，他只差最後一張了。」' },
+        item: '寫到一半的婚禮曲', at: [.305,.69], hint: '尋找小提琴，拍下琴底的樂譜',
+        note: '最後一小節只寫了兩個記號：一枚鐘，一張嘴。琴師在下方註明：「聽清先後。若是先有人說話，千萬別替他拍照。」',
+        clue: '琴師攤開半張訂單。「黑爵士要收十三個人。十二位賓客，還差一名攝影師。」他指向通往暗房的樓梯。守夜人的銅鐘滾下去後，就再也沒響。' },
       { room: '地下暗房', id: 'bellkeeper', task: '先躲過奪鏡者或甩開她，再拍下守夜人。',
-        clue: '顯影液中浮出三道指印，指向一面鏡子。奪鏡者一直在阻止他拍你。「第一拍讓他現形，第二拍，記得拍倒影。」' },
+        item: '沒有聲音的銅鐘', at: [.627,.627], hint: '找出遺落的銅鐘，拍下它',
+        note: '鐘舌被一小卷底片纏死。對著燭光，你看見金眼女子一次次撲向鏡頭。每一格底片的背後，都站著同一個人。是你。',
+        clue: '守夜人說：「她奪走你的相機，是為了不讓他拍到第十三個人。」他把鏡子轉向黑爵士。「第一拍讓他現形，第二拍對準倒影，讓他自己補上空位。」' },
       { room: '鏡中相館', id: 'duke', task: '拍下黑爵士，再決定第十三張底片留給誰。' }
     ];
+    const evidence = new Image();
+    evidence.src = './evidence.webp';
+    const drift = new Image();
+    drift.src = './drift.webp';
     const rooms = new Image();
     rooms.src = './rooms.webp';
     const panel = document.getElementById('case-panel');
     const chapter = document.getElementById('chapter');
     const story = { night: -1, choice: 0 };
     const inStory = () => story.night >= 0;
-    const listening = () => story.night === 2;
+    const listening = () => !story.searching && story.night === 2;
     const splitScene = () => listening() || (story.night === 4 && state.ghostHp === 1);
     const reading = () => ['MENU', 'CLUE', 'ENDING'].includes(state.phase);
 
@@ -2314,6 +2326,7 @@
       clearInterval(gameTimer);
       roundId++;
       story.night = -1;
+      story.searching = false;
       state.coopMode = coop;
       bossStarted = false;
       for (const id of ['result-overlay','develop-overlay','host-lobby-overlay','hud-bar','coop-banner']) {
@@ -2325,7 +2338,11 @@
         [['五夜探索', () => startGame(state.coopMode, true)], ['限時挑戰 · ' + config.duration + ' 秒', () => startGame(state.coopMode)]]);
     }
 
-    function beginNight(index) {
+    function beginNight(index, owner = false) {
+      story.searching = index < 4 && !owner;
+      state.emf = 0;
+      lightningStart = -Infinity;
+      thunderAt = Infinity;
       story.night = index;
       story.focus = 0;
       story.cleared = false;
@@ -2339,11 +2356,12 @@
       state.cooldownEnd = state.lensFogUntil = 0;
       state.lastHeartbeat = Date.now();
       dismissThief(gameNow());
-      thief.next = index === 3 ? gameNow() + 900 : Infinity;
+      thief.next = index === 3 && owner ? gameNow() + 900 : Infinity;
       nextVoice = index === 2 ? Infinity : gameNow() + 5200;
       bossStarted = index === 4;
       spawnGhost(true);
       state.ghostHp = bossStarted ? 2 : 1;
+      if (story.searching) nextLightning = gameNow() + 2200;
       if (listening()) positionPair();
       if (bossStarted) audio.playBossWhisper();
       updateHud();
@@ -2427,6 +2445,7 @@
       document.getElementById('develop-overlay').classList.add('hidden');
       if (index < 4) {
         const extra = index === 1 && story.postmark ? '\n隱藏印記：明天的郵戳下，有你的指紋。' : '';
+        photo.find = story.find;
         photo.clue = nights[index].clue + extra;
         casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  相紙背面', nights[index].room, photo.clue,
           [['下一夜 · ' + nights[index+1].room, () => beginNight(index + 1)]], photo.imgUrl);
@@ -2454,7 +2473,7 @@
       dismissThief(gameNow());
       document.getElementById('develop-overlay').classList.add('hidden');
       casePage('CLUE', '午夜已過  ／  底片未曝光', nights[story.night].room,
-        '鐘聲停止，照片上的人又回到了原位。已找到的線索仍在相簿中。', [['重試本夜', () => beginNight(story.night)], ['回到選單', () => selectMode()]]);
+        '鐘聲停止，照片上的人又回到了原位。已拍下的失物會保留。', [['重試本段', () => beginNight(story.night, !story.searching)], ['回到選單', () => selectMode()]]);
     }
 
     function playBell() {
@@ -2530,6 +2549,7 @@
       if (!embedded) await requestSensors();
       if (roundId !== requestRound || state.phase !== 'STARTING') return;
       story.night = -1;
+      story.searching = false;
       story.postmark = false;
       story.ending = '';
       roundId++;
@@ -2629,6 +2649,51 @@
       document.getElementById('hud-combo').textContent = `x${state.combo.toFixed(1)}`;
     }
 
+    // Match the room's cover crop, keeping each item within reach on narrow screens.
+    function itemView(u = state.viewX, v = state.viewY) {
+      const { width:w, height:h } = canvas;
+      const [ax, ay] = nights[story.night].at;
+      const scale = Math.max(w/1672, h/941);
+      const size = Math.min(w,h) * .135;
+      const x = Math.max(.13*w, Math.min(.87*w, w/2 + (ax-.5)*1672*scale));
+      const y = Math.max(.24*h, Math.min(.76*h, h/2 + (ay-.5)*941*scale));
+      const distance = Math.hypot(u*w-x, v*h-y)/size;
+      return { x, y, size, near: ease(unit(1-distance/1.45)), framed: distance < .66 };
+    }
+
+    function drawEvidence(now) {
+      const { x,y,size,near } = itemView();
+      const pulse = reducedMotion.matches ? 1 : .88 + .12*Math.sin(now/340);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      if (near > 0) {
+        const halo = ctx.createRadialGradient(x,y,0,x,y,size*.8);
+        halo.addColorStop(0,'#ffc975');
+        halo.addColorStop(1,'rgba(222,155,61,0)');
+        ctx.globalAlpha = near * pulse * .19;
+        ctx.fillStyle = halo;
+        ctx.fillRect(x-size,y-size,size*2,size*2);
+      }
+      const flash = unit(1-(now-lightningStart)/680);
+      drawPose(evidence,2,2,story.night%2,Math.floor(story.night/2),x,y,size,
+        .13 + .4*near*pulse + flash*(reducedMotion.matches ? .1 : .33));
+      ctx.restore();
+    }
+
+    function photographEvidence() {
+      const index = story.night;
+      const night = nights[index];
+      if (!itemView().framed) return showToast('慢慢掃過房間，將微亮的物件移入框心');
+      audio.playShutter();
+      story.find = { title: night.item, text: night.note };
+      const photo = document.createElement('canvas');
+      photo.width = photo.height = 384;
+      photo.getContext('2d').drawImage(evidence,index%2*384,Math.floor(index/2)*384,384,384,0,0,384,384);
+      story.find.src = photo.toDataURL();
+      casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  失物照片', night.item, night.note,
+        [['追查主人 · ' + state.ghost.name, () => beginNight(index,true)]], story.find.src);
+    }
+
     function triggerShutter() {
       if (state.phase !== 'HUNT' || window.MotionBridge?.isPaused() || thief.shakes || gameNow() < vanishUntil) return;
       const now = gameNow();
@@ -2637,6 +2702,7 @@
         return;
       }
 
+      if (story.searching) return photographEvidence();
       if (story.night === 3 && !story.cleared) return showToast('先避開金眼幽靈，守夜人才會現身。');
       if (!splitScene() && hunt.stage !== 'roam') {
         return showToast(hunt.stage === 'storm' ? '等待雷聲，尋找背影' : '穩住取景框，等幽靈轉身');
@@ -2839,6 +2905,16 @@
               <div class="text-[10px] font-mono-tech text-emerald-800">+${p.score}</div>
             </div>
           </div>`;
+        if (p.find) {
+          const item = document.createElement('img');
+          item.src = p.find.src;
+          item.alt = p.find.title;
+          item.className = 'w-16 mt-3';
+          const caption = document.createElement('p');
+          caption.className = 'w-36 text-xs text-stone-300 mt-2 leading-relaxed';
+          caption.textContent = p.find.title + '｜' + p.find.text;
+          card.append(item,caption);
+        }
         if (p.clue) {
           const note = document.createElement('p');
           note.className = 'w-36 text-xs text-amber-100 mt-3 leading-relaxed';
@@ -3100,7 +3176,7 @@
         thunderAt = Infinity;
         if (state.phase === 'HUNT' && !listening()) {
           audio.playThunder();
-          if (hunt.stage === 'storm' && !(story.night === 3 && !story.cleared)) {
+          if (!story.searching && hunt.stage === 'storm' && !(story.night === 3 && !story.cleared)) {
             if (Math.hypot(state.viewX-state.ghostX, state.viewY-state.ghostY) < .25) {
               hideGhost(now);
               nextLightning = now + 6500 + Math.random()*6000;
@@ -3114,7 +3190,9 @@
       const age = now - lightningStart;
       if (age < 1400) {
         const pulse = Math.min(1, age / 85) * Math.exp(-age / 350);
-        ctx.globalAlpha = pulse * (reducedMotion.matches ? 0.24 : 0.86);
+        ctx.globalAlpha = pulse * (reducedMotion.matches ? .23 : .91);
+        paintRoom(ctx,0,0,1672,941);
+        ctx.globalAlpha *= .61;
         const spill = ctx.createRadialGradient(280, 235, 40, 360, 325, 1070);
         spill.addColorStop(0, '#c8edff');
         spill.addColorStop(0.4, '#5682af');
@@ -3129,17 +3207,62 @@
         [[773,386],[811,376]],
         [[63,256],[130,225],[886,175],[1104,342],[1380,429]]
       ];
-      for (const [x, y] of (flames[story.night - 1] || candles)) {
-        const flicker = Math.sin(now / 167 + x) + 0.5 * Math.sin(now / 79 + y);
-        ctx.globalAlpha = reducedMotion.matches ? 0.54 : 0.54 + flicker * 0.075;
-        const glow = ctx.createRadialGradient(x, y, 1, x, y, 64);
-        glow.addColorStop(0, '#ffe4a6');
-        glow.addColorStop(0.075, '#db7826');
-        glow.addColorStop(0.36, '#411d08');
-        glow.addColorStop(1, 'rgba(83,22,0,0)');
+      const lights = flames[story.night - 1] || candles;
+      for (const [x,y] of lights) {
+        const wave = reducedMotion.matches ? 0 :
+          .52*Math.sin(now/167+x) + .27*Math.sin(now/71+y) + .21*Math.sin(now/39+x*y);
+        const patch = candlePatch(x,y);
+        const r = patch.width/2;
+        ctx.globalAlpha = .48 + .13*wave;
+        ctx.drawImage(patch,x-r,y-r);
+        const glow = ctx.createRadialGradient(x,y,1,x,y,85 + wave*10);
+        glow.addColorStop(0,'#ffefaf');
+        glow.addColorStop(.09,'#f68a25');
+        glow.addColorStop(.38,'#592004');
+        glow.addColorStop(1,'rgba(90,26,0,0)');
+        ctx.globalAlpha = .6 + wave*.13;
         ctx.fillStyle = glow;
-        ctx.fillRect(x - 64, y - 64, 128, 128);
+        ctx.fillRect(x-96,y-96,192,192);
+        const tip = y-12-wave*4;
+        ctx.globalAlpha = .95;
+        ctx.fillStyle = '#fff1bb';
+        ctx.beginPath();
+        ctx.moveTo(x,y+3);
+        ctx.bezierCurveTo(x-6,y,x+wave*3,tip+6,x+wave*5,tip);
+        ctx.quadraticCurveTo(x+6,y,x,y+3);
+        ctx.fill();
       }
+    }
+
+    function paintRoom(c, x,y,w,h) {
+      if (story.night > 0 && rooms.naturalWidth) {
+        const cell = story.night - 1;
+        c.drawImage(rooms, cell%2*836+2, Math.floor(cell/2)*470+2,832,466,x,y,w,h);
+      } else c.drawImage(studio,x,y,w,h);
+    }
+
+    // Cache softly masked fragments of the actual furnishings around each wick.
+    const candlePatches = new Map();
+    function candlePatch(x,y) {
+      const key = [story.night,rooms.naturalWidth,x,y].join('/');
+      if (candlePatches.has(key)) return candlePatches.get(key);
+      const patch = document.createElement('canvas');
+      const r = 165 + x%67;
+      patch.width = patch.height = 2*r;
+      const c = patch.getContext('2d');
+      paintRoom(c,r-x,r-y,1672,941);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = '#ffa459';
+      c.fillRect(0,0,r*2,r*2);
+      c.globalCompositeOperation = 'destination-in';
+      const mask = c.createRadialGradient(r,r,0,r,r,r);
+      mask.addColorStop(0,'black');
+      mask.addColorStop(.46,'rgba(0,0,0,.49)');
+      mask.addColorStop(1,'transparent');
+      c.fillStyle = mask;
+      c.fillRect(0,0,r*2,r*2);
+      candlePatches.set(key,patch);
+      return patch;
     }
 
     function drawMansion(w, h, now) {
@@ -3150,19 +3273,15 @@
         const scale = Math.max(w / studio.naturalWidth, h / studio.naturalHeight);
         const width = studio.naturalWidth * scale;
         const height = studio.naturalHeight * scale;
-        if (story.night > 0 && rooms.naturalWidth) {
-          const cell = story.night - 1;
-          ctx.drawImage(rooms, cell % 2 * 836 + 2, Math.floor(cell / 2) * 470 + 2, 832, 466,
-            (w - width) / 2, (h - height) / 2, width, height);
-        } else ctx.drawImage(studio, (w - width) / 2, (h - height) / 2, width, height);
+        paintRoom(ctx,(w-width)/2,(h-height)/2,width,height);
         const vx = w * state.viewX;
         const vy = h * state.viewY;
         const radius = Math.max(145, Math.min(w, h) * 0.34);
         const shade = ctx.createRadialGradient(vx, vy, 0, vx, vy, radius);
-        shade.addColorStop(0, 'rgba(12, 13, 15, .26)');
-        shade.addColorStop(0.38, 'rgba(9, 12, 17, .43)');
-        shade.addColorStop(0.73, 'rgba(5, 9, 15, .69)');
-        shade.addColorStop(1, bossStarted ? 'rgba(18, 3, 10, .84)' : 'rgba(1, 5, 12, .79)');
+        shade.addColorStop(0, 'rgba(6, 8, 10, .70)');
+        shade.addColorStop(0.38, 'rgba(4, 7, 11, .78)');
+        shade.addColorStop(0.73, 'rgba(2, 5, 9, .87)');
+        shade.addColorStop(1, bossStarted ? 'rgba(10, 2, 6, .93)' : 'rgba(1, 3, 7, .925)');
         ctx.fillStyle = state.phase === 'HUNT' ? shade : 'rgba(1, 5, 12, .79)';
         ctx.fillRect(0, 0, w, h);
         ctx.save();
@@ -3189,18 +3308,10 @@
       const gy = state.ghostY * h;
 
       const distance = Math.hypot(state.viewX - state.ghostX, state.viewY - state.ghostY);
-      if (story.night === 1 && !story.postmark) {
-        ctx.strokeStyle = '#ffda84';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(w * .72, h * .42, 24, 0, 2 * Math.PI);
-        ctx.stroke();
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.arc(w * .72, h * .42, 30, -Math.PI/2, -Math.PI/2 + story.focus * Math.PI/500);
-        ctx.stroke();
-      }
-      if (now < vanishUntil) {
+      if (story.searching) {
+        spiritMotion.hidden = true;
+        drawEvidence(now);
+      } else if (now < vanishUntil) {
         spiritMotion.hidden = true;
       } else if (splitScene()) {
         spiritMotion.hidden = true;
@@ -3211,17 +3322,31 @@
         spiritMotion.hidden = true;
         if (hunt.stage !== 'storm') {
           const turn = hunt.stage === 'turn' ? unit((now - hunt.since)/850) : 0;
-          const alpha = turn ? .38 + .62*turn : .15 + .22*Math.exp(-(now-hunt.since)/980) + .13*unit(1-distance/.25);
+          const shadow = .17 + .18*unit(1-distance/.25);
+          const alpha = hunt.stage === 'turn' ? shadow + (1-shadow)*ease(turn)
+            : shadow * ease(unit((now-hunt.since)/1500));
           drawPose(turns,6,3,Math.min(5,Math.floor(turn*6)), turnRows[state.ghost.id], gx,gy,h*.48,alpha);
         }
       } else {
         const proximity = unit(1 - distance / .37);
         const size = h * (bossStarted ? .55 : .48);
         const opacity = state.uvFrozen ? .95 : .075 + .9*proximity;
-        if (!placeMotion(spiritMotion, gx-size/4, gy-size/2, size/2, opacity) && state.ghost.sprite) {
+        const path = hunt.route;
+        const blend = path && drift.naturalWidth
+          ? ease(unit(Math.min(path.age,path.duration-path.age)/180)) : 0;
+        if (blend) {
+          const i = GHOSTS.indexOf(state.ghost);
+          const t = path.age/path.duration;
+          const reverse = path.feint && t > .5;
+          const left = (path.endX < path.x) !== reverse;
+          const fade = path.feint ? .36+.64*unit(Math.abs(t-.5)*12) : 1;
+          drawPose(drift,6,2,i%6,Math.floor(i/6),gx,gy,size,opacity*blend*fade,left);
+        }
+        if (blend === 1) spiritMotion.hidden = true;
+        else if (!placeMotion(spiritMotion, gx-size/4, gy-size/2, size/2, opacity*(1-blend)) && state.ghost.sprite) {
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = opacity;
+          ctx.globalAlpha = opacity*(1-blend);
           ctx.drawImage(state.ghost.sprite, gx-size/4, gy-size/2, size/2, size);
           ctx.restore();
         }
@@ -3243,7 +3368,7 @@
 
       // 主觀景窗手電筒光錐
       const light = ctx.createRadialGradient(vx, vy, 12, vx, vy, 150);
-      light.addColorStop(0, 'rgba(254, 243, 199, 0.075)');
+      light.addColorStop(0, 'rgba(254, 243, 199, 0.025)');
       light.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = light;
       ctx.beginPath(); ctx.arc(vx, vy, 150, 0, Math.PI * 2); ctx.fill();
@@ -3291,17 +3416,19 @@
 
       const elapsed = Math.min(100, now - lastHuntFrame);
       lastHuntFrame = now;
+      if (story.searching) {
+        if (story.night === 1 && !story.postmark) {
+          const lit = state.coopMode && state.appMode !== 'SIM' && itemView(state.uvX,state.uvY).framed;
+          story.focus = itemView().framed || lit ? story.focus + elapsed : 0;
+          if (story.focus >= 1000) {
+            story.postmark = true;
+            showToast('發現隱藏郵戳 · 上面有你的指紋');
+          }
+        }
+        return;
+      }
       updateThief(now);
       if (splitScene() || thief.shakes) return;
-      if (story.night === 1 && !story.postmark) {
-        const aiming = Math.hypot(state.viewX - .72, state.viewY - .42) < .095;
-        const lit = state.coopMode && state.appMode !== 'SIM' && Math.hypot(state.uvX - .72, state.uvY - .42) < .095;
-        story.focus = aiming || lit ? story.focus + elapsed : 0;
-        if (story.focus >= 1000) {
-          story.postmark = true;
-          showToast('發現隱藏郵戳 · 上面有你的指紋');
-        }
-      }
       if (now < vanishUntil || (story.night === 3 && !story.cleared)) return;
       if (vanishUntil > 0) {
         vanishUntil = 0;
@@ -3347,7 +3474,11 @@
         if (hunt.stage === 'storm') hint = '等雷聲落下，留意暗處';
         if (hunt.stage === 'shadow') hint = '找到背影，穩住鏡頭讓它轉身';
         if (hunt.stage === 'turn') hint = '它在回頭……';
-        if (story.night === 1 && !story.postmark) hint += ' · 照住金環一秒可解開印記';
+      }
+      if (story.searching) {
+        hint = nights[story.night].hint + ' · 靠近時會微亮';
+        if (itemView().framed) hint = story.night === 1 && !story.postmark
+          ? '穩住鏡頭一秒，辨認郵戳……' : '失物已入鏡 · 按快門拍照';
       }
       if (guide.textContent !== hint) guide.textContent = hint;
     }
@@ -3359,9 +3490,10 @@
       const now = gameNow();
       const hunting = state.phase === 'HUNT';
       chapter.hidden = !hunting || !inStory();
-      if (!chapter.hidden && chapter.dataset.night !== String(story.night)) {
-        chapter.dataset.night = story.night;
-        chapter.textContent = '第' + '一二三四五'[story.night] + '夜 · ' + nights[story.night].room;
+      if (!chapter.hidden && chapter.dataset.night !== story.night + ':' + story.searching) {
+        chapter.dataset.night = story.night + ':' + story.searching;
+        chapter.textContent = '第' + '一二三四五'[story.night] + '夜 · ' + nights[story.night].room +
+          (story.night === 4 ? '' : story.searching ? ' · 尋物' : ' · 追查主人');
       }
       if (!hunting) spiritMotion.hidden = thiefMotion.hidden = true;
       guide.classList.toggle('hidden', !hunting);
@@ -3383,7 +3515,7 @@
         if (state.phase === 'HUNT' && thief.shakes) {
           dx = state.viewX;
           dy = state.viewY;
-        } else if (state.phase === 'HUNT' && !splitScene() && hunt.stage === 'roam' && now >= vanishUntil) {
+        } else if (state.phase === 'HUNT' && !story.searching && !splitScene() && hunt.stage === 'roam' && now >= vanishUntil) {
           const dist = Math.hypot(state.targetX - state.ghostX, state.targetY - state.ghostY);
           if (dist < 0.13) {
             state.magneticSnap = true;
@@ -3404,7 +3536,7 @@
           let rawEmf = Math.max(0, Math.min(100, Math.round((1 - dist / 0.55) * 100)));
           if (isDecoy && rawEmf > 30) rawEmf = Math.min(100, Math.max(20, rawEmf + Math.round((Math.random() - 0.5) * 35)));
           if (hunt.stage === 'shadow') rawEmf = Math.round(rawEmf * .58);
-          if (hunt.stage === 'storm' || thief.shakes || now < vanishUntil || splitScene() || (story.night === 3 && !story.cleared)) rawEmf = 0;
+          if (story.searching || hunt.stage === 'storm' || thief.shakes || now < vanishUntil || splitScene() || (story.night === 3 && !story.cleared)) rawEmf = 0;
           state.emf = rawEmf;
 
           updateEmfUI('vphone', rawEmf);
