@@ -787,6 +787,16 @@
     // =========================================================================
     let scene, camera, renderer, hemiLight, sunLight;
     let world; // CANNON.World
+    // Citizens share a separate depth buffer pass so even a low orbit cannot hide them.
+    const rescueScene = new THREE.Scene();
+    rescueScene.add(new THREE.HemisphereLight(0xfff9eb, 0xb6d4f4, 1.15));
+    const rescueLight = new THREE.DirectionalLight(0xfff2ce, 1.1);
+    rescueLight.position.set(4, 8, 5);
+    rescueScene.add(rescueLight);
+    const handScene = rescueScene.clone();
+    const citizens = new THREE.Group();
+    rescueScene.add(citizens);
+
     let islandGroup, safeZoneRing, safeZoneBeacon;
     let rainSystem;
 
@@ -1014,7 +1024,14 @@
 
     function buildCityBuildings() {
       // Clear existing buildings if resetting
-      for (const b of buildings) scene.remove(b.group);
+      for (const b of buildings) {
+        scene.remove(b.group);
+        b.group.children.forEach(part => {
+          part.dispose?.();
+          part.geometry.dispose();
+          part.material.dispose();
+        });
+      }
       buildings = [];
 
       const specs = [
@@ -1028,11 +1045,12 @@
         { x: -7.8, z: -0.9, w: 1.9, h: 2.9, d: 1.9, color: 0xf97316, roof: 0xfdba74 }
       ];
 
-      const winMat = new THREE.MeshStandardMaterial({
-        color: 0xfef08a,
-        emissive: 0xfacc15,
-        emissiveIntensity: 0.45,
-        roughness: 0.2
+      const trim = new THREE.MeshStandardMaterial({ color: 0xfff1cf, roughness: 0.6 });
+      const glass = new THREE.MeshStandardMaterial({
+        color: 0x154466, emissive: 0x0b314f, roughness: 0.24
+      });
+      const lit = new THREE.MeshStandardMaterial({
+        color: 0xffedb2, emissive: 0xffbc55, emissiveIntensity: 0.55
       });
 
       for (const s of specs) {
@@ -1053,18 +1071,33 @@
         roof.castShadow = true;
         g.add(roof);
 
-        // Cute Miniature Window Strips on Front & Sides
-        const rows = Math.max(2, Math.floor(s.h / 1.05));
-        for (let r = 0; r < rows; r++) {
-          const wy = 0.75 + r * 0.95;
-          if (wy < s.h - 0.35) {
-            const wf = new THREE.Mesh(new THREE.BoxGeometry(s.w * 0.7, 0.32, s.d + 0.06), winMat);
-            wf.position.y = wy;
-            g.add(wf);
-            const ws = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.06, 0.32, s.d * 0.7), winMat);
-            ws.position.y = wy;
-            g.add(ws);
+        // Batch each tower's trim, recessed window frames and lit panes by finish.
+        const batches = new Map([[trim, []], [glass, []], [lit, []]]);
+        function panel(material, x, y, z, width, height, depth) {
+          const matrix = new THREE.Matrix4().makeScale(width, height, depth);
+          batches.get(material).push(matrix.setPosition(x, y, z));
+        }
+        panel(trim, 0, 0.12, 0, s.w + 0.15, 0.24, s.d + 0.15);
+        panel(trim, 0, s.h - 0.05, 0, s.w + 0.1, 0.11, s.d + 0.1);
+        panel(trim, -0.18, s.h + 0.4, -0.15, s.w * 0.52, 0.3, s.d * 0.46);
+        panel(glass, -0.18, s.h + 0.56, -0.15, s.w * 0.42, 0.04, s.d * 0.36);
+        const rows = Math.floor(s.h / 0.92);
+        for (let row = 0; row < rows; row++) {
+          const y = 0.62 + row * (s.h - 0.42) / rows;
+          for (let col = -1; col <= 1; col++) {
+            const pane = (row * 3 + col + buildings.length) % 4 === 0 ? lit : glass;
+            const x = col * s.w * 0.28;
+            const z = col * s.d * 0.28;
+            panel(trim, x, y, 0, 0.45, 0.54, s.d + 0.04);
+            panel(pane, x, y, 0, 0.35, 0.43, s.d + 0.07);
+            panel(trim, 0, y, z, s.w + 0.04, 0.54, 0.45);
+            panel(pane, 0, y, z, s.w + 0.07, 0.43, 0.35);
           }
+        }
+        for (const [material, matrices] of batches) {
+          const parts = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, matrices.length);
+          matrices.forEach((matrix, index) => parts.setMatrixAt(index, matrix));
+          g.add(parts);
         }
 
         scene.add(g);
@@ -1294,27 +1327,32 @@
         }
 
         // 21 Bone Cylinders connecting the 21 landmarks
-        const unitCyl = new THREE.CylinderGeometry(0.085, 0.085, 1, 8);
+        const unitCyl = new THREE.CylinderGeometry(0.085, 0.115, 1, 16);
         for (let i = 0; i < HAND_CONNECTIONS.length; i++) {
           const b = new THREE.Mesh(unitCyl, this.boneMat);
           this.group.add(b);
           this.boneMeshes.push(b);
         }
 
-        // Ethereal Translucent Palm Core & Halo Ring
+        // Triangulated palm follows the wrist, thumb and knuckles in either control mode.
+        const palm = new THREE.BufferGeometry();
+        palm.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
+        palm.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]);
+        this.palm = new THREE.Mesh(palm, new THREE.MeshBasicMaterial({
+          color: primaryColorHex, opacity: 0.52, transparent: true,
+          depthWrite: false, side: THREE.DoubleSide
+        }));
+        this.palm.frustumCulled = false;
+        this.group.add(this.palm);
+
         this.palmCore = new THREE.Mesh(
-          new THREE.IcosahedronGeometry(0.42, 1),
-          new THREE.MeshBasicMaterial({
-            color: primaryColorHex,
-            transparent: true,
-            opacity: 0.24,
-            wireframe: true
-          })
+          new THREE.OctahedronGeometry(0.23),
+          new THREE.MeshStandardMaterial({ color: 0xfff6cf, emissive: 0xffb347, emissiveIntensity: 0.6 })
         );
         this.group.add(this.palmCore);
 
         this.auraRing = new THREE.Mesh(
-          new THREE.RingGeometry(0.85, 1.05, 28),
+          new THREE.RingGeometry(0.94, 1.01, 64),
           new THREE.MeshBasicMaterial({
             color: primaryColorHex,
             transparent: true,
@@ -1338,7 +1376,7 @@
         this.groundRing.rotation.x = -Math.PI / 2;
         this.groundRing.position.y = 0.08;
         scene.add(this.groundRing);
-        scene.add(this.group);
+        handScene.add(this.group);
       }
 
       // Map normalized 0..1 screen coords onto our 3D city gameplay volume
@@ -1422,6 +1460,14 @@
           }
         }
 
+        const surface = this.palm.geometry.attributes.position;
+        [0, 1, 5, 9, 13, 17].forEach((joint, index) => {
+          const point = this.jointMeshes[joint].position;
+          surface.setXYZ(index, point.x, point.y, point.z);
+        });
+        surface.needsUpdate = true;
+        this.palm.material.color.setHex(tint);
+        this.palmCore.position.lerpVectors(this.jointMeshes[0].position, this.jointMeshes[9].position, 0.58);
         this.palmCore.rotation.y += dt * 1.8;
         this.palmCore.rotation.x += dt * 1.1;
         this.auraRing.rotation.z += dt * 2.2;
@@ -1539,25 +1585,34 @@
         g.add(legL, legR);
         g.userData.legs = [legL, legR];
       } else if (type === 'citizen') {
-        // Golden Panicking Miniature Citizen
-        const head = new THREE.Mesh(
-          new THREE.SphereGeometry(0.36, 12, 12),
-          new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xeab308, emissiveIntensity: 0.35 })
-        );
-        head.position.y = 0.65;
-        const torso = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.35, 0.75, 10),
-          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.3 })
-        );
-        torso.position.y = 0.05;
-        torso.castShadow = true;
-        const armMat = new THREE.MeshStandardMaterial({ color: 0xfde047 });
-        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.55, 6), armMat);
-        armL.position.set(-0.42, 0.3, 0); armL.rotation.z = 0.8;
-        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.55, 6), armMat);
-        armR.position.set(0.42, 0.3, 0); armR.rotation.z = -0.8;
-        g.add(head, torso, armL, armR);
-        g.userData.arms = [armL, armR];
+        // A small helmeted figure with a reflective vest and visible waving limbs.
+        const gold = new THREE.MeshStandardMaterial({ color: 0xffb000, emissive: 0x492000 });
+        const navy = new THREE.MeshStandardMaterial({ color: 0x11243e });
+        const ivory = new THREE.MeshStandardMaterial({ color: 0xfff4ca });
+        const teal = new THREE.MeshStandardMaterial({ color: 0x008d84 });
+        const round = new THREE.SphereGeometry(1, 16, 12);
+        function part(material, x, y, z, width, height, depth) {
+          const mesh = new THREE.Mesh(round, material);
+          mesh.position.set(x, y, z);
+          mesh.scale.set(width, height, depth);
+          g.add(mesh);
+          return mesh;
+        }
+        part(teal, 0, 0.03, 0, 0.34, 0.45, 0.26);
+        part(ivory, 0, -0.08, 0, 0.35, 0.08, 0.27);
+        part(gold, 0, 0.67, 0, 0.47, 0.47, 0.43);
+        part(navy, 0, 0.63, 0.2, 0.41, 0.31, 0.29);
+        part(gold, 0, 0.88, 0, 0.53, 0.08, 0.51);
+        part(ivory, 0, 1.04, 0, 0.075, 0.12, 0.29);
+        g.userData.arms = [];
+        g.userData.legs = [];
+        for (const side of [-1, 1]) {
+          part(ivory, side * 0.14, 0.65, 0.47, 0.047, 0.084, 0.03);
+          const arm = part(gold, side * 0.42, 0.32, 0, 0.12, 0.34, 0.13);
+          const leg = part(navy, side * 0.17, -0.46, 0.04, 0.14, 0.28, 0.17);
+          g.userData.arms.push(arm);
+          g.userData.legs.push(leg);
+        }
       }
       return g;
     }
@@ -1680,7 +1735,7 @@
         : new THREE.Vector3(-5 + Math.random() * 7.5, 0.75, -4 + Math.random() * 8);
       const mesh = createEntityMesh('citizen');
       mesh.position.copy(startPos);
-      scene.add(mesh);
+      citizens.add(mesh);
 
       entities.push({
         type: 'citizen',
@@ -1705,7 +1760,11 @@
         e.grabbedBy.grabbedEntity = null;
         e.grabbedBy = null;
       }
-      scene.remove(e.mesh);
+      e.mesh.parent?.remove(e.mesh);
+      if (e.type === 'citizen') {
+        e.mesh.children[0].geometry.dispose();
+        new Set(e.mesh.children.map(part => part.material)).forEach(material => material.dispose());
+      }
       if (e.body) world.remove(e.body);
       entities.splice(index, 1);
     }
@@ -3655,23 +3714,40 @@
         const scr = projectToScreen(e.pos.clone().add(new THREE.Vector3(0, 1.4, 0)));
         if (!scr.visible) continue;
 
-        const isLocked = hands.some(h => h.active && h.lockedTarget === e);
-        if (isLocked) {
-          const cScr = projectToScreen(e.pos);
+        if (e.type === 'citizen') {
+          const center = projectToScreen(e.mesh.position);
+          const top = projectToScreen(e.mesh.position.clone().addScaledVector(camera.up.clone().applyQuaternion(camera.quaternion), 1.3));
+          const radius = Math.max(12, center.y - top.y);
+          const locked = hands.some(h => h.active && h.lockedTarget === e);
+          const ready = e.grabbedBy && isInSafeZone(e.grabbedBy.pos);
+          const color = ready || locked ? '#6effbb' : '#ffda55';
           octx.save();
-          octx.strokeStyle = '#34d399';
-          octx.lineWidth = 3;
-          octx.setLineDash([7, 5]);
+          octx.translate(center.x, center.y);
+          octx.lineWidth = 2;
+          octx.shadowBlur = 4;
+          octx.shadowColor = '#102642';
+          octx.strokeStyle = color;
           octx.beginPath();
-          octx.arc(cScr.x, cScr.y, 44 + Math.sin(game.elapsed * 12) * 3, 0, Math.PI * 2);
+          octx.arc(0, 0, radius, 0, Math.PI * 2);
           octx.stroke();
+          octx.font = 'bold 13px system-ui';
+          const label = ready ? '放手' : e.grabbedBy ? '送往綠圈' : locked ? '可抓取' : 'SOS';
+          const width = octx.measureText(label).width + 16;
+          octx.fillStyle = color;
+          octx.beginPath();
+          octx.roundRect(-width / 2, -radius - 24, width, 21, 9);
+          octx.fill();
+          octx.shadowBlur = 0;
+          octx.fillStyle = '#102642';
+          octx.textAlign = 'center';
+          octx.fillText(label, 0, -radius - 9);
           octx.restore();
+          continue;
         }
-
         octx.save();
         octx.font = '18px sans-serif';
         octx.textAlign = 'center';
-        const badge = e.type === 'citizen' ? (e.grabbedBy ? '✊' : '🆘') : e.action === 'pinch' ? '🤏' : e.action === 'swipe' ? '💨' : '🖐️';
+        const badge = e.action === 'pinch' ? '🤏' : e.action === 'swipe' ? '💨' : '🖐️';
         octx.fillText(badge, scr.x, scr.y);
         octx.restore();
       }
@@ -3762,6 +3838,18 @@
       // 3. Render 3D WebGL + 2D Crisp Overlay
       if (renderer && scene && camera) {
         renderer.render(scene, camera);
+        // Keep hand feedback above the skyline, and the rescue target above the hand.
+        renderer.autoClear = false;
+        if (hands.some(hand => hand.active)) {
+          renderer.clearDepth();
+          renderer.render(handScene, camera);
+        }
+        if (citizens.children.length) {
+          for (const citizen of citizens.children) citizen.quaternion.copy(camera.quaternion);
+          renderer.clearDepth();
+          renderer.render(rescueScene, camera);
+        }
+        renderer.autoClear = true;
       }
       renderOverlay2D();
 
