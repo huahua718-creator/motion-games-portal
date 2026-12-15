@@ -8,8 +8,8 @@ function startSkyDuel({
   rings,
   targets,
   obstacles,
-  clouds,
-  oceanGridPlanes,
+  advanceCoast,
+  flightAudio,
   feedback,
   leave,
   embedded,
@@ -104,6 +104,7 @@ function startSkyDuel({
   let phase, remaining, countdown, previous;
   const now = () => (embedded ? MotionBridge.now() : performance.now());
   function reset() {
+    flightAudio.pause(true);
     phase = 'waiting';
     remaining = 90;
     countdown = 3;
@@ -120,7 +121,7 @@ function startSkyDuel({
         flash: 0,
       });
       p.plane.position.set(i ? 5 : -5, 1, 0);
-      p.plane.rotation.set(-0.25, 0, 0);
+      p.plane.rotation.set(0.26, 0, 0);
     });
     shots.forEach((s) => (s.mesh.visible = false));
     for (const group of [rings, targets, obstacles]) {
@@ -195,7 +196,7 @@ function startSkyDuel({
     const targetX = 10 * p.x + home * (1 - Math.abs(p.x));
     pos.x += (targetX - pos.x) * ease;
     pos.y += (1 + p.y * 5 - pos.y) * ease;
-    p.plane.rotation.set(-0.25 + p.y * 0.18, -p.x * 0.12, -p.x * 0.55 - (p.roll * Math.PI * 2) / 0.75);
+    p.plane.rotation.set(0.26 + p.y * 0.18, -p.x * 0.12, -p.x * 0.55 - (p.roll * Math.PI * 2) / 0.75);
     if (p.fire && !p.nextShot) {
       const shot = shots.find((s) => s.owner === p && !s.mesh.visible);
       if (shot) {
@@ -219,15 +220,6 @@ function startSkyDuel({
     remaining = Math.max(0, remaining - dt);
     pilots.forEach((p) => move(p, dt));
     const travel = dt * 48;
-    for (const tile of oceanGridPlanes) {
-      tile.position.z += travel;
-      if (tile.position.z >= 280) tile.position.z -= 560;
-    }
-    for (const cloud of clouds) {
-      if (!cloud.visible) continue;
-      cloud.position.z += travel * 0.6;
-      if (cloud.position.z > 25) cloud.position.z -= 310;
-    }
     for (const s of shots) {
       if (!s.mesh.visible) continue;
       s.mesh.position.z -= 145 * dt;
@@ -330,6 +322,7 @@ function startSkyDuel({
     let elapsed = (time - previous) / 1000;
     previous = time;
     if (embedded && MotionBridge.isPaused()) {
+      flightAudio.pause();
       pilots.forEach((p) => (p.fire = false));
       return;
     }
@@ -346,6 +339,7 @@ function startSkyDuel({
       }
     }
     // Bound simulation steps so fast pulses cannot skip a balloon at low FPS.
+    const before = remaining;
     while (phase === 'playing' && elapsed > 0) {
       const dt = Math.min(1 / 90, elapsed, remaining);
       step(dt);
@@ -353,6 +347,10 @@ function startSkyDuel({
     }
     camera.position.set(0, 1, Math.max(15, 23 / camera.aspect));
     camera.lookAt(0, 1, 0);
+    const played = before - remaining;
+    const weather = advanceCoast(played, played * 48, pilots.some(p => p.boost > 0), 90 - remaining);
+    if (phase === 'playing') flightAudio.play(weather);
+    else flightAudio.pause();
     pilots.forEach((p) => (p.prop.rotation.z = time * 0.018));
     rainbow.children.forEach((mesh, i) =>
       mesh.material.color.setHSL((time / 1400 + i * 0.4) % 1, 1, 0.55),

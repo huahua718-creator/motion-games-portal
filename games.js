@@ -7,7 +7,7 @@ window.GAMES_REGISTRY = [
     id: 'aero-sol-3d',
     title: 'AERO SOL 3D',
     shortTag: '晴空飛行 · 雙人爭霸',
-    subtitle: '單人挑戰飛碟魔王，或用兩支手機同屏搶分 90 秒！',
+    subtitle: '單人挑戰雷翼帝梟，或用兩支手機同屏搶分 90 秒！',
     subjectTag: '3D 飛行 · 體感射擊',
     emoji: '✈️',
     themeColor: '#0284C7',
@@ -16,7 +16,7 @@ window.GAMES_REGISTRY = [
     controllerMode: 'AIM_TRIGGER',
     gripLabel: '陀螺儀 / AI 手勢 / 觸控',
     playersLabel: '1–2 人',
-    hintText: '操控滑翔機閃避九宮格光柵，發射光脈衝擊破飛碟！',
+    hintText: '躲進綠框避開衝撞，擊破四枚翼核後，趁蓄力連射白核！',
     controlOptions: [
       { id: 'GYRO', icon: '📱', title: '陀螺儀體感', desc: '傾斜手機飛行・按鍵射擊與加速・甩動翻滾' },
       { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢', desc: '張掌控制方向・握拳射擊・捏合加速・揮手翻滾' },
@@ -32,14 +32,27 @@ window.GAMES_REGISTRY = [
         <path d="M32,192 C32,102 66,46 120,46 C174,46 208,102 208,192 Z" fill="#BAE6FD"/>
         <!-- 九宮格光柵背景線 -->
         <path d="M84,188 L84,66 M156,188 L156,66 M44,114 L196,114 M38,154 L202,154" stroke="#F59E0B" stroke-width="2.2" stroke-dasharray="5 4" opacity="0.65"/>
-        <!-- 頂部飛碟魔王 (UFO) -->
-        <g transform="translate(154, 78)" class="animate-bob">
-          <ellipse cx="0" cy="4" rx="26" ry="9" fill="#64748B" stroke="#FFFFFF" stroke-width="3"/>
-          <path d="M-13,1 C-13,-13 13,-13 13,1 Z" fill="#38BDF8" stroke="#FFFFFF" stroke-width="2.5"/>
-          <circle cx="-15" cy="5" r="2.5" fill="#FDE047"/>
-          <circle cx="0" cy="7" r="2.5" fill="#FB7185"/>
-          <circle cx="15" cy="5" r="2.5" fill="#34D399"/>
-          <polygon points="-10,12 10,12 18,34 -18,34" fill="#34D399" opacity="0.28"/>
+        <!-- 雷翼帝梟 -->
+        <g class="animate-bob">
+          <g transform="translate(149 77)">
+            <g transform="scale(1 1)">
+              <path d="M8 0 53 -22 42 -3 48 -5 34 12 39 11 23 23 9 12Z" fill="#282451" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M13 0 50 -19 40 -8Z" fill="#ffc24c"/>
+              <path d="M24 3 43 -3 33 5ZM23 9 34 12 24 17Z" fill="#ff4169"/>
+              <g fill="#38e5ff" stroke="#ffce59" stroke-width="2"><circle cx="20" cy="-1" r="4"/><circle cx="20" cy="11" r="4"/></g>
+            </g>
+            <g transform="scale(-1 1)">
+              <path d="M8 0 53 -22 42 -3 48 -5 34 12 39 11 23 23 9 12Z" fill="#282451" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M13 0 50 -19 40 -8Z" fill="#ffc24c"/>
+              <path d="M24 3 43 -3 33 5ZM23 9 34 12 24 17Z" fill="#ff4169"/>
+              <g fill="#38e5ff" stroke="#ffce59" stroke-width="2"><circle cx="20" cy="-1" r="4"/><circle cx="20" cy="11" r="4"/></g>
+            </g>
+            <path d="M-19 -21 -6 -14 0 -17 6 -14 19 -21 13 10 0 22 -13 10Z" fill="#191837" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M-19 -21 -6 -14 0 -17 6 -14 19 -21 12 -9 0 -6 -12 -9Z M0 -7 4 -3 0 3 -4 -3Z" fill="#ffbf45"/>
+            <path d="M-13 -8 -4 -6 -6 -2 -10 -3Z M13 -8 4 -6 6 -2 10 -3Z" fill="#ff355a"/>
+            <path d="M-7 5H7M-7 10H7M-7 15H7" stroke="#ff4169" stroke-width="3" stroke-dasharray="4 1"/>
+            <path d="M-7 5H-3M3 15H7" stroke="#35ffd1" stroke-width="3"/>
+          </g>
         </g>
         <!-- 晴空金環 -->
         <circle cx="72" cy="96" r="18" fill="none" stroke="#F59E0B" stroke-width="6"/>
