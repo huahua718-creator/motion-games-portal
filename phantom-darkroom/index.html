@@ -211,6 +211,15 @@
       .passage #case-print { animation:passage-push 10s ease-out both; }
       .passage article > div { animation:passage-in .75s .28s both; }
     }
+    #case-panel.evidence-card #case-title { font-size:clamp(22px,3vw,40px); text-wrap:balance; }
+    #case-panel.evidence-card #case-print { cursor:zoom-in; touch-action:none; user-select:none; -webkit-touch-callout:none; }
+    #case-panel.evidence-card #case-print:active { position:fixed; inset:0; margin:auto; width:min(90vw,85vh); height:min(90vw,85vh); z-index:55; cursor:zoom-out; }
+    #case-panel.evidence-card figure { display:block; transform:none; padding:3%; margin:auto; width:100%; max-width:360px; }
+    #case-panel.evidence-card article { grid-template-columns:40% 1fr; gap:5%; }
+    @media(max-width:600px) {
+      #case-panel.evidence-card article { grid-template-columns:1fr; gap:14px; }
+      #case-panel.evidence-card figure { max-width:225px; }
+    }
     #case-panel.finale:not([hidden]) {
       align-items:flex-end; padding:3% 5%;
       background:linear-gradient(transparent 34%,rgba(4,4,7,.45) 53%,rgba(4,4,7,.96));
@@ -1112,7 +1121,7 @@
       },
       {
         id: 'duke', name: '古宅黑爵士', aiType: 'BOSS', aiLabel: '壓軸怨靈', baseScore: 3600,
-        note: '百年古宅之主，需連續精準抓拍 2 次才能徹底封印！',
+        note: '百年古宅之主。鏡廳裡先拍散敵影，趁金環亮起拍下他。',
         draw: (c, w, h) => {
           const g = c.createRadialGradient(w/2, h*0.45, 5, w/2, h/2, w*0.7);
           g.addColorStop(0, '#7f1d1d'); g.addColorStop(1, '#050406');
@@ -2147,11 +2156,13 @@
         return;
       }
       if (!thief.chasing) {
-        if (now < thief.next || bossStarted || (!inStory() && state.timeLeft <= finaleTime() + 5)) return;
+        if (now < thief.next || bossStarted || (!inStory() && state.timeLeft <= finaleTime() + 11)) return;
         thief.chasing = true;
         thief.fromLeft = state.viewX >= .5;
         thief.started = now;
         thief.stage = 'walk';
+        thief.attempt=1;
+        thief.approach=0;
         thief.footstep = -1;
         thief.y = .56;
       }
@@ -2172,24 +2183,52 @@
         thief.stage = 'turn';
         return;
       }
-      if (thief.stage !== 'rush') {
-        thief.stage = 'rush';
-        thief.aimX = state.viewX;
-        thief.aimY = state.viewY;
-        thief.launchX = thief.x;
-        thief.launchY = thief.y;
-        audio.playBossWhisper();
+      if (thief.stage==='turn' || thief.stage==='walk') {
+        thief.attempt=1;
+        thief.stage='track';
+        thief.since=now;
+        thief.last=now;
+        audio.stopVoice();
+        audio.speak('curtain',.64,thief.fromLeft?-.65:.65);
       }
-      // Commit to the last sighted position so a well-timed dodge always works.
-      const rush = unit((age - 3450) / 860);
-      thief.x = thief.launchX + (thief.aimX-thief.launchX)*rush*rush;
-      thief.y = thief.launchY + (thief.aimY-thief.launchY)*rush*rush;
-      if (rush < 1) return;
-      if (Math.hypot(state.viewX-thief.x,state.viewY-thief.y) > .155) {
+      if (thief.stage==='track') {
+        const elapsed=now-thief.since;
+        const dt=Math.min(100,now-thief.last)/1000;
+        thief.last=now;
+        const dx=state.viewX-thief.x, dy=state.viewY-thief.y;
+        const speed=(.21+.044*thief.attempt)*dt;
+        const step=Math.min(.9,speed/Math.max(.001,Math.hypot(dx,dy)));
+        thief.x+=dx*step;
+        thief.y+=dy*step;
+        thief.approach=unit(elapsed/(1750-180*thief.attempt));
+        if (thief.approach<1) return;
+        thief.stage='rush';
+        thief.since=now;
+        thief.aimX=state.viewX;
+        thief.aimY=state.viewY;
+        thief.launchX=thief.x;
+        thief.launchY=thief.y;
+        audio.playFootstep(thief.x<.5);
+      }
+      const rush=unit((now-thief.since)/(890-80*thief.attempt));
+      thief.approach=1+rush*rush;
+      thief.x=thief.launchX+(thief.aimX-thief.launchX)*rush*rush;
+      thief.y=thief.launchY+(thief.aimY-thief.launchY)*rush*rush;
+      if (rush<1) return;
+      if (Math.hypot((state.viewX-thief.x)*canvas.width,(state.viewY-thief.y)*canvas.height)>Math.min(canvas.width,canvas.height)*.155) {
+        if (thief.attempt<3) {
+          thief.attempt++;
+          thief.stage='track';
+          thief.last=thief.since=now;
+          thief.approach=0;
+          return;
+        }
         dismissThief(now);
-        showToast('躲過了奪鏡者！');
+        showToast('連續躲過三次追撲，鏡頭安全了。');
         return;
       }
+      audio.stopVoice();
+      audio.speak('chuckle',.78,0);
       thief.shakes = 10;
       thief.lastShake = now;
       thief.mouseX = null;
@@ -2204,7 +2243,16 @@
       if (!thief.shakes) {
         const walk = thief.stage === 'walk';
         const frame = walk ? Math.floor(age/165) % 8 : 2 + Math.floor(5 * unit((age - 2650)/1080));
-        const size = h * (.51 + .09*unit(age/2650) + .56*unit((age-3450)/860)**2);
+        const size = h * (.51 + .09*unit(age/2650) + .3*thief.approach);
+        if (thief.stage==='rush') {
+          ctx.save();
+          ctx.strokeStyle='#ff9067';
+          ctx.lineWidth=2;
+          ctx.beginPath();
+          ctx.arc(thief.aimX*w,thief.aimY*h,Math.min(w,h)*.155,0,2*Math.PI);
+          ctx.stroke();
+          ctx.restore();
+        }
         drawPose(approach,8,2,frame,walk?0:1,thief.x*w,thief.y*h,size, .84 + .16*unit(age/2600), !thief.fromLeft);
         return;
       }
@@ -2308,25 +2356,106 @@
 
     const nights = [
       { room: '相館大廳', id: 'bride', task: '拍下手捧白花的新娘。',
-        item: '褪色的捧花', at: [.164,.697], hint: '找一束白花，拍下它',
-        note: '緞帶裡縫著一張婚宴座次表。十二個名字，和信裡的肖像一一相合。新娘在自己名字旁寫下：「拍完合照，只有攝影師走出了大廳。」',
         clue: '新娘的眼裡映著兩架相機。「我聽見兩聲快門。第二聲之後，我就困在相紙裡了。伴娘當時拿著手鏡，她一定看見了。」去化妝間找那面鏡子。' },
       { room: '新娘化妝間', id: 'peeper', task: '拍下困在鏡中的伴娘。',
-        item: '伴娘的裂鏡', at: [.718,.516], hint: '找裂開的手鏡，停留一秒再拍',
-        note: '裂縫裡映出一道暗門。黑爵士躲在門後，用第二架相機拍下所有人。伴娘伸手去擋，手指卻只敲在鏡子的另一面。',
         clue: '伴娘在鏡上呵出一行字：「他會學我們說話。琴師發現了，便和守夜人約好，先響鐘、再開口。」音樂室裡，兩個聲音同時喊你去取琴譜。' },
       { room: '古宅音樂室', id: 'musicbox', task: '辨認兩側的聲音順序，拍下先響鐘的琴師。',
-        item: '寫到一半的婚禮曲', at: [.305,.69], hint: '尋找小提琴，拍下琴底的樂譜',
-        note: '最後一小節只寫了兩個記號：一枚鐘，一張嘴。琴師在下方註明：「聽清先後。若是先有人說話，千萬別替他拍照。」',
-        clue: '琴師攤開半張訂單。「黑爵士要收十三個人。十二位賓客，還差一名攝影師。」他指向通往暗房的樓梯。守夜人的銅鐘滾下去後，就再也沒響。' },
+        clue: '琴師指著你找到的半張訂單。「黑爵士要收十三個人。十二位賓客，還差一名攝影師。」他指向通往暗房的樓梯。守夜人的銅鐘滾下去後，就再也沒響。' },
       { room: '地下暗房', id: 'bellkeeper', task: '先躲過奪鏡者或甩開她，再拍下守夜人。',
-        item: '沒有聲音的銅鐘', at: [.627,.627], hint: '找出遺落的銅鐘，拍下它',
-        note: '鐘舌被一小卷底片纏死。對著燭光，你看見金眼女子一次次撲向鏡頭。每一格底片的背後，都站著同一個人。是你。',
-        clue: '守夜人說：「她奪走你的相機，是為了不讓他拍到第十三個人。」他把鏡子轉向黑爵士。「第一拍讓他現形，第二拍對準倒影，讓他自己補上空位。」' },
-      { room: '鏡中相館', id: 'duke', task: '拍下黑爵士，再決定第十三張底片留給誰。' }
+        clue: '守夜人說：「她奪走你的相機，是為了不讓他拍到第十三個人。」他把鏡子轉向黑爵士。「拍散他放出的東西。金環亮起時，拍他兩次。最後拍倒影，讓他自己補上空位。」' },
+      { room: '鏡中相館', id: 'duke', task: '拍散蝙蝠和怨靈，等金環亮起再拍黑爵士。' }
     ];
+    const exhibits = [
+      [
+        { id:0, title:'褪色的捧花', at:[.164,.697], text:'白花上繫著一道酒紅色緞帶。斷口還黏著一角紙，紙上印著「婚宴」。' },
+        { id:1, title:'婚宴座次表', at:[.756,.672], text:'同樣的緞帶釘在表角。十二個名字，和信裡的肖像一一相合。新娘在名字旁寫著：「拍完合照，只有攝影師走出了大廳。」' }
+      ], [
+        { id:2, title:'伴娘的裂鏡', at:[.718,.516], text:'裂縫裡映出一道暗門。黑爵士躲在門後，用第二架相機拍下所有人。伴娘伸手去擋，指尖卻只敲在鏡子的另一面。' },
+        { id:3, title:'來自明天的信封', at:[.265,.756], text:'郵戳比今天晚了一天。信封上那行字，和你今早寫在相紙背面的一模一樣。' }
+      ], [
+        { id:4, title:'琴師的小提琴', at:[.305,.69], text:'琴弦斷了一根。琴身刻著一個名字，和婚宴座次表上的琴師相同。' },
+        { id:5, title:'寫到一半的婚禮曲', at:[.786,.652], text:'最後一小節只畫了一枚鐘和一張嘴。「先響鐘，再開口。若是先有人說話，千萬別替他拍照。」' },
+        { id:9, title:'半張訂單', at:[.54,.384], text:'鋼琴後壓著半張訂單。十二位賓客的肖像都已交件。第十三格留給了攝影師。' }
+      ], [
+        { id:6, title:'沒有聲音的銅鐘', at:[.627,.627], text:'打了孔的底片緊緊纏住鐘舌。底片只剩半截，另一半被人撕走了。' },
+        { id:7, title:'沾濕的底片', at:[.315,.375], text:'對著紅燈看，金眼女子一次次撲向鏡頭。每一格底片的背後，都站著同一個握相機的人。是你。' }
+      ]
+    ];
+
     const evidence = new Image();
-    evidence.src = './evidence.webp';
+    evidence.src = './relics.webp';
+    const prints = new Map();
+    // The small prop and its enlarged print use the same annotated artwork.
+    function relic(id) {
+      const marked = (id === 3 || id === 2) && story.postmark;
+      const key = marked ? 'stamp'+id : id;
+      if (prints.has(key)) return prints.get(key);
+      if (!evidence.naturalWidth) return null;
+      const sheet = document.createElement('canvas');
+      sheet.width = sheet.height = 464;
+      const c = sheet.getContext('2d');
+      const cell = id === 9 ? 1 : id;
+      c.drawImage(evidence,cell%3*464,Math.floor(cell/3)*464,464,464,0,0,464,464);
+      function ink(text,x,y,size=22,color='#391e15') {
+        c.fillStyle=color;
+        c.font='bold '+size+'px serif';
+        c.textAlign='center';
+        c.fillText(text,x,y);
+      }
+      if (id===0) {
+        c.save(); c.translate(224,290); c.rotate(-.25);
+        c.fillStyle='#dcc697'; c.fillRect(-34,-19,68,34);
+        ink('婚宴',0,6,21); c.restore();
+      } else if (id===1) {
+        ink('婚 宴 座 次',207,111,26);
+        ['薇拉','艾琳','路易','愛德華','莉迪亞','喬治','安娜','亨利','伊芙','亞瑟','瑪莉','奧斯卡'].forEach((name,i)=>{
+          ink((i+1)+'  '+name,133+i%3*90,157+Math.floor(i/3)*35,18,i?'#432a22':'#911f18');
+        });
+        ink('新娘薇拉　·　拍完合照，',227,306,20,'#801f19');
+        ink('只有攝影師走出了大廳。',230,334,20,'#801f19');
+      } else if (id===2 && marked) {
+        c.save();c.globalAlpha=.64;
+        c.translate(231,211);c.rotate(-.12);
+        c.strokeStyle='#ffce7d';c.lineWidth=1;
+        for(let i=1;i<=10;i++){
+          c.beginPath();c.ellipse(0,0,1.5*i,2.2*i,-.45,.16*i,Math.PI*2+.13*i);c.stroke();
+        }
+        c.restore();
+      } else if (id===3) {
+        ink('午夜取件　／　攝影師親啟',204,265,23);
+        c.strokeStyle='#7b271dcc';c.lineWidth=3;
+        c.beginPath(); c.arc(316,205,48,0,Math.PI*2); c.stroke();
+        ink('明 日',316,213,22,'#781b15');
+        if(marked){
+          c.strokeStyle='#712811af';c.lineWidth=1.6;
+          for(let i=1;i<=13;i++){
+            c.beginPath();c.ellipse(135,190,2*i,3*i,-.45,.16*i,Math.PI*2+.13*i);c.stroke();
+          }
+        }
+      } else if (id===4) {
+        c.save();c.translate(201,266);c.rotate(-.88);ink('路 易',0,0,18,'#f7d394');c.restore();
+      } else if (id===5) {
+        c.fillStyle='#4c2718';
+        c.beginPath();c.moveTo(119,273);c.bezierCurveTo(136,262,116,227,147,222);
+        c.bezierCurveTo(178,226,157,260,176,273);c.fill();
+        c.beginPath();c.arc(147,278,6,0,7);c.fill();
+        ink('→',227,265,35);
+        c.beginPath();c.moveTo(275,252);c.quadraticCurveTo(309,225,345,252);
+        c.quadraticCurveTo(309,287,275,252);c.fill();
+        c.strokeStyle='#ead5b0';c.lineWidth=2;c.beginPath();c.moveTo(279,252);
+        c.quadraticCurveTo(307,258,340,252);c.stroke();
+        ink('先響鐘，再開口。',232,321,24,'#82261b');
+        ink('話先響，別拍。',232,359,23,'#82261b');
+      } else if (id===9) {
+        c.clearRect(0,313,464,151);
+        ink('相 館 訂 單',211,116,26);
+        ink('賓客肖像　十二張',219,170);
+        ink('已交件',218,207,20,'#80241d');
+        ink('第十三張　攝影師',227,271,27,'#80241d');
+      }
+      prints.set(key,sheet);
+      return sheet;
+    }
     const drift = new Image();
     drift.src = './drift.webp';
     const rooms = new Image();
@@ -2376,7 +2505,7 @@
 
     function casePage(phase, label, title, text, buttons, photo) {
       state.phase = phase;
-      panel.classList.remove('passage', 'bell');
+      panel.classList.remove('passage', 'bell', 'evidence-card');
       panel.scrollTop = 0;
       panel.classList.toggle('finale', phase === 'ENDING');
       story.choice = 0;
@@ -2433,7 +2562,8 @@
         [['五夜探索', () => startGame(state.coopMode, true)], ['限時挑戰 · ' + config.duration + ' 秒', () => startGame(state.coopMode)]]);
     }
 
-    function beginNight(index, owner = false) {
+    function beginNight(index, owner = false, retry = false) {
+      if (!retry && !owner) story.found = new Set();
       story.searching = index < 4 && !owner;
       state.emf = 0;
       lightningStart = -Infinity;
@@ -2458,9 +2588,165 @@
       state.ghostHp = bossStarted ? 2 : 1;
       if (story.searching) nextLightning = gameNow() + 2200;
       if (listening()) positionPair();
-      if (bossStarted) audio.playBossWhisper();
+      if (bossStarted) { state.timeLeft=60; startDuel(story.start); }
       updateHud();
       syncHostState();
+    }
+
+    // The fifth night owns its own target positions. No magnet or roaming AI here.
+    const duel = {};
+    const dueling = () => story.night===4 && state.ghostHp>1;
+    function startDuel(now) {
+      Object.assign(duel,{hits:0,misses:0,left:2,step:0,phase:'warning',since:now,duration:2200,
+        side:Math.random()<.5?-1:1,feedback:''});
+      state.ghostX=.5;
+      state.ghostY=.47;
+      nextLightning=Infinity;
+      nextVoice=Infinity;
+      audio.playBossWhisper();
+    }
+
+    function sendAttack(now) {
+      duel.since=now;
+      duel.side*=-1;
+      duel.phase=duel.left===0?'open':duel.step++%2?'spirit':'bat';
+      const open=duel.phase==='open';
+      duel.duration=(open?2700:3400)-duel.hits*520;
+      duel.level=.34+Math.random()*.29;
+      if(open){
+        lightningStart=now;
+        audio.playThunder();
+      } else audio.playFootstep(duel.side<0);
+    }
+
+    function resolveAttack(now,hit) {
+      const open=duel.phase==='open';
+      if(!hit){
+        duel.misses++;
+        audio.playDecoyGlitch();
+        if (duel.misses>=3) {
+          story.mirror=false;
+          finishNight();
+          return;
+        }
+        duel.feedback=open?'錯過現形時機':'鏡面受損';
+        if(open) duel.left=1;
+      } else {
+        audio.playShutter();
+        MotionBridge.vibrate(null,[45]);
+        if(open){
+          duel.hits++;
+          if(duel.hits===2){
+            state.ghostHp=1;
+            positionPair();
+            state.timeLeft=45;
+            updateHud();
+            state.cooldownEnd=now+650;
+            return showToast('封印已破 · 第十三張底片只剩一次選擇');
+          }
+          duel.left=3;
+          duel.feedback='第一道封印已破';
+        } else {
+          duel.left--;
+          duel.feedback=duel.phase==='bat'?'蝙蝠已驅散':'怨靈已收進底片';
+        }
+      }
+      duel.phase='recover';
+      duel.since=now;
+      duel.duration=hit?620:980;
+      state.cooldownEnd=now+duel.duration;
+    }
+
+    function updateDuel(now) {
+      if(now-duel.since>=duel.duration){
+        if(['warning','recover'].includes(duel.phase))sendAttack(now);
+        else return resolveAttack(now,false);
+      }
+      const t=unit((now-duel.since)/duel.duration);
+      const still=reducedMotion.matches;
+      if(duel.phase==='open'){
+        state.ghostX=.5+duel.side*(.16+(still?0:.095*Math.sin(t*5)));
+        state.ghostY=.48+(still?0:.064*Math.cos(t*6));
+      } else {
+        state.ghostX=.5+(still?0:.052*Math.sin(now/830));
+        state.ghostY=.46;
+      }
+      const arc=duel.phase==='bat'?Math.sin(t*9):Math.sin(t*5);
+      duel.x=.5+duel.side*(still?.28:.36-.215*t+.038*arc);
+      duel.y=duel.level+(still?0:.108*arc+.068*t);
+    }
+
+    function duelAim() {
+      const open=duel.phase==='open';
+      const x=open?state.ghostX:duel.x, y=open?state.ghostY:duel.y;
+      const radius=Math.max(33,Math.min(canvas.width,canvas.height)*(open?.108:.095));
+      return {x:x*canvas.width,y:y*canvas.height,radius,
+        hit:Math.hypot((state.viewX-x)*canvas.width,(state.viewY-y)*canvas.height)<=radius};
+    }
+
+    function shootDuel(now){
+      if(duel.phase==='warning'||duel.phase==='recover')return;
+      if(now-duel.since>=duel.duration)return resolveAttack(now,false);
+      if(duelAim().hit)return resolveAttack(now,true);
+      audio.playShutter();
+      state.cooldownEnd=now+380;
+      showToast(duel.phase==='open'?'瞄準金環！':'黑爵士藏在鏡後，先拍紅圈內的敵影！');
+    }
+
+    function drawDuel(w,h,now) {
+      const t=unit((now-duel.since)/duel.duration);
+      const open=duel.phase==='open', bat=duel.phase==='bat';
+      const gx=state.ghostX*w,gy=state.ghostY*h;
+      const size=Math.min(w,h)*.56;
+      ctx.save();
+      ctx.globalCompositeOperation='screen';
+      ctx.globalAlpha=open?1:.43;
+      if(state.ghost.sprite)ctx.drawImage(state.ghost.sprite,gx-size/4,gy-size/2,size/2,size);
+      ctx.restore();
+      ctx.save();
+      ctx.textAlign='center';
+      ctx.font='bold 15px serif';
+      ctx.fillStyle='rgba(5,5,10,.84)';
+      ctx.fillRect(w/2-147,h-54,294,43);
+      ctx.fillStyle='#f7ce86';
+      ctx.fillText('封印  '+duel.hits+' / 2　　鏡面受損  '+duel.misses+' / 3',w/2,h-28);
+      if(!open){
+        ctx.strokeStyle='#ab869960';
+        ctx.lineWidth=2;
+        ctx.beginPath();ctx.ellipse(gx,gy,size*.29,size*.54,0,0,Math.PI*2);ctx.stroke();
+      }
+      if(duel.phase==='recover'||duel.phase==='warning'){
+        ctx.restore();
+        return;
+      }
+      const {x,y,radius,hit}=duelAim();
+      if(!open){
+        const r=radius*(reducedMotion.matches?1.28:.86+1.18*t);
+        if(bat && evidence.naturalWidth){
+          const spread=reducedMotion.matches?1:.86+.14*Math.cos(now/63);
+          ctx.globalCompositeOperation='screen';
+          ctx.drawImage(relic(8),x-r*spread,y-r,2*r*spread,2*r);
+          ctx.globalCompositeOperation='source-over';
+        } else drawPose(drift,6,2,duel.hits?1:0,1,x,y,2*r,.95,duel.side>0);
+      }
+      const color=open?'#ffd177':'#ff796b';
+      ctx.strokeStyle=color;
+      ctx.lineWidth=hit?4:2;
+      ctx.shadowColor=color;ctx.shadowBlur=9;
+      ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.stroke();
+      ctx.beginPath();ctx.arc(x,y,radius+7,-Math.PI/2,(1-t)*Math.PI*2-Math.PI/2);ctx.stroke();
+      ctx.shadowBlur=0;
+      ctx.fillStyle=color;
+      ctx.fillText(hit?'快門！':open?'現形':bat?'蝙蝠':'怨靈',x,y+radius+26);
+      ctx.fillRect(w/2-132,h-19,264*(1-t),3);
+      ctx.restore();
+    }
+
+    function duelGuide(){
+      if(duel.phase==='warning')return '先拍紅圈敵影，再拍金環 · 失守三次就會被困住';
+      if(duel.phase==='recover')return duel.feedback;
+      if(duel.phase==='open')return '金環亮起！拍下黑爵士';
+      return '拍散紅圈內的'+(duel.phase==='bat'?'蝙蝠':'怨靈')+'　·　還有 '+duel.left+' 個';
     }
 
     function positionPair() {
@@ -2540,13 +2826,15 @@
       document.getElementById('develop-overlay').classList.add('hidden');
       if (index < 4) {
         const extra = index === 1 && story.postmark ? '\n隱藏印記：明天的郵戳下，有你的指紋。' : '';
-        photo.find = story.find;
+        photo.finds = exhibits[index].map(item=>({...item,src:relic(item.id).toDataURL()}));
         photo.clue = nights[index].clue + extra;
         casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  相紙背面', nights[index].room, photo.clue,
           [['下一夜 · ' + nights[index+1].room, () => showPassage(index)]], photo.imgUrl);
         return;
       }
-      const ending = !story.mirror
+      const ending = duel.misses>=3
+        ? ['交件', '第三道裂痕劃過鏡面。黑爵士按下快門，把你的肖像掛進最後一只空相框。「十三位，剛剛好。」']
+        : !story.mirror
         ? ['交件', '照片裡多了一個背對你的人，握著你的相機。打字機敲出：「明晚請再來一位攝影師。」你成了第十三張照片。']
         : story.postmark
           ? ['明日郵戳', '倒影碎裂。你在郵戳下認出自己的指紋。上一個深夜，沒能離開的你寄出了這封信。這一次，你把回信交給了門外的自己。']
@@ -2559,8 +2847,9 @@
       document.getElementById('hud-bar').classList.remove('flex');
       document.getElementById('coop-banner').classList.add('hidden');
       story.ending = ending[0];
-      photo.clue = ending[1];
-      casePage('ENDING', '第十三張底片  ／  結局', ending[0], ending[1], [['翻閱相簿', endGame]], photo.imgUrl);
+      story.endingText = ending[1];
+      if (photo && photo.ghost?.id==='duke') photo.clue = ending[1];
+      casePage('ENDING', '第十三張底片  ／  結局', ending[0], ending[1], [['翻閱相簿', endGame]], photo?.imgUrl);
       story.ready = gameNow() + (reducedMotion.matches ? 350 : 2000);
     }
 
@@ -2568,7 +2857,7 @@
       dismissThief(gameNow());
       document.getElementById('develop-overlay').classList.add('hidden');
       casePage('CLUE', '午夜已過  ／  底片未曝光', nights[story.night].room,
-        '鐘聲停止，照片上的人又回到了原位。已拍下的失物會保留。', [['重試本段', () => beginNight(story.night, !story.searching)], ['回到選單', () => selectMode()]]);
+        '鐘聲停止，照片上的人又回到了原位。已拍下的失物會保留。', [['重試本段', () => beginNight(story.night, !story.searching, true)], ['回到選單', () => selectMode()]]);
     }
 
     function playBell(side) {
@@ -2745,48 +3034,68 @@
     }
 
     // Match the room's cover crop, keeping each item within reach on narrow screens.
-    function itemView(u = state.viewX, v = state.viewY) {
-      const { width:w, height:h } = canvas;
-      const [ax, ay] = nights[story.night].at;
-      const scale = Math.max(w/1672, h/941);
-      const size = Math.min(w,h) * .135;
-      const x = Math.max(.13*w, Math.min(.87*w, w/2 + (ax-.5)*1672*scale));
-      const y = Math.max(.24*h, Math.min(.76*h, h/2 + (ay-.5)*941*scale));
-      const distance = Math.hypot(u*w-x, v*h-y)/size;
-      return { x, y, size, near: ease(unit(1-distance/1.45)), framed: distance < .66 };
+    function remaining() {
+      return exhibits[story.night].filter(item=>!story.found.has(item.id));
+    }
+
+    function itemView(u=state.viewX,v=state.viewY,item=null) {
+      if (!item) return remaining().map(obj=>itemView(u,v,obj)).sort((a,b)=>a.distance-b.distance)[0];
+      const {width:w,height:h}=canvas;
+      const [ax,ay]=item.at;
+      const scale=Math.max(w/1672,h/941);
+      const size=Math.min(w,h)*.155;
+      const x=Math.max(.13*w,Math.min(.87*w,w/2+(ax-.5)*1672*scale));
+      const y=Math.max(.24*h,Math.min(.76*h,h/2+(ay-.5)*941*scale));
+      const distance=Math.hypot(u*w-x,v*h-y)/size;
+      return {item,x,y,size,distance,near:ease(unit(1-distance/1.45)),framed:distance<.66};
     }
 
     function drawEvidence(now) {
-      const { x,y,size,near } = itemView();
-      const pulse = reducedMotion.matches ? 1 : .88 + .12*Math.sin(now/340);
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      if (near > 0) {
-        const halo = ctx.createRadialGradient(x,y,0,x,y,size*.8);
-        halo.addColorStop(0,'#ffc975');
-        halo.addColorStop(1,'rgba(222,155,61,0)');
-        ctx.globalAlpha = near * pulse * .19;
-        ctx.fillStyle = halo;
-        ctx.fillRect(x-size,y-size,size*2,size*2);
+      for (const obj of remaining()) {
+        const {x,y,size,near}=itemView(state.viewX,state.viewY,obj);
+        const pulse=reducedMotion.matches ? 1 : .88+.12*Math.sin(now/340);
+        const print=relic(obj.id);
+        if (!print) continue;
+        ctx.save();
+        ctx.globalCompositeOperation='screen';
+        if (near>0) {
+          const halo=ctx.createRadialGradient(x,y,0,x,y,size*.8);
+          halo.addColorStop(0,'#ffc975');
+          halo.addColorStop(1,'rgba(222,155,61,0)');
+          ctx.globalAlpha=near*pulse*.19;
+          ctx.fillStyle=halo;
+          ctx.fillRect(x-size,y-size,size*2,size*2);
+        }
+        ctx.globalAlpha=.17+.53*near*pulse+unit(1-(now-lightningStart)/680)*(reducedMotion.matches?.08:.26);
+        ctx.drawImage(print,x-size/2,y-size/2,size,size);
+        ctx.restore();
       }
-      const flash = unit(1-(now-lightningStart)/680);
-      drawPose(evidence,2,2,story.night%2,Math.floor(story.night/2),x,y,size,
-        .13 + .4*near*pulse + flash*(reducedMotion.matches ? .1 : .33));
-      ctx.restore();
     }
 
     function photographEvidence() {
-      const index = story.night;
-      const night = nights[index];
-      if (!itemView().framed) return showToast('慢慢掃過房間，將微亮的物件移入框心');
+      const index=story.night;
+      const {item,framed}=itemView();
+      if (!framed) return showToast('慢慢掃過房間，將微亮的物件移入框心');
+      const image=relic(item.id);
+      if (!image) return showToast('相紙尚在載入，請稍候');
       audio.playShutter();
-      story.find = { title: night.item, text: night.note };
-      const photo = document.createElement('canvas');
-      photo.width = photo.height = 384;
-      photo.getContext('2d').drawImage(evidence,index%2*384,Math.floor(index/2)*384,384,384,0,0,384,384);
-      story.find.src = photo.toDataURL();
-      casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  失物照片', night.item, night.note,
-        [['追查主人 · ' + state.ghost.name, () => beginNight(index,true)]], story.find.src);
+      story.found.add(item.id);
+      delete chapter.dataset.night;
+      story.focus=0;
+      const left=remaining();
+      const caption='第'+'一二三四'[index]+'夜　／　失物 '+story.found.size+' / '+exhibits[index].length;
+      const action=left.length ? ['繼續尋找 · '+left[0].title,()=>{
+        panel.hidden=true;
+        state.phase='HUNT';
+        lastHuntFrame=gameNow();
+        state.lastHeartbeat=Date.now();
+        syncHostState();
+      }] : ['追查主人 · '+state.ghost.name,()=>beginNight(index,true)];
+      casePage('CLUE',caption,item.title,item.text,[action],image.toDataURL());
+      panel.classList.add('evidence-card');
+      document.getElementById('case-controls').textContent='按住照片放大　·　快門或空白鍵繼續';
+      document.getElementById('case-print').alt=item.title;
+      document.getElementById('case-print').draggable=false;
     }
 
     function triggerShutter() {
@@ -2797,6 +3106,7 @@
         return;
       }
 
+      if (dueling()) return shootDuel(now);
       if (story.searching) return photographEvidence();
       if (story.night === 3 && !story.cleared) return showToast('先避開金眼幽靈，守夜人才會現身。');
       if (!splitScene() && hunt.stage !== 'roam') {
@@ -2849,10 +3159,6 @@
         // Boss 需要 2 次抓拍
         if (state.ghost.aiType === 'BOSS' && state.ghostHp > 1) {
           state.ghostHp--;
-          if (story.night === 4) {
-            positionPair();
-            return showToast('第十三張底片 · 只剩一次選擇');
-          }
           vanish(now);
           showToast('🔥 命中怨靈第一擊！它逃竄了，再補拍一次封印！');
           return;
@@ -3000,14 +3306,14 @@
               <div class="text-[10px] font-mono-tech text-emerald-800">+${p.score}</div>
             </div>
           </div>`;
-        if (p.find) {
+        for (const find of p.finds || []) {
           const item = document.createElement('img');
-          item.src = p.find.src;
-          item.alt = p.find.title;
-          item.className = 'w-16 mt-3';
+          item.src = find.src;
+          item.alt = find.title;
+          item.className = 'w-36 mt-3';
           const caption = document.createElement('p');
           caption.className = 'w-36 text-xs text-stone-300 mt-2 leading-relaxed';
-          caption.textContent = p.find.title + '｜' + p.find.text;
+          caption.textContent = find.title + '｜' + find.text;
           card.append(item,caption);
         }
         if (p.clue) {
@@ -3083,7 +3389,7 @@
         c.font = 'bold 40px serif';
         c.fillText('第十三張底片  /  ' + story.ending, 42, 503);
         c.font = '22px serif';
-        const lines = state.photos.at(-1).clue.match(/.{1,27}/gu);
+        const lines = story.endingText.match(/.{1,27}/gu);
         lines.forEach((line,i) => c.fillText(line, 42, 556 + i*33));
         state.photos.forEach((photo,i) => {
           c.save();
@@ -3494,8 +3800,10 @@
       }
       const t = now-a.mist;
       const px = a.spot+.034*Math.sin(t*.00085), py = .39+.035*Math.cos(t*.0013);
-      const item = itemView();
-      if (Math.hypot(px*w-item.x,py*h-item.y)<scale*.23) return;
+      if (remaining().some(obj=>{
+        const item=itemView(state.viewX,state.viewY,obj);
+        return Math.hypot(px*w-item.x,py*h-item.y)<scale*.23;
+      })) return;
       if (Math.hypot((px-x)*w,(py-y)*h)<scale*.16 && a.dissolved===Infinity) a.dissolved=now;
       const scatter = unit((now-a.dissolved)/850);
       const alpha = ease(unit(t/1150))*ease(unit((5800-t)/1400))*(1-scatter);
@@ -3531,6 +3839,9 @@
       if (story.searching) {
         spiritMotion.hidden = true;
         drawEvidence(now);
+      } else if (dueling()) {
+        spiritMotion.hidden = true;
+        drawDuel(w,h,now);
       } else if (now < vanishUntil) {
         spiritMotion.hidden = true;
       } else if (splitScene()) {
@@ -3636,6 +3947,7 @@
 
       const elapsed = Math.min(100, now - lastHuntFrame);
       lastHuntFrame = now;
+      if (dueling()) return updateDuel(now);
       if (story.searching) {
         if (story.night === 1 && !story.postmark) {
           const lit = state.coopMode && state.appMode !== 'SIM' && itemView(state.uvX,state.uvY).framed;
@@ -3681,7 +3993,8 @@
       let hint = '移動取景框，追蹤更強的 EMF 訊號';
       if (inStory()) hint = nights[story.night].task;
       if (thief.shakes) hint = '鏡頭被奪！甩動手機、左右晃滑鼠或按空白鍵 · 還需 ' + thief.shakes + ' 次';
-      else if (thief.chasing) hint = thief.stage === 'walk' ? '畫面邊緣有腳步聲……' : '她要撲過來了 · 等她出手再移開鏡頭！';
+      else if (thief.chasing) hint = thief.stage==='walk' ? '畫面邊緣有腳步聲……'
+        : thief.stage==='rush' ? '快移出紅圈！' : '她在追你 · 等紅圈出現再閃避　'+(thief.attempt||1)+' / 3';
       else if (now < vanishUntil) hint = '幽靈消失了，注意另一側！';
       else if (splitScene()) hint = listening() ? nights[2].task : '最後一拍 · 選擇鏡中倒影或本尊';
       else if (story.night === 3 && !story.cleared) hint = nights[3].task;
@@ -3696,10 +4009,11 @@
         if (hunt.stage === 'turn') hint = '它在回頭……';
       }
       if (story.searching) {
-        hint = nights[story.night].hint + ' · 靠近時會微亮';
+        hint = '找 ' + remaining().map(o=>o.title).join('、') + ' · 靠近時微亮';
         if (itemView().framed) hint = story.night === 1 && !story.postmark
-          ? '穩住鏡頭一秒，辨認郵戳……' : '失物已入鏡 · 按快門拍照';
+          ? '穩住鏡頭一秒，辨認郵戳……' : itemView().item.title + ' · 按快門拍照';
       }
+      if (dueling()) hint=duelGuide();
       if (guide.textContent !== hint) guide.textContent = hint;
     }
 
@@ -3713,7 +4027,7 @@
       if (!chapter.hidden && chapter.dataset.night !== story.night + ':' + story.searching) {
         chapter.dataset.night = story.night + ':' + story.searching;
         chapter.textContent = '第' + '一二三四五'[story.night] + '夜 · ' + nights[story.night].room +
-          (story.night === 4 ? '' : story.searching ? ' · 尋物' : ' · 追查主人');
+          (story.night === 4 ? '' : story.searching ? ' · 尋物 '+story.found.size+'/'+exhibits[story.night].length : ' · 追查主人');
       }
       if (!hunting) spiritMotion.hidden = thiefMotion.hidden = true;
       guide.classList.toggle('hidden', !hunting);
@@ -3735,7 +4049,7 @@
         if (state.phase === 'HUNT' && thief.shakes) {
           dx = state.viewX;
           dy = state.viewY;
-        } else if (state.phase === 'HUNT' && !story.searching && !splitScene() && hunt.stage === 'roam' && now >= vanishUntil) {
+        } else if (state.phase === 'HUNT' && !dueling() && !story.searching && !splitScene() && hunt.stage === 'roam' && now >= vanishUntil) {
           const dist = Math.hypot(state.targetX - state.ghostX, state.targetY - state.ghostY);
           if (dist < 0.13) {
             state.magneticSnap = true;
@@ -3757,7 +4071,7 @@
           let rawEmf = Math.max(0, Math.min(100, Math.round((1 - dist / 0.55) * 100)));
           if (isDecoy && rawEmf > 30) rawEmf = Math.min(100, Math.max(20, rawEmf + Math.round((Math.random() - 0.5) * 35)));
           if (hunt.stage === 'shadow') rawEmf = Math.round(rawEmf * .58);
-          if (story.searching || hunt.stage === 'storm' || thief.shakes || now < vanishUntil || splitScene() || (story.night === 3 && !story.cleared)) rawEmf = 0;
+          if (dueling() || story.searching || hunt.stage === 'storm' || thief.shakes || now < vanishUntil || splitScene() || (story.night === 3 && !story.cleared)) rawEmf = 0;
           state.emf = rawEmf;
 
           updateEmfUI('vphone', rawEmf);
