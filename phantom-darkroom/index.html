@@ -161,6 +161,56 @@
       #case-panel figure { display:none; }
       #case-text { font-size:15px; }
     }
+    /* The corridor fills the stage, including the narrow virtual-phone layout. */
+    #case-panel.passage:not([hidden]) {
+      container-type:size; padding:0; background:#06090d; cursor:default;
+    }
+    #case-panel.passage article {
+      display:flex; position:relative; isolation:isolate; align-items:flex-end;
+      max-width:none; min-height:100%; margin:0; overflow:hidden;
+    }
+    #case-panel.passage figure {
+      display:block; position:absolute; inset:0; z-index:-1;
+      transform:none; padding:0; margin:0; background:none; border:0; box-shadow:none;
+    }
+    .passage #case-print {
+      height:100%; object-fit:cover; object-position:var(--focus) center; filter:none;
+    }
+    .passage figure::after {
+      content:""; position:absolute; inset:0;
+      background:linear-gradient(0deg,#030509f5, #04060991 34%,transparent 76%),
+                 linear-gradient(var(--edge),#020409a8,transparent 70%);
+    }
+    .passage article > div {
+      width:100%; padding:4% 6%; text-shadow:0 2px 6px black;
+    }
+    .passage.bell article > div { text-align:right; }
+    .passage.bell #case-actions { justify-content:flex-end; }
+    .passage #case-title { font-size:clamp(26px,5cqw,50px); margin:4px 0 8px; }
+    .passage #case-label { color:#f4ce92; font-size:13px; letter-spacing:.22em; }
+    .passage #case-text { font-size:clamp(15px,2.2cqw,20px); line-height:1.75; }
+    .passage #case-actions { margin:16px 0 6px; }
+    .passage #case-actions button { padding:9px 17px; letter-spacing:.09em; text-shadow:none; }
+    @container (max-aspect-ratio: 1/1) {
+      #case-panel.passage article { display:block; }
+      #case-panel.passage figure { position:relative; height:46cqh; min-height:145px; }
+      .passage figure::after { background:linear-gradient(transparent 68%,#06090d); }
+      .passage article > div { padding-top:0; }
+    }
+    @container (max-height:410px) {
+      .passage article > div { padding:12px 5%; }
+      .passage #case-actions { margin:8px 0 0; }
+      .passage #case-controls { display:none; }
+      .passage #case-text { font-size:14px; line-height:1.5; }
+      .passage #case-title { font-size:24px; }
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      @keyframes passage-in { from { opacity:0; } to { opacity:1; } }
+      @keyframes passage-push { from { transform:scale(1.065); } to { transform:scale(1); } }
+      #case-panel.passage figure { animation:passage-in 1.1s both; overflow:hidden; }
+      .passage #case-print { animation:passage-push 10s ease-out both; }
+      .passage article > div { animation:passage-in .75s .28s both; }
+    }
     #case-panel.finale:not([hidden]) {
       align-items:flex-end; padding:3% 5%;
       background:linear-gradient(transparent 34%,rgba(4,4,7,.45) 53%,rgba(4,4,7,.96));
@@ -2289,8 +2339,45 @@
     const splitScene = () => listening() || (story.night === 4 && state.ghostHp === 1);
     const reading = () => ['MENU', 'CLUE', 'ENDING'].includes(state.phase);
 
+    const passages = [
+      {
+        title: '門縫裡的白花', focus: '77%', alt: '散落的白花一路通往燭光下的梳妝檯',
+        text: '天亮時，捧花少了一朵。\n第二晚回來，白花落了一路，盡頭的門開著。'
+      },
+      {
+        title: '鏡子裡的琴聲', focus: '67%', alt: '裂開的手鏡裡映出一架無人彈奏的鋼琴',
+        text: '第三晚，手鏡裡映出一架鋼琴。\n你敲了兩下鏡面。隔壁的琴鍵，也響了兩聲。',
+        marked: '第三晚，你擦去鏡上那枚熟悉的指紋。\n鏡裡的琴鍵隨著你的手指，一個個沉了下去。'
+      },
+      {
+        title: '無聲的第十三階', focus: '30%', alt: '銅鐘倒在木梯上，下方透出暗房的紅光',
+        text: '第四晚，你循著鐘聲走下樓梯。\n第十三階，銅鐘躺在腳邊。聲音卻還在往下走。'
+      },
+      {
+        title: '鏡中，慢了一拍', focus: '64%', alt: '暗房盡頭的門通往一排望不到盡頭的落地鏡',
+        text: '第五晚，暗房的紅燈亮了。門後是一整排鏡子。\n你放下相機。最遠的那個你，還在取景。'
+      }
+    ];
+
+    function showPassage(index) {
+      const scene = passages[index];
+      const next = index + 1;
+      const label = '第' + '二三四五'[index] + '夜　／　' + nights[next].room;
+      // Reuse the reading phase so time, remote controls and pause behave like the clue cards.
+      casePage('CLUE', label, scene.title, (story.postmark && scene.marked) || scene.text,
+        [['進入' + nights[next].room, () => beginNight(next)]], './passage-' + next + '.webp');
+      panel.classList.add('passage');
+      panel.classList.toggle('bell', index === 2);
+      panel.style.setProperty('--focus', scene.focus);
+      panel.style.setProperty('--edge', index === 2 ? '270deg' : '90deg');
+      document.getElementById('case-print').alt = scene.alt;
+      story.ready = gameNow() + (reducedMotion.matches ? 350 : 900);
+    }
+
     function casePage(phase, label, title, text, buttons, photo) {
       state.phase = phase;
+      panel.classList.remove('passage', 'bell');
+      panel.scrollTop = 0;
       panel.classList.toggle('finale', phase === 'ENDING');
       story.choice = 0;
       story.canSwitch = buttons.length > 1;
@@ -2456,7 +2543,7 @@
         photo.find = story.find;
         photo.clue = nights[index].clue + extra;
         casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  相紙背面', nights[index].room, photo.clue,
-          [['下一夜 · ' + nights[index+1].room, () => beginNight(index + 1)]], photo.imgUrl);
+          [['下一夜 · ' + nights[index+1].room, () => showPassage(index)]], photo.imgUrl);
         return;
       }
       const ending = !story.mirror
