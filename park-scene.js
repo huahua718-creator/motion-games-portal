@@ -1,4 +1,4 @@
-/* The park is rendered on resize. The HTML entrances handle aim, touch and keyboard input. */
+/* Animate the model while the HTML entrances stay fixed for aiming and keyboard input. */
 window.mountParkScene = async function (stage) {
   const buttons = [...stage.querySelectorAll('[data-park-ride]')];
   const canvas = stage.querySelector('canvas');
@@ -65,6 +65,18 @@ window.mountParkScene = async function (stage) {
       box(plane,'#eb654e',0,.03,0,.42,.09,1.65);
       orb(plane,'#53b7de',.28,.19,0,.22);
       box(plane,'#efaa51',-.63,.2,0,.24,.48,.09);
+      const propeller = new T.Group();
+      propeller.position.set(.81,0,0);
+      plane.add(propeller);
+      box(propeller,'#2b5a78',0,0,0,.08,.9,.095);
+      orb(propeller,'#f4a951',0,0,0,.11);
+      return time => {
+        const angle = time * .95;
+        plane.position.set(.36 + Math.sin(angle) * 1.47, 3.15 + Math.cos(angle) * .44, -.28 + Math.cos(angle) * .53);
+        plane.rotation.z = .20 + Math.cos(angle) * .24;
+        plane.rotation.y = Math.sin(angle) * .28;
+        propeller.rotation.x = time * 15;
+      };
     }
     function buildMansion(group) {
       platform(group,'#735c9d');
@@ -76,8 +88,26 @@ window.mountParkScene = async function (stage) {
         orb(group,'#e2a951',x,3.74,-.23,.09);
       }
       box(group,'#30263e',0,.96,.84,.68,1.36,.12);
+      const door = new T.Group();
+      door.position.set(-.35,.30,.96);
+      group.add(door);
+      box(door,'#7f6490',.34,.64,0,.64,1.25,.10);
+      orb(door,'#f2c574',.55,.60,.07,.075);
       for (const x of [-.67,.67]) box(group,'#ffc876',x,2.04,.83,.31,.56,.11);
       box(group,'#a681b8',0,.42,1.12,1.35,.17,.68);
+
+      const ghost = new T.Group();
+      group.add(ghost);
+      orb(ghost,'#f6e6ff',0,.12,0,.36);
+      cylinder(ghost,'#ede0fc',0,-.22,0,.31,.42,.53,16);
+      for (const x of [-.13,.13]) orb(ghost,'#514063',x,.15,.332,.058);
+      return time => {
+        const cycle = (1 + Math.sin(time * .9)) / 2;
+        door.rotation.y = -1.6 * cycle;
+        ghost.visible = cycle > .42;
+        ghost.position.set(.12 + 1.1 * cycle, 1.13 + .22 * Math.sin(time * 2.4), .78 + cycle * .90);
+        ghost.rotation.z = .17 * Math.sin(time * 1.8);
+      };
     }
     function buildCity(group) {
       platform(group,'#427c72');
@@ -91,52 +121,87 @@ window.mountParkScene = async function (stage) {
       hand.position.set(.5,1.45,1);
       hand.rotation.z=-.32;
       box(hand,'#f0975e',0,0,0,.77,.78,.37);
+      const fingers = [];
       for (let i=0;i<4;i++) {
-        const x=-.28+i*.18, h=[.53,.79,.72,.51][i];
-        cylinder(hand,'#f8b876',x,.35+h/2,0,.085,.105,h,9);
-        orb(hand,'#ffcc89',x,.35+h,0,.088);
+        const finger = new T.Group();
+        const height = [.53,.79,.72,.51][i];
+        finger.position.set(-.28+i*.18,.35,0);
+        hand.add(finger);
+        cylinder(finger,'#f8b876',0,height/2,0,.085,.105,height,9);
+        orb(finger,'#ffcc89',0,height,0,.088);
+        fingers.push(finger);
       }
       cylinder(hand,'#f8b876',-.47,.1,0,.1,.12,.44,9).rotation.z=.7;
+      return time => {
+        hand.rotation.z = -.32 + Math.sin(time * 2.1) * .47;
+        hand.position.y = 1.45 + Math.sin(time * 1.2) * .18;
+        fingers.forEach((finger, index) => {
+          finger.rotation.x = (1 + Math.sin(time * 2.4 - index * .4)) * .39;
+        });
+      };
     }
     function buildSubmarine(group) {
       platform(group,'#297f8e');
       cylinder(group,'#4bb4bd',0,.36,.08,1.73,1.73,.12);
-      const hull = orb(group,'#f0bb4f',0,1.34,0,1);
+      const submarine = new T.Group();
+      submarine.position.y = 1.34;
+      group.add(submarine);
+      const hull = orb(submarine,'#f0bb4f',0,0,0,1);
       hull.scale.set(1.51,.67,.73);
-      cylinder(group,'#ef9852',.34,2.05,0,.34,.49,.48);
-      tube(group,'#f2d58a',[[.34,2.25,0],[.34,2.91,0],[.16,3.01,0],[-.28,3.01,0]],.085);
+      cylinder(submarine,'#ef9852',.34,.71,0,.34,.49,.48);
+      tube(submarine,'#f2d58a',[[.34,.91,0],[.34,1.57,0],[.16,1.67,0],[-.28,1.67,0]],.085);
       for (const x of [-.63,0,.67]) {
-        orb(group,'#dd9348',x,1.4,.64,.26);
-        orb(group,'#4297bf',x,1.4,.78,.184);
+        orb(submarine,'#dd9348',x,.06,.64,.26);
+        orb(submarine,'#4297bf',x,.06,.78,.184);
       }
-      for (const x of [-1.72,1.65]) tube(group,'#db7967',[[x,.29,-.5],[x,1.25,-.62],[x*.82,1.87,-1],[x*.76,2.04,-.6]],.15);
+      const tentacles = [-1.72,1.65].map((x) => {
+        const pivot = new T.Group();
+        pivot.position.set(x,.29,-.50);
+        group.add(pivot);
+        tube(pivot,'#db7967',[[0,0,0],[0,.96,-.12],[-x*.18,1.58,-.50],[-x*.24,1.75,-.10]],.15);
+        return pivot;
+      });
+      return time => {
+        submarine.position.y = 1.32 + Math.sin(time * 1.55) * .24;
+        submarine.rotation.z = Math.sin(time * 1.55 + .7) * .13;
+        tentacles.forEach((pivot, index) => { pivot.rotation.z = Math.sin(time * 1.8 + index * 1.4) * .22; });
+      };
     }
     function buildRange(group) {
       platform(group,'#bc654b');
       box(group,'#a7614d',0,1.32,-.62,2.70,2.15,.51);
       box(group,'#efc987',0,1.32,-.32,2.34,1.79,.12);
-      for (const [x,y,r] of [[-.65,1.24,.33],[.58,1.39,.36],[0,1.95,.27]]) {
-        for (const [size,color,z] of [[r,'#fff2cc',-.20],[r*.76,'#d85449',-.15],[r*.48,'#ffebad',-.10],[r*.22,'#353e4d',-.05]]) {
-          cylinder(group,color,x,y,z,size,size,.065,24).rotation.x=Math.PI/2;
+      const targets = [[-.65,1.24,.33],[.58,1.39,.36],[0,1.95,.27]].map(([x,y,radius]) => {
+        const pivot = new T.Group();
+        pivot.position.set(x,y-radius,-.04);
+        group.add(pivot);
+        for (const [size,color,z] of [[radius,'#fff2cc',0],[radius*.76,'#d85449',.05],[radius*.48,'#ffebad',.10],[radius*.22,'#353e4d',.15]]) {
+          cylinder(pivot,color,0,radius,z,size,size,.065,24).rotation.x=Math.PI/2;
         }
-      }
+        return pivot;
+      });
       for (let i=-5;i<=5;i++) {
         box(group,i%2?'#f6dbab':'#df6650',i*.253,2.57,-.26,.258,.22,1.52).rotation.x=.32;
       }
       for (const x of [-1.3,1.3]) cylinder(group,'#f9d89c',x,1.35,.52,.081,.09,2.22,9);
       box(group,'#cf7557',0,.67,.95,2.68,.25,.37);
+      return time => targets.forEach((target, index) => {
+        const lift = (1 + Math.cos(time * 1.85 - index * 2.1)) / 2;
+        target.rotation.x = -.10 - 1.32 * (1 - lift ** 3);
+      });
     }
     const rides = [
       ['aero-sol-3d',-6.8,-3.9,buildFlight], ['abyss-submarine',6.8,-3.9,buildSubmarine],
       ['phantom-darkroom',-7.4,3.7,buildMansion], ['titans-hand-3d',0,3.3,buildCity],
       ['range-challenge',7.4,3.7,buildRange],
     ];
-    for (const [id,x,z,build] of rides) {
+    const animate = [];
+    for (const [,x,z,build] of rides) {
       const group = new T.Group();
       group.position.set(x,0,z);
       group.rotation.y = -.13 * Math.sign(x);
       scene.add(group);
-      build(group);
+      animate.push(build(group));
     }
 
     box(scene,'#66a58f',0,-.7,0,24,1.05,16);
@@ -159,14 +224,25 @@ window.mountParkScene = async function (stage) {
     for (const x of [-.63,.63]) {
       tube(wheel,'#e4a082', [[x*1.25,-2,0],[0,0,0]], .09);
     }
-    mesh(wheel,new T.TorusGeometry(1.78,.065,8,44),'#e07562',0,0,0);
+    const rotor = new T.Group();
+    wheel.add(rotor);
+    mesh(rotor,new T.TorusGeometry(1.78,.065,8,44),'#e07562',0,0,0);
+    const cabins = [];
     for (let i=0;i<8;i++) {
       const a=i*Math.PI/4, x=Math.cos(a)*1.75, y=Math.sin(a)*1.75;
-      tube(wheel,'#f2d8a5', [[0,0,0],[x,y,0]], .027);
-      box(wheel,i%2?'#4d9bbe':'#efa855',x,y-.14,0,.36,.31,.3);
+      tube(rotor,'#f2d8a5', [[0,0,0],[x,y,0]], .027);
+      const cabin = new T.Group();
+      cabin.position.set(x,y,0);
+      rotor.add(cabin);
+      box(cabin,i%2?'#4d9bbe':'#efa855',0,-.14,0,.36,.31,.3);
+      cabins.push(cabin);
     }
+    animate.push(time => {
+      rotor.rotation.z = time * .30;
+      cabins.forEach(cabin => { cabin.rotation.z = -rotor.rotation.z; });
+    });
 
-    function render() {
+    function resize() {
       const {clientWidth:w, clientHeight:h} = stage;
       if (!w || !h) return;
       const aspect=w/h, viewWidth=Math.max(23, 13*aspect), viewHeight=viewWidth/aspect;
@@ -175,7 +251,7 @@ window.mountParkScene = async function (stage) {
       camera.updateMatrixWorld();
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1,document.documentElement.dataset.quality==='smooth' ? 1 : 1.6));
       renderer.setSize(w,h,false);
-      renderer.render(scene,camera);
+      if (isVisible()) renderer.render(scene,camera);
       for(const [id,x,z] of rides) {
         const button=buttons.find(item=>item.dataset.parkRide===id);
         const point=new T.Vector3(x,1.6,z).project(camera);
@@ -186,11 +262,54 @@ window.mountParkScene = async function (stage) {
         button.style.zIndex=z>0?'6':'4';
       }
     }
-    render();
+    const gameStage = document.getElementById('game-stage-overlay');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = null;
+    let lastDraw = null;
+    let elapsed = 0;
+
+    function isVisible() {
+      return !document.hidden && !stage.classList.contains('invisible')
+        && (!gameStage || gameStage.classList.contains('hidden'));
+    }
+
+    function drawFrame(now) {
+      frame = null;
+      if (!isVisible() || reducedMotion.matches) {
+        lastDraw = null;
+        return;
+      }
+      const interval = document.documentElement.dataset.quality === 'smooth' ? 1000 / 30 : 1000 / 60;
+      if (lastDraw === null || now - lastDraw >= interval - .75) {
+        if (lastDraw !== null) elapsed += Math.min(100, now - lastDraw) / 1000;
+        lastDraw = now;
+        animate.forEach(update => update(elapsed));
+        renderer.render(scene, camera);
+      }
+      frame = requestAnimationFrame(drawFrame);
+    }
+
+    function syncAnimation() {
+      if (isVisible() && !reducedMotion.matches) {
+        if (frame === null) frame = requestAnimationFrame(drawFrame);
+      } else {
+        if (frame !== null) cancelAnimationFrame(frame);
+        frame = null;
+        lastDraw = null;
+        if (isVisible()) renderer.render(scene, camera);
+      }
+    }
+
     stage.classList.add('park-rendered');
-    new ResizeObserver(render).observe(stage);
-    const quality = new MutationObserver(render);
-    quality.observe(document.documentElement,{attributes:true,attributeFilter:['data-quality']});
+    resize();
+    syncAnimation();
+    new ResizeObserver(resize).observe(stage);
+    const visibility = new MutationObserver(syncAnimation);
+    visibility.observe(stage,{attributes:true,attributeFilter:['class']});
+    if (gameStage) visibility.observe(gameStage,{attributes:true,attributeFilter:['class']});
+    new MutationObserver(resize).observe(document.documentElement,{attributes:true,attributeFilter:['data-quality']});
+    document.addEventListener('visibilitychange', syncAnimation);
+    reducedMotion.addEventListener('change', syncAnimation);
   } catch (_) {
     canvas.hidden = true;
   }
