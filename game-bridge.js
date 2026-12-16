@@ -22,6 +22,7 @@
   const MotionBridge = {
     _initialized: false,
     _started: false,
+    _usedLocalInput: false,
     _quality: new URLSearchParams(global.location.search).get('quality') === 'smooth' ? 'smooth' : 'standard',
 
     isSmooth() { return this._quality === 'smooth'; },
@@ -97,6 +98,21 @@
 
       if (!this._initialized) {
         this._initialized = true;
+        if (this.isEmbedded()) {
+          global.document.addEventListener('keydown', event => {
+            if (event.isTrusted && this._started && !this.isPaused()
+              && !event.target.closest?.('input, textarea, select, button, [contenteditable]')
+              && /^(Arrow(Up|Down|Left|Right)|Key[WASDQERFXZ]|Space|Shift(Left|Right))$/.test(event.code)) {
+              this._usedLocalInput = true;
+            }
+          }, true);
+          global.document.addEventListener('pointerdown', event => {
+            if (event.isTrusted && this._started && !this.isPaused() &&
+                event.target.closest?.('canvas, #local-touch-panel, [id^="local-"][id$="-btn"]')) {
+              this._usedLocalInput = true;
+            }
+          }, true);
+        }
         global.addEventListener('message', (event) => {
           const data = event && event.data;
           if (!data || event.source !== global.parent || data.source !== 'MOTION_PORTAL') return;
@@ -107,6 +123,7 @@
             if (this._handlers.onPlayers) this._handlers.onPlayers(this._players);
           } else if (evtName === 'GAME_START') {
             this._started = true;
+            this._usedLocalInput = false;
             if (this._handlers.onGameStart) this._handlers.onGameStart(payload || {});
           } else if (evtName === 'SET_QUALITY') {
             const mode = payload?.mode === 'smooth' ? 'smooth' : 'standard';
@@ -147,8 +164,14 @@
       } catch (_) {}
     },
 
+    beginRound() {
+      if (!this.isEmbedded()) return;
+      this._usedLocalInput = false;
+      global.parent.postMessage({ source: 'MOTION_GAME', event: 'ROUND_STARTED' }, '*');
+    },
+
     /** 回報本局最終成績至主殼排行榜，讓玩家輸入姓名登入排行榜 */
-    reportScore({ gameId, gameTitle, score, detail = '' } = {}) {
+    reportScore({ gameId, gameTitle, score, detail = '', playerScores } = {}) {
       if (!this.isEmbedded()) return;
       try {
         global.parent.postMessage(
@@ -159,11 +182,13 @@
               gameId: gameId || 'unknown',
               gameTitle: gameTitle || '體感挑戰',
               score: Math.round(Number(score) || 0),
-              detail: String(detail || '')
+              detail: String(detail || ''),
+              localInput: this._usedLocalInput, playerScores
             }
           },
           '*'
         );
+        this._usedLocalInput = false;
       } catch (_) {}
     },
 

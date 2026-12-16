@@ -261,6 +261,9 @@ function startSkyDuel({
     if (remaining <= 0) {
       phase = 'finished';
       pilots.forEach((p) => (p.ready = false));
+      if (embedded) {
+        MotionBridge.reportScore({ playerScores: pilots.map(p => ({ playerId: p.id, score: p.points })) });
+      }
     }
   }
   function setText(element, value) {
@@ -335,6 +338,7 @@ function startSkyDuel({
       countdown -= elapsed;
       if (countdown <= 0) {
         phase = 'playing';
+        if (embedded) MotionBridge.beginRound();
         elapsed = -countdown;
       }
     }

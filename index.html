@@ -303,6 +303,7 @@
     }
   </style>
   <script src="park-scene.js"></script>
+  <script src="aim-input.js"></script>
 </head>
 <body class="carnival-sky-bg min-h-screen overflow-hidden select-none">
 
@@ -645,6 +646,7 @@
           🏆 20 秒嘉年華打靶時間到！
         </div>
         <div id="range-result-rank" class="text-3xl font-black text-ink mt-1">神射手！</div>
+        <p id="range-result-control" class="text-xs font-bold text-amber-900"></p>
         <p class="text-xs text-amber-900/65 font-bold mt-1">三層木架上的紙靶通通倒下啦！看看剛才的戰績：</p>
 
         <div class="grid grid-cols-3 gap-2.5 my-4">
@@ -740,18 +742,19 @@
             <span class="w-10 h-10 rounded-2xl bg-amber-100 text-2xl flex items-center justify-center">🏆</span>
             <div>
               <h3 class="text-xl font-black text-ink">嘉年華榮耀排行榜</h3>
-              <p class="text-[11px] font-bold text-amber-900/60">完成各項體感挑戰即可輸入姓名登錄</p>
+              <p class="text-[11px] font-bold text-amber-900/60">選擇關卡和操控方式查看排名</p>
             </div>
           </div>
           <button id="btn-close-leaderboard" type="button" class="w-10 h-10 rounded-full bg-amber-100 hover:bg-amber-200 text-ink font-black text-base btn-tactile">✕</button>
         </div>
 
         <div id="lb-tabs" class="flex flex-wrap gap-1.5 mb-4"></div>
+        <div id="lb-modes" class="flex flex-wrap gap-1.5 mb-3" aria-label="操控方式"></div>
         <div id="lb-list" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[220px]"></div>
 
         <div class="pt-4 mt-4 border-t border-amber-200/70 flex items-center justify-between gap-2">
           <button id="btn-lb-clear" type="button" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-black btn-tactile">
-            🗑️ 清除此分類紀錄
+            🗑️ 清除此榜紀錄
           </button>
           <button id="btn-lb-done" type="button" class="px-5 py-2.5 rounded-xl bg-[#5E361E] hover:bg-[#4A2814] text-amber-50 text-xs font-black btn-tactile">
             關閉排行榜
@@ -945,6 +948,22 @@
       'range-challenge': [['TRIGGER_DOWN', '發射']]
     };
     const LOBBY_ACTIONS = [['TRIGGER_DOWN', '發射／點選'], ['SHAKE', '歡呼']];
+
+    const RANK_MODES = {
+      TOUCH: '觸控', GYRO: '陀螺儀', GESTURE: '手勢', PC: '鍵盤／滑鼠',
+      MIXED: '混合操控', UNKNOWN: '未記錄操控'
+    };
+
+    function rankingMode(inputs, fallback = 'UNKNOWN') {
+      if (inputs.size > 1) return 'MIXED';
+      return inputs.values().next().value || fallback;
+    }
+
+    function escapeRankingText(value) {
+      return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[character]);
+    }
 
     function cleanPlayerName(name) {
       return String(name || '').replace(/[<>&"']/g, '').trim().slice(0, 10);
@@ -1165,17 +1184,32 @@
        ========================================================================= */
     const LeaderboardManager = {
       STORAGE_KEY: 'motionclass_leaderboard_v1',
-      activeFilter: 'all',
+      activeFilter: 'range-20s',
+      activeMode: 'TOUCH',
       pendingScore: null,
       clearArmed: false,
       clearTimer: null,
 
-      getCategories() {
-        return [
-          { id: 'all', label: '🌟 全部' },
-          { id: 'range-20s', label: '🎯 20秒打靶' },
-          ...GAMES_REGISTRY.map(g => ({ id: g.id, label: `${g.emoji || '🎮'} ${g.title}` }))
+      getCategories(records) {
+        const categories = [
+          { id: 'range-20s', label: '20 秒打靶' },
+          ...GAMES_REGISTRY.map(game => ({ id: game.id, label: game.title })),
+          { id: 'aero-sol-duel', label: 'AERO 雙人搶分' }
         ];
+        for (const record of records) {
+          if (record.gameId && !categories.some(category => category.id === record.gameId)) {
+            categories.push({ id: record.gameId, label: record.gameTitle || record.gameId });
+          }
+        }
+        return categories;
+      },
+
+      modeOf(record) {
+        return Object.hasOwn(RANK_MODES, record.controlType) ? record.controlType : 'UNKNOWN';
+      },
+
+      matchesBoard(record) {
+        return record.gameId === this.activeFilter && this.modeOf(record) === this.activeMode;
       },
 
       loadAll() {
@@ -1187,16 +1221,17 @@
       },
 
       saveAll(records) {
-        try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(records.slice(0, 200))); } catch (_) {}
+        try { localStorage.setItem(this.STORAGE_KEY, JSON.stringify(records)); } catch (_) {}
       },
 
-      addEntry({ gameId, gameTitle, name, score, detail = '' }) {
+      addEntry({ gameId, gameTitle, name, score, detail = '', controlType }) {
         const cleanName = (String(name || '').trim() || '匿名神射手').slice(0, 12);
         const entry = {
           id: 'lb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           gameId: gameId || 'range-20s',
           gameTitle: gameTitle || '20秒嘉年華打靶',
           name: cleanName,
+          controlType: this.modeOf({ controlType }),
           score: Math.round(Number(score) || 0),
           detail: String(detail || ''),
           ts: Date.now()
@@ -1204,17 +1239,20 @@
         const list = this.loadAll();
         list.push(entry);
         list.sort((a, b) => b.score - a.score || b.ts - a.ts);
-        this.saveAll(list);
+        let divisionCount = 0;
+        this.saveAll(list.filter(record => record.gameId !== entry.gameId
+          || this.modeOf(record) !== entry.controlType || ++divisionCount <= 200));
         SoundFX.play('goldHit');
         showToast(`🏆 ${cleanName} 已登入【${entry.gameTitle}】排行榜（${entry.score} 分）！`, 'success');
         return entry;
       },
 
-      open(filterId = 'all') {
-        this.activeFilter = filterId || 'all';
+      open(filterId = this.activeFilter, controlType = this.activeMode) {
+        this.activeFilter = filterId === 'all' || !filterId ? 'range-20s' : filterId;
+        this.activeMode = this.modeOf({ controlType });
         this.clearArmed = false;
         const clearBtn = document.getElementById('btn-lb-clear');
-        if (clearBtn) clearBtn.textContent = '🗑️ 清除此分類紀錄';
+        if (clearBtn) clearBtn.textContent = '🗑️ 清除此榜紀錄';
         this.renderModal();
         document.getElementById('leaderboard-modal').classList.remove('hidden');
         HostEngine.ensureCrosshairsVisibleForUI();
@@ -1229,24 +1267,25 @@
         const listEl = document.getElementById('lb-list');
         if (!tabsEl || !listEl) return;
 
-        const cats = this.getCategories();
-        tabsEl.innerHTML = cats.map(c => {
-          const active = c.id === this.activeFilter;
-          return `<button type="button" data-lb-tab="${c.id}" class="px-3 py-1.5 rounded-xl text-xs font-black transition btn-tactile ${active ? 'bg-[#5E361E] text-amber-50 shadow-sm' : 'bg-amber-50 hover:bg-amber-100 text-ink'}">${c.label}</button>`;
-        }).join('');
-
-        tabsEl.querySelectorAll('[data-lb-tab]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            this.activeFilter = btn.dataset.lbTab;
-            this.clearArmed = false;
-            const clearBtn = document.getElementById('btn-lb-clear');
-            if (clearBtn) clearBtn.textContent = '🗑️ 清除此分類紀錄';
-            this.renderModal();
-          });
-        });
-
         const all = this.loadAll();
-        const filtered = (this.activeFilter === 'all' ? all : all.filter(r => r.gameId === this.activeFilter))
+        const cats = this.getCategories(all);
+        const modesEl = document.getElementById('lb-modes');
+        const renderFilters = (container, choices, selected, key) => {
+          container.innerHTML = choices.map(({ id, label }) => {
+            const active = id === selected;
+            return `<button type="button" data-${key}="${escapeRankingText(id)}" aria-pressed="${active}" class="px-3 py-1.5 rounded-xl text-xs font-black ${active ? 'bg-[#5E361E] text-amber-50' : 'bg-amber-50 text-ink'}">${escapeRankingText(label)}</button>`;
+          }).join('');
+          container.querySelectorAll(`[data-${key}]`).forEach(button => {
+            button.onclick = () => this.open(
+              key === 'lb-tab' ? button.dataset.lbTab : this.activeFilter,
+              key === 'lb-mode' ? button.dataset.lbMode : this.activeMode
+            );
+          });
+        };
+        renderFilters(tabsEl, cats, this.activeFilter, 'lb-tab');
+        renderFilters(modesEl, Object.entries(RANK_MODES).map(([id, label]) => ({ id, label })), this.activeMode, 'lb-mode');
+
+        const filtered = all.filter(record => this.matchesBoard(record))
           .sort((a, b) => b.score - a.score || b.ts - a.ts)
           .slice(0, 12);
 
@@ -1270,25 +1309,25 @@
                 <span class="w-8 text-center text-lg font-black ${idx < 3 ? '' : 'text-amber-900/40 text-sm'}">${medals[idx] || `#${idx + 1}`}</span>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-black text-ink text-sm truncate">${r.name}</span>
-                    ${this.activeFilter === 'all' ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-[10px] font-bold text-amber-900">${r.gameTitle}</span>` : ''}
+                    <span class="font-black text-ink text-sm truncate">${escapeRankingText(r.name)}</span>
                   </div>
-                  <div class="text-[11px] font-bold text-amber-900/50">${r.detail ? `${r.detail} · ` : ''}${timeStr}</div>
+                  <div class="text-[11px] font-bold text-amber-900/50">${r.detail ? `${escapeRankingText(r.detail)} · ` : ''}${timeStr}</div>
                 </div>
               </div>
               <div class="text-right shrink-0">
-                <div class="text-lg font-black text-carnival tabular-nums">${r.score.toLocaleString()}</div>
+                <div class="text-lg font-black text-carnival tabular-nums">${(Number(r.score) || 0).toLocaleString()}</div>
                 <div class="text-[10px] font-bold text-amber-900/50">分</div>
               </div>
             </div>`;
         }).join('');
       },
 
-      openScoreSubmit({ gameId, gameTitle, score, detail = '' }) {
-        this.pendingScore = { gameId, gameTitle, score: Math.round(Number(score) || 0), detail, saved: false };
+      openScoreSubmit({ gameId, gameTitle, score, detail = '', controlType }) {
+        this.pendingScore = { gameId, gameTitle, score: Math.round(Number(score) || 0), detail, controlType: this.modeOf({ controlType }), saved: false };
         document.getElementById('sub-game-title').textContent = gameTitle || '體感挑戰';
         document.getElementById('sub-game-score').textContent = this.pendingScore.score.toLocaleString();
-        document.getElementById('sub-game-detail').textContent = detail || '';
+        document.getElementById('sub-game-detail').textContent =
+          [detail, RANK_MODES[this.pendingScore.controlType]].filter(Boolean).join(' · ');
 
         const leader = HostEngine.leaderId ? HostEngine.players.get(HostEngine.leaderId) : null;
         const nameInput = document.getElementById('sub-player-name');
@@ -1302,6 +1341,7 @@
           type: 'SWITCH_CONTROLLER',
           mode: 'LEADERBOARD_SUBMIT',
           gameId, gameTitle, score: this.pendingScore.score, detail,
+          controlType: this.pendingScore.controlType,
           hintText: '輸入姓名登入排行榜，或切換遙控器點選大屏按鈕！'
         });
         HostEngine.ensureCrosshairsVisibleForUI();
@@ -1333,14 +1373,13 @@
           clearTimeout(this.clearTimer);
           this.clearTimer = setTimeout(() => {
             this.clearArmed = false;
-            if (btn) btn.textContent = '🗑️ 清除此分類紀錄';
+            if (btn) btn.textContent = '🗑️ 清除此榜紀錄';
           }, 3500);
           return;
         }
         this.clearArmed = false;
-        if (btn) btn.textContent = '🗑️ 清除此分類紀錄';
-        if (this.activeFilter === 'all') this.saveAll([]);
-        else this.saveAll(this.loadAll().filter(r => r.gameId !== this.activeFilter));
+        if (btn) btn.textContent = '🗑️ 清除此榜紀錄';
+        this.saveAll(this.loadAll().filter(record => !this.matchesBoard(record)));
         showToast('已清除排行榜紀錄', 'info');
         this.renderModal();
       }
@@ -1381,7 +1420,7 @@
       start() {
         if (HostEngine.state !== 'LOBBY' || this.active) return;
         this.active = true; this.hits = 0; this.score = 0; this.combo = 0; this.maxCombo = 0;
-        this.playerStats = {}; this.lastWholeSec = this.durationSec;
+        this.playerStats = {}; this.usedControls = new Set(); this.lastWholeSec = this.durationSec;
         this.pausedAt = null;
         this.pauseElapsed = 0;
         this.endTime = this.now() + this.durationSec * 1000;
@@ -1465,6 +1504,7 @@
 
       handleShotAt(clientX, clientY, shooter) {
         if (!this.active || this.pausedAt !== null) return false;
+        this.usedControls.add(shooter ? (shooter.lobbyControl || 'TOUCH') : 'PC');
         let hitObj = null;
         for (let i = this.activeTargets.length - 1; i >= 0; i--) {
           const item = this.activeTargets[i];
@@ -1580,6 +1620,8 @@
         else if (this.hits >= 5) rankTitle = '⭐ 潛力射擊新星！';
 
         document.getElementById('range-result-rank').textContent = rankTitle;
+        this.controlType = rankingMode(this.usedControls);
+        document.getElementById('range-result-control').textContent = RANK_MODES[this.controlType];
         document.getElementById('res-total-hits').textContent = String(this.hits);
         document.getElementById('res-total-score').textContent = String(this.score);
         document.getElementById('res-max-combo').textContent = String(this.maxCombo);
@@ -1616,7 +1658,7 @@
 
         HostEngine.broadcastToAll({
           type: 'SWITCH_CONTROLLER', mode: 'LEADERBOARD_SUBMIT',
-          gameId: 'range-result', gameTitle: '🎯 20 秒打靶結算', score: this.score,
+          gameId: 'range-result', gameTitle: '🎯 20 秒打靶結算', score: this.score, controlType: this.controlType,
           hintText: '可輸入姓名登榜，或操作大屏再挑戰。'
         });
         HostEngine.broadcastClassroomState();
@@ -1654,6 +1696,7 @@
       state: 'LOBBY',
       activeGame: null,
       waitingForControl: false,
+      roundInputs: new Map(),
       gameIframeReady: false,
       gameStartInfo: null,
       teacherMode: false,
@@ -1888,13 +1931,18 @@
         }
 
         if (msg.type === 'SENSOR_FRAME') {
+          if (msg.pointer && (!Number.isFinite(msg.pointer.nx) || !Number.isFinite(msg.pointer.ny))) return;
+          const moved = msg.pointer && Math.hypot(msg.pointer.nx - player.nx, msg.pointer.ny - player.ny) > 0.0015;
           if (msg.pointer) {
             player.nx = clamp(msg.pointer.nx, 0, 1);
             player.ny = clamp(msg.pointer.ny, 0, 1);
           }
           if (this.paused) return;
           if (this.shouldShowRemotePointer()) this.updatePlayerCrosshair(player);
-          else if (this.acceptsGameInput(player)) this.forwardToGameIframe('SENSOR_FRAME', msg);
+          else if (this.acceptsGameInput(player)) {
+            if (moved) this.recordRoundInput(player);
+            this.forwardToGameIframe('SENSOR_FRAME', msg);
+          }
           return;
         }
 
@@ -1927,9 +1975,38 @@
               this.firePlayerBlaster(player);
             }
           } else if (this.acceptsGameInput(player)) {
+            if (['TRIGGER_DOWN', 'BTN_A', 'BTN_B', 'SHAKE'].includes(msg.action)) this.recordRoundInput(player);
             this.forwardToGameIframe('ACTION', msg);
           }
         }
+      },
+
+      recordRoundInput(player) {
+        if (!this.roundInputs.has(player.playerId)) this.roundInputs.set(player.playerId, new Set());
+        this.roundInputs.get(player.playerId).add(player.gameControl);
+      },
+
+      submitChildScore(report) {
+        if (this.duelMode && Array.isArray(report.playerScores)) {
+          for (const result of report.playerScores.slice(0, 2)) {
+            const player = this.seatedPlayers.find(candidate => candidate.playerId === result?.playerId);
+            if (!player || !Number.isFinite(result.score)) continue;
+            LeaderboardManager.addEntry({
+              gameId: 'aero-sol-duel', gameTitle: 'AERO 雙人搶分', name: player.name, score: result.score,
+              controlType: rankingMode(this.roundInputs.get(player.playerId) || new Set(), player.gameControl)
+            });
+          }
+        } else {
+          const modes = new Set([...this.roundInputs.values()].flatMap(controls => [...controls]));
+          if (report.localInput) modes.add('PC');
+          const controlType = rankingMode(modes, this.gameStartInfo?.controlType);
+          LeaderboardManager.openScoreSubmit({
+            gameId: report.gameId || this.activeGame.id,
+            gameTitle: report.gameTitle || this.activeGame.title,
+            score: report.score, detail: report.detail, controlType
+          });
+        }
+        this.roundInputs.clear();
       },
 
       acceptsGameInput(player) {
@@ -2009,6 +2086,7 @@
           allowed: this.seatedPlayers.includes(player),
           activeGame: this.activeGame?.id || (TargetRangeGame.active ? 'range-challenge' : rangeResult ? 'range-result' : null),
           mode: currentMode, score: rangeResult ? TargetRangeGame.score : undefined,
+          controlType: rangeResult ? TargetRangeGame.controlType : undefined,
           targetMode: this.activeGame ? this.activeGame.controllerMode : 'LOBBY_POINTER',
           controlOptions: this.activeGame ? (this.activeGame.controlOptions || []) : [],
           gameTitle: this.activeGame ? this.activeGame.title : (TargetRangeGame.active ? '🎯 20秒嘉年華打靶中！' : '嘉年華 3D 遊樂園'),
@@ -2271,6 +2349,7 @@
         this.activeGame = game;
         this.gameIframeReady = false;
         this.gameStartInfo = null;
+        this.roundInputs.clear();
         if (preferredLeader && this.leaderId !== preferredLeader.playerId) {
           this.leaderId = preferredLeader.playerId;
           this.renderPlayersDock();
@@ -2575,7 +2654,7 @@
         document.getElementById('btn-stop-range').addEventListener('click', () => TargetRangeGame.stopAndRestoreLobby());
         document.getElementById('btn-range-replay').addEventListener('click', () => TargetRangeGame.start());
         document.getElementById('btn-range-back-lobby').addEventListener('click', () => TargetRangeGame.stopAndRestoreLobby());
-        document.getElementById('btn-range-view-lb').addEventListener('click', () => LeaderboardManager.open('range-20s'));
+        document.getElementById('btn-range-view-lb').addEventListener('click', () => LeaderboardManager.open('range-20s', TargetRangeGame.controlType));
         document.getElementById('btn-range-lb-save').addEventListener('click', () => {
           const inp = document.getElementById('range-lb-name');
           const btn = document.getElementById('btn-range-lb-save');
@@ -2583,7 +2662,7 @@
           const name = (inp ? inp.value : '').trim() || '神射手';
           LeaderboardManager.addEntry({
             gameId: 'range-20s', gameTitle: '20秒嘉年華打靶', name,
-            score: TargetRangeGame.score,
+            score: TargetRangeGame.score, controlType: TargetRangeGame.controlType,
             detail: `命中 ${TargetRangeGame.hits} 靶 · 最高連擊 x${TargetRangeGame.maxCombo}`
           });
           if (btn) { btn.disabled = true; btn.textContent = '✅ 已登榜'; }
@@ -2591,7 +2670,7 @@
         });
 
         // 排行榜與登榜彈窗事件
-        document.getElementById('btn-open-leaderboard').addEventListener('click', () => LeaderboardManager.open('all'));
+        document.getElementById('btn-open-leaderboard').addEventListener('click', () => LeaderboardManager.open());
         document.getElementById('btn-close-leaderboard').addEventListener('click', () => LeaderboardManager.close());
         document.getElementById('btn-lb-done').addEventListener('click', () => LeaderboardManager.close());
         document.getElementById('btn-lb-clear').addEventListener('click', () => LeaderboardManager.handleClearClick());
@@ -2602,7 +2681,7 @@
         document.getElementById('btn-sub-save').addEventListener('click', () => LeaderboardManager.submitPendingScore());
         document.getElementById('btn-sub-view-lb').addEventListener('click', () => {
           const gid = LeaderboardManager.pendingScore ? LeaderboardManager.pendingScore.gameId : 'all';
-          LeaderboardManager.open(gid);
+          LeaderboardManager.open(gid, LeaderboardManager.pendingScore?.controlType);
         });
         document.getElementById('btn-sub-replay').addEventListener('click', () => {
           const gid = this.activeGame ? this.activeGame.id : null;
@@ -2648,13 +2727,10 @@
             const { playerId, pattern } = d.payload || {};
             if (playerId && this.players.has(playerId)) this.sendToPlayer(this.players.get(playerId), { type: 'HAPTIC', pattern: pattern || [35] });
             else if (!playerId) this.broadcastToAll({ type: 'HAPTIC', pattern: pattern || [35] });
+          } else if (d.event === 'ROUND_STARTED' && this.duelMode) {
+            this.roundInputs.clear();
           } else if (d.event === 'REPORT_SCORE') {
-            const p = d.payload || {};
-            LeaderboardManager.openScoreSubmit({
-              gameId: p.gameId || (this.activeGame ? this.activeGame.id : 'unknown'),
-              gameTitle: p.gameTitle || (this.activeGame ? this.activeGame.title : '體感挑戰'),
-              score: p.score || 0, detail: p.detail || ''
-            });
+            this.submitChildScore(d.payload || {});
           } else if (d.event === 'EXIT_TO_LOBBY') {
             this.exitGameToLobby();
           }
@@ -2674,7 +2750,7 @@
           } else if (e.key.toLowerCase() === 'd') {
             VirtualSimulator.toggle();
           } else if (e.key.toLowerCase() === 'l') {
-            if (document.getElementById('leaderboard-modal').classList.contains('hidden')) LeaderboardManager.open('all');
+            if (document.getElementById('leaderboard-modal').classList.contains('hidden')) LeaderboardManager.open();
             else LeaderboardManager.close();
           }
         });
@@ -2733,6 +2809,7 @@
         this.peer = null; this.conn = null; this.sensorsBound = false; this.heartbeatTimer = null;
         this.useGyro = false; this.baseAlpha = null; this.baseBeta = null;
         this.pointer = { nx: 0.5, ny: 0.5 };
+        this.clearAimMotion();
         this.lastAccel = { x: 0, y: 0, z: 0 };
         this.lastSendTs = 0; this.lastShakeTs = 0; this.homeHoldTimer = null;
 
@@ -2912,16 +2989,12 @@
           this.lastOrientation = { alpha: e.alpha, beta: e.beta };
           if (this.baseAlpha === null) {
             this.baseAlpha = e.alpha; this.baseBeta = e.beta;
+            this.clearAimMotion();
             this.pointer = { nx: 0.5, ny: 0.5 };
             this.setGyroStatus('已置中。需要時可再次校正。');
           }
-          const deltaAlpha = ((e.alpha - this.baseAlpha + 540) % 360) - 180;
-          const deltaBeta = e.beta - this.baseBeta;
-          const targetNx = clamp(0.5 - deltaAlpha / 70, 0, 1);
-          const targetNy = clamp(0.5 - deltaBeta / 50, 0, 1);
-          if (Math.abs(targetNx - this.pointer.nx) > 0.003) this.pointer.nx += (targetNx - this.pointer.nx) * 0.25;
-          if (Math.abs(targetNy - this.pointer.ny) > 0.003) this.pointer.ny += (targetNy - this.pointer.ny) * 0.25;
-          this.emitSensorThrottled({ alpha: e.alpha, beta: e.beta, gamma: e.gamma || 0 });
+          const target = AimInput.gyro(e, { alpha: this.baseAlpha, beta: this.baseBeta }, this.activeGameId === 'aero-sol-3d');
+          this.updateAim(target, 'GYRO', { alpha: e.alpha, beta: e.beta, gamma: e.gamma || 0 });
         });
         window.addEventListener('devicemotion', (e) => {
           if (!this.connected || !this.useGyro || !e.accelerationIncludingGravity) return;
@@ -2937,18 +3010,59 @@
         });
       }
 
+      clearAimMotion() {
+        if (this.aimFrame != null) cancelAnimationFrame(this.aimFrame);
+        this.aimFrame = null;
+        this.aimTarget = null;
+        this.lastAimTime = null;
+      }
+
+      updateAim(target, source, orientation) {
+        // The lobby is an absolute remote for moving directly to buttons and QR codes.
+        if (source === 'TOUCH' && !this.activeGameId) {
+          this.clearAimMotion();
+          this.pointer = target;
+          this.renderAimDot();
+          this.emitSensorThrottled();
+          return;
+        }
+        this.aimTarget = target;
+        this.aimSource = source;
+        this.aimOrientation = orientation;
+        if (this.aimFrame != null) return;
+        const tick = now => {
+          const elapsed = this.lastAimTime === null ? 16 : Math.min(40, now - this.lastAimTime);
+          this.lastAimTime = now;
+          this.pointer = AimInput.step(this.pointer, this.aimTarget, this.aimSource, elapsed);
+          this.renderAimDot();
+          if (this.pointer.nx === this.aimTarget.nx && this.pointer.ny === this.aimTarget.ny) {
+            this.emitSensorThrottled(this.aimOrientation, true);
+            this.clearAimMotion();
+          } else {
+            this.emitSensorThrottled(this.aimOrientation);
+            this.aimFrame = requestAnimationFrame(tick);
+          }
+        };
+        this.aimFrame = requestAnimationFrame(tick);
+      }
+
+      renderAimDot() {
+        const dot = this.mountEl.querySelector('.ctrl-pad-dot');
+        if (!dot) return;
+        dot.style.left = `${this.pointer.nx * 100}%`;
+        dot.style.top = `${this.pointer.ny * 100}%`;
+      }
+
       emitSensorThrottled(orientation = { alpha: 0, beta: 0, gamma: 0 }, force = false) {
         const now = performance.now();
-        if (!this.allowed || !force && now - this.lastSendTs < 33) return;
+        const interval = this.activeGameId === 'aero-sol-3d' ? 16 : 33;
+        if (!this.allowed || (!force && now - this.lastSendTs < interval)) return;
         this.lastSendTs = now;
         this.sendToHost({
           type: 'SENSOR_FRAME', playerId: this.playerId, ts: Date.now(),
           pointer: { nx: this.pointer.nx, ny: this.pointer.ny }, orientation, accel: this.lastAccel
         });
-        this.mountEl.querySelectorAll('.ctrl-pad-dot').forEach(dot => {
-          dot.style.left = `${this.pointer.nx * 100}%`;
-          dot.style.top = `${this.pointer.ny * 100}%`;
-        });
+        this.renderAimDot();
       }
 
       sendToHost(payload) {
@@ -2958,6 +3072,7 @@
 
       sendAction(action, cancelled = false) {
         if (this.roomPaused || !this.allowed) return;
+        if (this.currentControl === 'GESTURE' && !this.gestureActive && action === 'TRIGGER_DOWN') return;
         if (action !== 'TRIGGER_UP' && action !== 'HOME_HOLD' && action !== 'RECENTER') {
           const control = this.mountEl.querySelector(`[data-phone-action="${action}"]`);
           if (!control || control.hidden) return;
@@ -2998,6 +3113,7 @@
       }
 
       openControls() {
+        this.clearAimMotion();
         this.releaseTrigger();
         this.stopGestureCamera();
         this.useGyro = false;
@@ -3006,6 +3122,7 @@
       }
 
       applyControl(choice) {
+        this.clearAimMotion();
         this.releaseTrigger();
         this.stopGestureCamera();
         this.useGyro = choice === 'GYRO';
@@ -3035,6 +3152,7 @@
       }
 
       stopGestureCamera() {
+        this.clearAimMotion();
         this.gestureSession++;
         this.gestureActive = false;
         if (this.gestureRaf) { cancelAnimationFrame(this.gestureRaf); this.gestureRaf = null; }
@@ -3065,7 +3183,7 @@
           this.gameTitle = msg.gameTitle || '嘉年華 3D 遊樂園';
           this.hintText = msg.hintText || '';
           if (this.mode === 'LEADERBOARD_SUBMIT') {
-            this.scorePayload = { score: msg.score || 0, detail: msg.detail || '' };
+            this.scorePayload = { score: msg.score || 0, detail: msg.detail || '', controlType: msg.controlType };
             this.useGyro = false;
           } else if (this.activeGame && this.controlOptions.some(opt => opt.id === (msg.gameControl || this.lobbyControl || 'TOUCH'))) {
             this.applyControl(msg.gameControl || this.lobbyControl || 'TOUCH');
@@ -3084,6 +3202,7 @@
         } else if (msg.type === 'ROOM_ACCESS') {
           const changed = this.allowed !== msg.allowed;
           this.allowed = msg.allowed;
+          if (!this.allowed) this.clearAimMotion();
           this.primary = msg.primary;
           this.updateAccess();
           if (changed && this.mode === 'GESTURE_CAM') {
@@ -3095,6 +3214,7 @@
           if (msg.paused && !this.roomPaused) {
             this.heldTrigger = false;
             this.gestureFistDown = false;
+            this.clearAimMotion();
           }
           this.roomPaused = Boolean(msg.paused);
           const status = this.mountEl.querySelector('.ctrl-classroom-status');
@@ -3231,6 +3351,7 @@
           this.setGyroStatus('等待感測器。請稍微轉動手機，或切換觸控。');
           return;
         }
+        this.clearAimMotion();
         this.baseAlpha = this.lastOrientation.alpha;
         this.baseBeta = this.lastOrientation.beta;
         this.pointer = { nx: 0.5, ny: 0.5 };
@@ -3384,6 +3505,7 @@
               <div class="text-4xl">🏆</div>
               <div>
                 <div class="text-xs font-black text-amber-700">${this.gameTitle}</div>
+              <div class="text-xs font-bold text-amber-900">${RANK_MODES[this.scorePayload?.controlType] || ''}</div>
                 <div class="text-3xl font-black text-carnival tabular-nums mt-0.5">${sc.toLocaleString()} 分</div>
               </div>
               <div class="text-left space-y-1.5">
@@ -3436,27 +3558,29 @@
               </div>
             </div>
           `;
-          this.bindTouchpad(body.querySelector('.ctrl-touchpad'), body.querySelector('.ctrl-pad-dot'));
+          this.bindTouchpad(body.querySelector('.ctrl-touchpad'));
           this.renderPhoneActions(body);
         }
       }
 
-      bindTouchpad(padEl, dotEl) {
-        if (!padEl) return;
-        let dragging = false;
-        const updateFromEvent = (e) => {
-          const rect = padEl.getBoundingClientRect();
-          const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-          const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
-          this.pointer.nx = nx; this.pointer.ny = ny;
-          if (dotEl) { dotEl.style.left = `${nx * 100}%`; dotEl.style.top = `${ny * 100}%`; }
-          this.emitSensorThrottled();
-        };
-        padEl.addEventListener('pointerdown', (e) => { e.preventDefault(); dragging = true; padEl.setPointerCapture(e.pointerId); updateFromEvent(e); });
-        padEl.addEventListener('pointermove', (e) => { if (dragging) updateFromEvent(e); });
-        const release = () => {
-          dragging = false;
+      bindTouchpad(padEl) {
+        if (!padEl || this.useGyro) return;
+        let pointerId = null;
+        const update = event => this.updateAim(AimInput.touch(event.clientX, event.clientY, padEl.getBoundingClientRect()), 'TOUCH');
+        padEl.addEventListener('pointerdown', event => {
+          if (pointerId !== null) return;
+          event.preventDefault();
+          pointerId = event.pointerId;
+          padEl.setPointerCapture(pointerId);
+          update(event);
+        });
+        padEl.addEventListener('pointermove', event => { if (event.pointerId === pointerId) update(event); });
+        const release = event => {
+          if (event.pointerId !== pointerId) return;
+          pointerId = null;
+          if (!this.activeGameId) this.emitSensorThrottled(undefined, true);
           if (this.duel && this.currentControl === 'TOUCH') {
+            this.clearAimMotion();
             this.pointer = { nx: 0.5, ny: 0.5 };
             this.emitSensorThrottled(undefined, true);
           }
@@ -3493,7 +3617,7 @@
           this.stopGestureCamera();
           statusEl.textContent = message;
           fallbackEl.classList.remove('hidden');
-          this.bindTouchpad(fallbackEl, fallbackEl.querySelector('.ctrl-pad-dot'));
+          this.bindTouchpad(fallbackEl);
           this.currentControl = 'TOUCH';
           if (!this.activeGame && this.lobbyControl === 'GESTURE') {
             this.lobbyControl = 'TOUCH';
@@ -3548,6 +3672,7 @@
               const titan = this.activeGameId === 'titans-hand-3d';
               trackingLostAt ??= performance.now();
               if (titan && performance.now() - trackingLostAt < 300) return;
+              this.clearAimMotion();
               openPalmSeen = false;
               fistFrames = 0;
               previousX = null;
@@ -3565,11 +3690,9 @@
               ctx.beginPath(); ctx.arc((1 - pt.x) * canvasEl.width, pt.y * canvasEl.height, 4, 0, Math.PI * 2); ctx.fill();
             });
             const palm = hand[9];
-            const nx = clamp((0.86 - palm.x) / 0.72, 0, 1);
-            const ny = clamp((palm.y - 0.14) / 0.72, 0, 1);
-            this.pointer.nx += (nx - this.pointer.nx) * 0.4;
-            this.pointer.ny += (ny - this.pointer.ny) * 0.4;
-            this.emitSensorThrottled();
+            const target = AimInput.gesture(palm);
+            const nx = target.nx;
+            this.updateAim(target, 'GESTURE');
 
             const curled = [8, 12, 16, 20].filter((tip, i) =>
               distance(hand[tip], hand[0]) < distance(hand[[5, 9, 13, 17][i]], hand[0]) * 1.15).length;
