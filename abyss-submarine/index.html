@@ -2112,7 +2112,10 @@
     if (urlRoomParam && urlRoomParam.trim().length === 4) {
       initMobileController(urlRoomParam.trim());
     } else if (window.MotionBridge && window.MotionBridge.isEmbedded()) {
-      initHostQR();
+      document.getElementById('qrBox').hidden = true;
+      document.getElementById('qrBox').style.display = 'none';
+      document.getElementById('copyRoomLinkBtn').hidden = true;
+      document.getElementById('roomHint').textContent = '使用遊樂園上方的加入 QR Code 邀請艦員。';
       let crew = [];
       window.MotionBridge.init({
         onGameStart(info) {

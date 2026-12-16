@@ -4404,14 +4404,16 @@
             if (!msg) return;
             const role = bridgeRoleMap.get(msg.playerId);
             if (!role) return;
+            if (msg.action === 'HEARTBEAT') {
+              remotePlayerTs[role] = Date.now();
+              state.lastHeartbeat = remotePlayerTs[role];
+              return;
+            }
             if (MotionBridge.isPaused() || (state.coopMode && role === 'p1')) return;
             if (reading() && ['TRIGGER_DOWN','SHAKE'].includes(msg.action)) {
               return caseInput(msg.action === 'SHAKE');
             }
-            if (msg.action === 'HEARTBEAT') {
-              remotePlayerTs[role] = Date.now();
-              state.lastHeartbeat = remotePlayerTs[role];
-            } else if (msg.action === 'TRIGGER_DOWN') {
+            if (msg.action === 'TRIGGER_DOWN') {
               if (state.phase === 'RESULT') {
                 selectMode(state.coopMode);
               } else if (state.phase === 'HUNT') {

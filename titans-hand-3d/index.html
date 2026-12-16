@@ -3908,7 +3908,8 @@
               if (!game.running) startGame();
             },
             onSensor(msg) {
-              if (!msg?.pointer || game.mode !== 'remote' || window.MotionBridge.isPaused()) return;
+              if (!msg?.pointer || window.MotionBridge.isPaused()) return;
+              if (game.mode !== 'remote') setInputMode('remote');
               portalPtr.nx = msg.pointer.nx;
               portalPtr.ny = msg.pointer.ny;
               applyPortalHand(portalPtr.grabbing ? 'Closed_Fist' : 'Open_Palm');

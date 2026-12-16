@@ -1,10 +1,11 @@
 /**
  * 體感互動遊戲註冊表（GAMES_REGISTRY）
- * 包含 5 款遊戲的「一碼通關」控制選項（controlOptions）與嘉年華紙雕立牌（renderDioramaSVG）。
+ * 包含 4 款獨立遊戲的「一碼通關」控制選項（controlOptions）與嘉年華紙雕立牌（renderDioramaSVG）。
  */
 window.GAMES_REGISTRY = [
   {
     id: 'aero-sol-3d',
+    maxPlayers: 2,
     title: 'AERO SOL 3D',
     shortTag: '晴空飛行 · 雙人爭霸',
     subtitle: '單人挑戰雷翼帝梟，或用兩支手機同屏搶分 90 秒！',
@@ -85,6 +86,7 @@ window.GAMES_REGISTRY = [
   },
   {
     id: 'phantom-darkroom',
+    maxPlayers: 2,
     title: '靈異顯影室',
     shortTag: '五夜探索 · 限時抓拍',
     subtitle: '《第十三張底片》五夜探索，或挑戰限時抓鬼。跟著訊號拍照，甩動顯影。',
@@ -149,6 +151,7 @@ window.GAMES_REGISTRY = [
   },
   {
     id: 'titans-hand-3d',
+    maxPlayers: 1,
     title: '巨神之手 3D',
     shortTag: '微縮城市 · 巨手救援',
     subtitle: '廣角俯瞰 3D 微縮城市！隔空揮手彈飛障礙物、握拳抓取拯救小人！',
@@ -211,6 +214,7 @@ window.GAMES_REGISTRY = [
   },
   {
     id: 'abyss-submarine',
+    maxPlayers: 3,
     title: '深淵特遣隊：失控潛艇',
     shortTag: '深海逃生 · 巨章來襲',
     subtitle: '穿越五層海域，閃避巨章拍擊、掙脫觸手，奪回三顆金色核心！',
@@ -219,7 +223,7 @@ window.GAMES_REGISTRY = [
     themeColor: '#06B6D4',
     ribbonBg: '#CFFAFE',
     ribbonText: '#0E7490',
-    controllerMode: 'STEER_WHEEL',
+    controllerMode: 'AIM_TRIGGER',
     gripLabel: '陀螺儀 / AI 手勢 / 觸控',
     playersLabel: '1-3 人協作',
     hintText: '閃避警示帶，抓粉紅吸盤解救隊友，聲納清墨，收集三顆金核！',
@@ -263,61 +267,6 @@ window.GAMES_REGISTRY = [
         <!-- 發光深海水晶 -->
         <polygon points="56,162 66,144 76,162 66,176" fill="#22D3EE" stroke="#FFFFFF" stroke-width="3"/>
         <path d="M26,168 Q58,148 90,168 T154,168 T214,168 L214,196 L26,196 Z" fill="#38BDF8" stroke="#FFFFFF" stroke-width="4.5"/>
-        <rect x="44" y="191" width="152" height="16" rx="6" fill="#5E361E" stroke="#FFFDF7" stroke-width="3"/>
-        <circle cx="62" cy="199" r="3" fill="#FDE047"/>
-        <circle cx="178" cy="199" r="3" fill="#FDE047"/>
-      </svg>
-    `
-  },
-  {
-    id: 'balloon-pop',
-    title: '體感氣球靶場',
-    shortTag: '多人同屏 · 氣球射擊',
-    subtitle: '多人同屏隔空瞄準射擊，即時顯示各玩家色點與積分，完成可登榜！',
-    subjectTag: '多人靶場 · 1-8 人',
-    emoji: '🎈',
-    themeColor: '#F97316',
-    ribbonBg: '#FFEDD5',
-    ribbonText: '#C2410C',
-    controllerMode: 'AIM_TRIGGER',
-    gripLabel: '光束槍 / AI 手勢 / 觸控',
-    playersLabel: '1-8 人同樂',
-    hintText: '瞄準螢幕上的彩色氣球開火射擊，結束可登入排行榜！',
-    controlOptions: [
-      { id: 'GYRO', icon: '📱', title: '陀螺儀光束槍', desc: '舉起手機瞄準氣球・扣下板機射擊' },
-      { id: 'GESTURE', icon: '🖐️', title: 'AI 相機手勢射擊', desc: '張掌移動準心・握拳觸發光束射擊' },
-      { id: 'TOUCH', icon: '👆', title: '觸控瞄準盤', desc: '手指滑動準心・每按一次板機發射一發' }
-    ],
-    url: './demo-game.html',
-    renderDioramaSVG: () => `
-      <svg viewBox="0 0 240 225" class="w-full h-full overflow-visible">
-        <polygon class="spotlight-cone" points="72,-40 168,-40 228,212 12,212" fill="rgba(251, 146, 60, 0.28)"/>
-        <circle cx="120" cy="24" r="6" fill="#F97316" stroke="#FFFFFF" stroke-width="2.5"/>
-        <path d="M22,198 C22,94 60,34 120,34 C180,34 218,94 218,198 Z" fill="#EA580C" stroke="#FFFFFF" stroke-width="6"/>
-        <path d="M32,192 C32,102 66,46 120,46 C174,46 208,102 208,192 Z" fill="#FFF7ED"/>
-        <!-- 彩色漂浮氣球群 -->
-        <g class="animate-bob">
-          <line x1="76" y1="126" x2="82" y2="184" stroke="#94A3B8" stroke-width="2.5"/>
-          <ellipse cx="76" cy="104" rx="22" ry="26" fill="#3B82F6" stroke="#FFFFFF" stroke-width="4.5"/>
-          <circle cx="68" cy="94" r="5" fill="#FFFFFF" opacity="0.55"/>
-        </g>
-        <g class="animate-bob" style="animation-delay:0.4s;">
-          <line x1="164" y1="130" x2="158" y2="184" stroke="#94A3B8" stroke-width="2.5"/>
-          <ellipse cx="164" cy="108" rx="21" ry="25" fill="#10B981" stroke="#FFFFFF" stroke-width="4.5"/>
-          <circle cx="156" cy="98" r="4.5" fill="#FFFFFF" opacity="0.55"/>
-        </g>
-        <g class="animate-bob" style="animation-delay:0.2s;">
-          <line x1="120" y1="112" x2="120" y2="186" stroke="#94A3B8" stroke-width="2.5"/>
-          <ellipse cx="120" cy="86" rx="26" ry="30" fill="#F59E0B" stroke="#FFFFFF" stroke-width="5"/>
-          <text x="120" y="93" text-anchor="middle" font-size="18" font-weight="900" fill="#FFFFFF">★30</text>
-        </g>
-        <!-- 瞄準準心 -->
-        <g transform="translate(120, 148)">
-          <circle cx="0" cy="0" r="22" fill="none" stroke="#E84838" stroke-width="4" stroke-dasharray="10 6"/>
-          <circle cx="0" cy="0" r="6" fill="#E84838" stroke="#FFFFFF" stroke-width="2"/>
-          <line x1="-28" y1="0" x2="-14" y2="0" stroke="#E84838" stroke-width="3.5" stroke-linecap="round"/>
-          <line x1="14" y1="0" x2="28" y2="0" stroke="#E84838" stroke-width="3.5" stroke-linecap="round"/>
-        </g>
         <rect x="44" y="191" width="152" height="16" rx="6" fill="#5E361E" stroke="#FFFDF7" stroke-width="3"/>
         <circle cx="62" cy="199" r="3" fill="#FDE047"/>
         <circle cx="178" cy="199" r="3" fill="#FDE047"/>
