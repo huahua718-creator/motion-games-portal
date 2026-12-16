@@ -10,7 +10,9 @@ window.mountParkScene = async function (stage) {
     const camera = new T.OrthographicCamera();
     camera.position.set(0, 19, 28);
     camera.lookAt(0, 0, 0);
-    scene.add(new T.HemisphereLight(0xfff5db, 0x7289a9, 2.4));
+    const sky = new T.HemisphereLight(0xfff5db, 0x7289a9, 2.4);
+    scene.add(sky);
+    let coasterRail;
     const sun = new T.DirectionalLight(0xffdcb0, 2.7);
     sun.position.set(-9, 14, 8);
     scene.add(sun);
@@ -81,6 +83,7 @@ window.mountParkScene = async function (stage) {
           cylinder(group,'#fff1d6',p.x,.32,p.z,.15,.18,.28,8);
         }
       }
+      coasterRail = rails[1];
       for (const rail of rails) {
         const curve = new T.CatmullRomCurve3(rail,true);
         mesh(group,new T.TubeGeometry(curve,120,.062,7,true),'#ff8b29',0,0,0);
@@ -330,8 +333,9 @@ window.mountParkScene = async function (stage) {
       plane.rotation.x=tilt;
       plane.position.set(x,y,z);
       park.add(plane);
+      return plane;
     }
-    panel(1792,1408,ctx=>{
+    const ground=panel(1792,1408,ctx=>{
       ctx.scale(64,64);
       ctx.translate(14,11);
       ctx.fillStyle='#76bd78';
@@ -642,11 +646,12 @@ window.mountParkScene = async function (stage) {
       if (!w || !h) return;
       const aspect=w/h, viewWidth=Math.max(29, 14*aspect), viewHeight=viewWidth/aspect;
       Object.assign(camera,{left:-viewWidth/2,right:viewWidth/2,top:viewHeight/2-.42,bottom:-viewHeight/2-.42,near:.1,far:100});
-      setDetail();
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1,document.documentElement.dataset.quality==='smooth' ? 1 : 1.6));
       renderer.setSize(w,h,false);
+      show.resize();
+      setDetail();
       if (isVisible()) renderer.render(scene,camera);
       for(const [id,x,z] of rides) {
         const button=buttons.find(item=>item.dataset.parkRide===id);
@@ -686,6 +691,8 @@ window.mountParkScene = async function (stage) {
     }
 
     function syncAnimation() {
+      ambience.sync();
+      show.update(elapsed);
       if (isVisible() && !reducedMotion.matches) {
         if (frame === null) frame = requestAnimationFrame(drawFrame);
       } else {
@@ -697,6 +704,21 @@ window.mountParkScene = async function (stage) {
     }
 
     scene.traverse(node=>{ if(node.isGroup) batch(node); });
+    const ambience=createParkAudio(isVisible);
+    const show=createParkShow(T,scene,stage,sky,sun,ground,rides,coasterRail,camera,reducedMotion,ambience);
+    animate.push(show.update);
+    const mode=document.getElementById('park-time');
+    try {
+      const saved=localStorage.getItem('motionclass_park_time');
+      if ([...mode.options].some(option=>option.value===saved)) mode.value=saved;
+    } catch (_) {}
+    mode.hidden=false;
+    mode.addEventListener('change',()=>{
+      try { localStorage.setItem('motionclass_park_time',mode.value); } catch (_) {}
+      show.update(elapsed);
+      if(isVisible()) renderer.render(scene,camera);
+    });
+    document.getElementById('btn-sound-toggle').addEventListener('click',ambience.sync);
     stage.classList.add('park-rendered');
     resize();
     syncAnimation();

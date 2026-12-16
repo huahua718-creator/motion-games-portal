@@ -280,6 +280,17 @@
     [data-quality="smooth"] .animate-wheel-spin { animation: none; }
 
     #lobby-3d-stage { isolation: isolate; background: linear-gradient(#85c5e9, #eaf7e9 45%, #95bc9d); border-radius: 24px; }
+    #host-app[data-park-time="sunset"] { background: linear-gradient(#e99c94,#ffe6ae); }
+    #host-app[data-park-time="sunset"] #lobby-3d-stage { background: linear-gradient(#965593,#ffc38d 55%,#bb8278); }
+    #host-app[data-park-time="night"] { background: linear-gradient(#101432,#37336d); }
+    #host-app[data-park-time="night"] > .fixed.pointer-events-none { opacity: .35; }
+    #host-app[data-park-time="night"] #lobby-3d-stage {
+      background: radial-gradient(circle at 9px 11px,#fff9 1px,transparent 1.5px) 0 0/73px 61px,
+                  radial-gradient(circle at 20px 37px,#92ceff99 1px,transparent 1.6px) 0 0/117px 83px,
+                  linear-gradient(#101439,#39397c 56%,#172749);
+    }
+    #host-app[data-park-time="night"] .park-label { background: #172247; border-color: #ffda8f; }
+    #park-time { cursor: pointer; }
     .park-scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     .park-rendered .range-floor { display: none; }
     #lobby-3d-stage.park-rendered .range-standee {
@@ -302,6 +313,7 @@
       .park-rendered .park-label .park-count { display: none; }
     }
   </style>
+  <script src="park-show.js"></script>
   <script src="park-scene.js"></script>
   <script src="aim-input.js"></script>
 </head>
@@ -433,6 +445,12 @@
         </div>
 
         <div class="flex flex-wrap justify-end items-center gap-1.5 sm:gap-2">
+          <select hidden id="park-time" aria-label="遊樂園時段" title="夜晚有燈光秀和煙火，自動模式每兩分鐘循環一次" class="paper-badge px-2 py-2 rounded-2xl text-xs font-black text-ink">
+            <option value="day">☀️ 白天</option>
+            <option value="sunset">🌇 黃昏</option>
+            <option value="night">🎆 夜晚</option>
+            <option value="auto">🕒 自動</option>
+          </select>
           <button type="button" data-quality-toggle aria-pressed="false" class="paper-badge whitespace-nowrap px-2.5 py-2 rounded-2xl text-xs font-black text-ink">畫質：標準</button>
           <button id="btn-open-teacher" type="button" class="paper-badge px-2.5 py-2 rounded-2xl text-xs font-black text-ink">老師控台</button>
           <button id="btn-open-leaderboard" type="button" class="paper-badge px-3 py-2 rounded-2xl bg-amber-50 text-amber-800 text-xs sm:text-sm font-black btn-tactile flex items-center gap-1.5 hover:bg-amber-100">
