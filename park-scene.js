@@ -44,155 +44,225 @@ window.mountParkScene = async function (stage) {
       cylinder(group, color,0,.1,0,2.19,2.28,.23);
       cylinder(group, '#f7da9d',0,.24,0,2.04,2.12,.15);
     }
-    function gate(group,color,z) {
-      [ -1.3, 1.3 ].forEach(x => {
-        cylinder(group,'#fff1d6',x,1.15,z,.14,.19,1.9,12);
-        orb(group,color,x,2.18,z,.21);
-      });
-      tube(group,color,[[-1.3,1.85,z],[-.92,2.55,z],[0,2.85,z],[.92,2.55,z],[1.3,1.85,z]],.15);
+    function beam(parent, color, a, b, radius) {
+      const start = new T.Vector3(...a);
+      const delta = new T.Vector3(...b).sub(start);
+      const mid = start.addScaledVector(delta, .5);
+      const rod = cylinder(parent,color,mid.x,mid.y,mid.z,radius,radius,delta.length(),8);
+      rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
     }
+
     function buildFlight(group) {
       platform(group,'#368fc4');
-      gate(group,'#ed9368',1.02);
-      const rail = [[-2.3,.37,.8],[-1.2,1.15,.2],[0,2,-.1],[.9,3.15,-.8],[2.3,3.3,-1.15]];
-      for (const delta of [-.19,.19]) tube(group,'#f6aa51',rail.map(([x,y,z])=>[x,y,z+delta]),.085);
-      for (const [x,y,z] of rail.slice(1)) box(group,'#326b99',x,y/2,z,.16,y,.17);
+      // Use the same closed course and local frame for both rails and the car.
+      const turn = Math.PI * 2;
+      const forward = new T.Vector3(), side = new T.Vector3(), up = new T.Vector3();
+      const frame = new T.Matrix4();
+      function course(a) {
+        return new T.Vector3(2.32*Math.sin(a), 2.04-.31*Math.cos(a)+.43*Math.sin(2*a), 1.38*Math.cos(a));
+      }
+      function orient(a) {
+        forward.set(2.32*Math.cos(a),.31*Math.sin(a)+.86*Math.cos(2*a),-1.38*Math.sin(a)).normalize();
+        side.set(-forward.z,0,forward.x).normalize();
+        up.crossVectors(side,forward);
+        return frame.makeBasis(forward,up,side);
+      }
+      const rails = [[],[]];
+      for (let i=0;i<48;i++) {
+        const a = turn*i/48, p = course(a);
+        orient(a);
+        rails.forEach((rail,j) => rail.push(p.clone().addScaledVector(side,j ? .21 : -.21)));
+        if (i%2===0) {
+          const tie = box(group,'#245982',p.x,p.y,p.z,.095,.09,.58);
+          tie.setRotationFromMatrix(frame);
+        }
+        if (i%6===0) {
+          cylinder(group,'#327ca7',p.x,p.y/2,p.z,.078,.11,p.y,8);
+          cylinder(group,'#fff1d6',p.x,.32,p.z,.15,.18,.28,8);
+        }
+      }
+      for (const rail of rails) {
+        const curve = new T.CatmullRomCurve3(rail,true);
+        mesh(group,new T.TubeGeometry(curve,120,.062,7,true),'#ff8b29',0,0,0);
+      }
+      const car = new T.Group();
+      group.add(car);
+      box(car,'#17374e',0,.1,0,.54,.14,.53);
       const plane = new T.Group();
-      group.add(plane);
-      plane.position.set(.82,3.4,-.72);
-      plane.rotation.z = .28;
-      box(plane,'#fff3db',0,0,0,1.45,.28,.38);
-      box(plane,'#eb654e',0,.03,0,.42,.09,1.65);
-      orb(plane,'#53b7de',.28,.19,0,.22);
-      box(plane,'#efaa51',-.63,.2,0,.24,.48,.09);
+      car.add(plane);
+      plane.position.y = .33;
+      orb(plane,'#fff3db',0,0,0,1).scale.set(.81,.23,.24);
+      box(plane,'#eb4835',0,.03,0,.44,.11,1.72);
+      orb(plane,'#289bcb',.15,.2,0,.24).scale.set(1.2,.83,.81);
+      box(plane,'#eb4835',-.63,.22,0,.24,.47,.09).rotation.z=.28;
+      box(plane,'#ffae33',-.59,.08,0,.25,.08,.74);
       const propeller = new T.Group();
       propeller.position.set(.81,0,0);
       plane.add(propeller);
-      box(propeller,'#2b5a78',0,0,0,.08,.9,.095);
+      box(propeller,'#2b5a78',0,0,0,.08,.78,.095);
       orb(propeller,'#f4a951',0,0,0,.11);
       return time => {
-        const angle = time * .95;
-        plane.position.set(.36 + Math.sin(angle) * 1.47, 3.15 + Math.cos(angle) * .44, -.28 + Math.cos(angle) * .53);
-        plane.rotation.z = .20 + Math.cos(angle) * .24;
-        plane.rotation.y = Math.sin(angle) * .28;
+        const a = turn*(time%7)/7;
+        car.position.copy(course(a));
+        car.setRotationFromMatrix(orient(a));
         propeller.rotation.x = time * 15;
       };
     }
-    function buildMansion(group) {
-      platform(group,'#735c9d');
-      box(group,'#575073',0,1.46,-.12,2.18,2.4,1.85);
-      cylinder(group,'#302944',0,3.19,-.12,0,1.66,1.23,4).rotation.y=Math.PI/4;
-      for (const x of [-1.38,1.38]) {
-        cylinder(group,'#6c5d8c',x,1.57,-.23,.48,.57,2.58,10);
-        cylinder(group,'#382b54',x,3.15,-.23,0,.66,1,10);
-        orb(group,'#e2a951',x,3.74,-.23,.09);
-      }
-      box(group,'#30263e',0,.96,.84,.68,1.36,.12);
-      const door = new T.Group();
-      door.position.set(-.35,.30,.96);
-      group.add(door);
-      box(door,'#7f6490',.34,.64,0,.64,1.25,.10);
-      orb(door,'#f2c574',.55,.60,.07,.075);
-      for (const x of [-.67,.67]) box(group,'#ffc876',x,2.04,.83,.31,.56,.11);
-      box(group,'#a681b8',0,.42,1.12,1.35,.17,.68);
 
-      const ghost = new T.Group();
-      group.add(ghost);
-      orb(ghost,'#f6e6ff',0,.12,0,.36);
-      cylinder(ghost,'#ede0fc',0,-.22,0,.31,.42,.53,16);
-      for (const x of [-.13,.13]) orb(ghost,'#514063',x,.15,.332,.058);
+    function buildMansion(group) {
+      const brass='#da9e51', slate='#272739', wine='#772739', trim='#f2ce91';
+      platform(group,wine);
+      box(group,'#593236',0,1.44,-.24,3.12,2.28,1.78);
+      for (const y of [.48,1.57,2.56]) box(group,brass,0,y,-.24,3.32,.11,1.95);
+      const roof = cylinder(group,slate,0,3,-.24,.87,1.46,.84,4);
+      roof.rotation.y=Math.PI/4;
+      roof.scale.set(1.68,1,1);
+      box(group,brass,0,3.44,-.24,2.14,.09,1.32);
+      box(group,wine,1.05,3.24,-.58,.36,1.09,.4);
+      box(group,slate,1.05,3.8,-.58,.46,.15,.48);
+      for (const x of [-1.05,1.05]) {
+        for (const y of [1,2.05]) {
+          box(group,slate,x,y,.7,.68,.92,.13);
+          box(group,'#ffb347',x,y,.78,.49,.73,.06);
+          box(group,wine,x,y,.82,.06,.75,.05);
+          box(group,wine,x,y+.1,.82,.52,.06,.05);
+          box(group,trim,x,y-.45,.75,.76,.08,.24);
+        }
+        cylinder(group,wine,x,2.98,.5,.46,.46,.54,4).rotation.y=Math.PI/4;
+        cylinder(group,slate,x,3.51,.5,0,.58,.65,4).rotation.y=Math.PI/4;
+        orb(group,brass,x,3.86,.5,.08);
+        orb(group,'#ffbe52',x,3,.83,.17);
+      }
+      box(group,slate,0,1,.71,.97,1.48,.14);
+      box(group,wine,0,1.73,1,1.55,.17,.87);
+      for (const x of [-.62,.62]) {
+        cylinder(group,trim,x,1,1.27,.062,.085,1.4,10);
+        cylinder(group,brass,x,1.55,1.27,.13,.08,.19,10);
+      }
+      box(group,'#b38b70',0,.39,1.14,1.62,.18,1.03);
+      const door = new T.Group();
+      door.position.set(-.44,.48,.81);
+      group.add(door);
+      box(door,wine,.44,.59,0,.87,1.17,.09);
+      orb(door,brass,.73,.59,.08,.075);
+      // Brass lens and bellows over the studio porch.
+      box(group,brass,0,2.35,.9,1.25,.91,.37);
+      box(group,slate,0,2.35,1.11,1.11,.77,.11);
+      cylinder(group,brass,0,2.35,1.25,.34,.34,.23).rotation.x=Math.PI/2;
+      cylinder(group,'#192335',0,2.35,1.38,.25,.25,.07).rotation.x=Math.PI/2;
+      const glint = orb(group,'#fff4ce',-.08,2.44,1.43,.09);
       return time => {
-        const cycle = (1 + Math.sin(time * .9)) / 2;
-        door.rotation.y = -1.6 * cycle;
-        ghost.visible = cycle > .42;
-        ghost.position.set(.12 + 1.1 * cycle, 1.13 + .22 * Math.sin(time * 2.4), .78 + cycle * .90);
-        ghost.rotation.z = .17 * Math.sin(time * 1.8);
+        const opening = (1+Math.sin(time*.91))/2;
+        door.rotation.y = -1.44*opening;
+        glint.scale.setScalar(.45+opening);
       };
     }
-    function buildCity(group) {
+
+    function buildDropTower(group) {
       platform(group,'#427c72');
-      for (const [x,z,high] of [[-.88,-.55,1.9],[.76,-.66,2.8],[.1,.15,1.45]]) {
-        box(group,'#78aeb0',x,.29+high/2,z,.73,high,.72);
-        box(group,'#f5cf84',x,.34+high,z,.82,.13,.81);
-        for (let y=.72;y<high+.07;y+=.32) box(group,'#e6f4d4',x,y,z+.369,.44,.12,.035);
+      const steel='#225773', gold='#ffb836';
+      box(group,steel,0,2.37,0,.83,4.14,.77);
+      for (const x of [-.48,.48]) {
+        cylinder(group,'#d5edec',x,2.41,.38,.08,.08,4.2,10);
+        for (let i=0;i<5;i++) {
+          beam(group,'#59b6ae',[x*.86,.4+i*.79,.4],[-x*.86,1.19+i*.79,.4],.047);
+        }
       }
-      const hand = new T.Group();
-      group.add(hand);
-      hand.position.set(.5,1.45,1);
-      hand.rotation.z=-.32;
-      box(hand,'#f0975e',0,0,0,.77,.78,.37);
-      const fingers = [];
+      cylinder(group,steel,0,4.48,0,.85,.71,.26,12);
+      cylinder(group,gold,0,4.66,0,.68,.86,.16,12);
+      box(group,gold,0,5.07,0,.72,.65,.32);
       for (let i=0;i<4;i++) {
-        const finger = new T.Group();
-        const height = [.53,.79,.72,.51][i];
-        finger.position.set(-.28+i*.18,.35,0);
-        hand.add(finger);
-        cylinder(finger,'#f8b876',0,height/2,0,.085,.105,height,9);
-        orb(finger,'#ffcc89',0,height,0,.088);
-        fingers.push(finger);
+        const h=[.37,.58,.5,.34][i];
+        cylinder(group,gold,-.29+i*.19,5.34+h/2,0,.077,.095,h,8);
       }
-      cylinder(hand,'#f8b876',-.47,.1,0,.1,.12,.44,9).rotation.z=.7;
+      cylinder(group,gold,-.44,5.12,0,.1,.12,.47,9).rotation.z=.74;
+      const seats = new T.Group();
+      group.add(seats);
+      cylinder(seats,'#ce4335',0,0,0,1.22,1.09,.26,16);
+      cylinder(seats,gold,0,.17,0,1.24,1.24,.1,16);
+      for (let i=0;i<10;i++) {
+        const a = i*Math.PI/5;
+        const seat = box(seats,'#e95237',.87*Math.sin(a),.43,.87*Math.cos(a),.43,.51,.24);
+        seat.rotation.y=a;
+        orb(seats,'#ffdd94',Math.sin(a),.62,Math.cos(a),.145);
+      }
       return time => {
-        hand.rotation.z = -.32 + Math.sin(time * 2.1) * .47;
-        hand.position.y = 1.45 + Math.sin(time * 1.2) * .18;
-        fingers.forEach((finger, index) => {
-          finger.rotation.x = (1 + Math.sin(time * 2.4 - index * .4)) * .39;
-        });
+        const t = time%6;
+        // Climb, hold, accelerate down, then rebound on the brakes.
+        const height = t<3.2 ? .5-.5*Math.cos(Math.PI*t/3.2)
+          : t<4.1 ? 1 : t<4.8 ? 1-((t-4.1)/.7)**2
+          : t<5.5 ? .095*Math.sin(Math.PI*(t-4.8)/.7) : 0;
+        seats.position.y = .62+height*2.87;
       };
     }
+
     function buildSubmarine(group) {
       platform(group,'#297f8e');
-      cylinder(group,'#4bb4bd',0,.36,.08,1.73,1.73,.12);
-      const submarine = new T.Group();
-      submarine.position.y = 1.34;
-      group.add(submarine);
-      const hull = orb(submarine,'#f0bb4f',0,0,0,1);
-      hull.scale.set(1.51,.67,.73);
-      cylinder(submarine,'#ef9852',.34,.71,0,.34,.49,.48);
-      tube(submarine,'#f2d58a',[[.34,.91,0],[.34,1.57,0],[.16,1.67,0],[-.28,1.67,0]],.085);
-      for (const x of [-.63,0,.67]) {
-        orb(submarine,'#dd9348',x,.06,.64,.26);
-        orb(submarine,'#4297bf',x,.06,.78,.184);
+      cylinder(group,'#4bb4bd',0,.36,0,1.98,1.98,.12);
+      const pivot = new T.Group();
+      group.add(pivot);
+      pivot.position.y=3.53;
+      for (const z of [-.84,.84]) {
+        for (const x of [-1.5,1.5]) {
+          beam(group,'#235970',[x,.32,z],[0,3.53,z],.105);
+          beam(pivot,'#f7b533',[0,0,z*.62],[x*.77,-2.07,z*.62],.06);
+        }
       }
-      const tentacles = [-1.72,1.65].map((x) => {
-        const pivot = new T.Group();
-        pivot.position.set(x,.29,-.50);
-        group.add(pivot);
-        tube(pivot,'#db7967',[[0,0,0],[0,.96,-.12],[-x*.18,1.58,-.50],[-x*.24,1.75,-.10]],.15);
-        return pivot;
-      });
-      return time => {
-        submarine.position.y = 1.32 + Math.sin(time * 1.55) * .24;
-        submarine.rotation.z = Math.sin(time * 1.55 + .7) * .13;
-        tentacles.forEach((pivot, index) => { pivot.rotation.z = Math.sin(time * 1.8 + index * 1.4) * .22; });
-      };
+      cylinder(group,'#bc4932',0,3.53,0,.21,.21,2.14).rotation.x=Math.PI/2;
+      orb(group,'#ffca55',0,3.53,1.08,.16);
+      const hull = new T.Shape();
+      hull.moveTo(-1.72,.54);
+      hull.quadraticCurveTo(0,-.08,1.72,.54);
+      hull.lineTo(1.36,-.19);
+      hull.quadraticCurveTo(0,-.66,-1.36,-.19);
+      hull.closePath();
+      mesh(pivot,new T.ExtrudeGeometry(hull,{depth:.87,bevelEnabled:false}),'#ba4732',0,-2.36,-.435);
+      for (const z of [-.45,.45]) {
+        tube(pivot,'#ffbe46',[[-1.71,-1.82,z],[0,-2.13,z],[1.71,-1.82,z]],.066);
+      }
+      for (const x of [-1,-.5,0,.5,1]) {
+        cylinder(pivot,'#ffd873',x,-2.36,.46,.15,.15,.07,16).rotation.x=Math.PI/2;
+        cylinder(pivot,'#184465',x,-2.36,.51,.1,.1,.06,16).rotation.x=Math.PI/2;
+      }
+      cylinder(pivot,'#faba3d',0,-1.89,0,.26,.39,.55);
+      tube(pivot,'#ffd873',[[0,-1.64,0],[0,-1.32,0],[.09,-1.22,0],[.34,-1.22,0]],.079);
+      return time => { pivot.rotation.z = .91*Math.sin(time*1.65); };
     }
+
     function buildRange(group) {
       platform(group,'#bc654b');
-      box(group,'#a7614d',0,1.32,-.62,2.70,2.15,.51);
-      box(group,'#efc987',0,1.32,-.32,2.34,1.79,.12);
-      const targets = [[-.65,1.24,.33],[.58,1.39,.36],[0,1.95,.27]].map(([x,y,radius]) => {
-        const pivot = new T.Group();
-        pivot.position.set(x,y-radius,-.04);
-        group.add(pivot);
-        for (const [size,color,z] of [[radius,'#fff2cc',0],[radius*.76,'#d85449',.05],[radius*.48,'#ffebad',.10],[radius*.22,'#353e4d',.15]]) {
-          cylinder(pivot,color,0,radius,z,size,size,.065,24).rotation.x=Math.PI/2;
-        }
-        return pivot;
+      box(group,'#a7614d',0,1.32,-.62,3.18,2.15,.51);
+      box(group,'#29657a',0,1.32,-.32,2.93,1.79,.12);
+      const star = new T.Shape();
+      for (let i=0;i<10;i++) {
+        const a = i*Math.PI/5, r = i%2 ? .16 : .34;
+        if (i===0) star.moveTo(0,r);
+        else star.lineTo(r*Math.sin(a),r*Math.cos(a));
+      }
+      star.closePath();
+      const shape = new T.ExtrudeGeometry(star,{depth:.09,bevelEnabled:false});
+      const targets = [1.16,1.92].map((y,i) => {
+        box(group,'#f3c079',0,y-.37,-.12,2.85,.09,.15);
+        const slider = new T.Group();
+        group.add(slider);
+        slider.position.y=y;
+        box(slider,'#fff3cf',0,-.23,0,.09,.29,.07);
+        mesh(slider,shape,i?'#ffbd21':'#ff5433',0,0,.05);
+        return slider;
       });
       for (let i=-5;i<=5;i++) {
-        box(group,i%2?'#f6dbab':'#df6650',i*.253,2.57,-.26,.258,.22,1.52).rotation.x=.32;
+        box(group,i%2?'#f6dbab':'#df6650',i*.3,2.94,-.34,.303,.22,1.38).rotation.x=.32;
       }
-      for (const x of [-1.3,1.3]) cylinder(group,'#f9d89c',x,1.35,.52,.081,.09,2.22,9);
-      box(group,'#cf7557',0,.67,.95,2.68,.25,.37);
-      return time => targets.forEach((target, index) => {
-        const lift = (1 + Math.cos(time * 1.85 - index * 2.1)) / 2;
-        target.rotation.x = -.10 - 1.32 * (1 - lift ** 3);
-      });
+      for (const x of [-1.48,1.48]) cylinder(group,'#f9d89c',x,1.48,.31,.081,.09,2.48,9);
+      box(group,'#cf7557',0,.67,.95,3.18,.25,.37);
+      return time => {
+        targets[0].position.x = Math.sin(time*1.5);
+        targets[1].position.x = Math.cos(time*1.15);
+      };
     }
     const rides = [
       ['aero-sol-3d',-6.8,-3.9,buildFlight], ['abyss-submarine',6.8,-3.9,buildSubmarine],
-      ['phantom-darkroom',-7.4,3.7,buildMansion], ['titans-hand-3d',0,3.3,buildCity],
+      ['phantom-darkroom',-7.4,4.6,buildMansion], ['titans-hand-3d',0,3.3,buildDropTower],
       ['range-challenge',7.4,3.7,buildRange],
     ];
     const animate = [];
@@ -300,6 +370,7 @@ window.mountParkScene = async function (stage) {
       }
     }
 
+    animate.forEach(update => update(0));
     stage.classList.add('park-rendered');
     resize();
     syncAnimation();
