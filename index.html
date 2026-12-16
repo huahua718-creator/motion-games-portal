@@ -938,10 +938,20 @@
     ];
 
     const RANGE_GAME = { id: 'range-challenge', maxPlayers: 8, themeColor: '#e26d55', renderDioramaSVG: renderCarnivalRangeTriggerSVG, emoji: '🎯', title: '20 秒嘉年華打靶', playersLabel: '1–8 人' };
+    // The two editions share a mansion on the park map, with independent controls and results.
     const ROOM_GAMES = [...GAMES_REGISTRY, RANGE_GAME];
+    const studio2D = GAMES_REGISTRY.find(game => game.id === 'phantom-darkroom');
+    if (studio2D) GAMES_REGISTRY.push({
+      ...studio2D, id: 'phantom-darkroom-3d', title: '靈異像館 3D', url: './phantom-darkroom-3d/index.html',
+      playersLabel: '單人五夜探索', maxPlayers: 1, gripLabel: '環視、快門與甩動',
+      hintText: '偏移指標環視，回到中央停下。快門拍照或翻頁，甩動換站、掙脫或顯影。',
+      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'偏移環視 · 快門拍攝 · 甩動換站'}))
+    });
+    const GAME_CHOICES = [...GAMES_REGISTRY, RANGE_GAME];
 
     const PHONE_ACTIONS = {
       'aero-sol-3d': [['TRIGGER_DOWN', '發射'], ['SHAKE', '翻滾'], ['BTN_B', '加速']],
+      'phantom-darkroom-3d': [['TRIGGER_DOWN', '快門／翻頁'], ['SHAKE', '換站／掙脫']],
       'phantom-darkroom': [['TRIGGER_DOWN', '拍照／顯影'], ['SHAKE', '甩開幽靈／顯影']],
       'titans-hand-3d': [['TRIGGER_DOWN', '抓取'], ['SHAKE', '橫掃'], ['BTN_A', '衝擊'], ['BTN_B', '震波']],
       'abyss-submarine': [['TRIGGER_DOWN', '抓取'], ['BTN_A', '聲納'], ['SHAKE', '降溫']],
@@ -1034,6 +1044,7 @@
             SoundFX.play('laser');
           }
           if (game === RANGE_GAME) TargetRangeGame.start();
+          else if (game.id === 'phantom-darkroom') HostEngine.chooseStudio();
           else HostEngine.launchGame(game.id);
         });
         stage.appendChild(el);
@@ -2259,6 +2270,7 @@
         if (targetEl.matches('.range-standee[data-game-id]')) {
           FXEngine.spawnHitBurst(x, y, '選中', player.color);
           if (targetEl.dataset.gameId === RANGE_GAME.id) TargetRangeGame.start();
+          else if (targetEl.dataset.gameId === 'phantom-darkroom') this.chooseStudio(player);
           else this.launchGame(targetEl.dataset.gameId, player);
           return;
         }
@@ -2304,6 +2316,26 @@
         main.classList.remove('stage-recoil');
         void main.offsetWidth;
         main.classList.add('stage-recoil');
+      },
+
+      chooseStudio(leader = null) {
+        document.getElementById('flight-choice')?.remove();
+        const dialog = document.createElement('div');
+        dialog.id = 'flight-choice';
+        dialog.className = 'fixed inset-0 flex items-center justify-center bg-slate-950/80 p-4';
+        dialog.style.zIndex = '80';
+        dialog.innerHTML = `
+          <section role="dialog" aria-label="靈異像館版本" class="bg-stone-950 text-amber-100 text-center rounded-3xl border border-amber-300 p-7 max-h-full overflow-auto">
+            <h2 class="text-2xl font-black">靈異像館 · 第十三張底片</h2>
+            <button class="block w-full mt-5 p-4 rounded-xl bg-amber-200 text-stone-950 font-black">3D 沉浸版 · 單人五夜探索</button>
+            <button class="block w-full mt-3 p-4 rounded-xl border border-amber-200 font-black">2D 顯影室 · 五夜探索／限時挑戰</button>
+            <button class="mt-4 p-2">回大廳</button>
+          </section>`;
+        document.body.append(dialog);
+        const [immersive,classic,cancel] = dialog.querySelectorAll('button');
+        immersive.onclick = () => this.launchGame('phantom-darkroom-3d',leader);
+        classic.onclick = () => this.launchGame('phantom-darkroom',leader);
+        cancel.onclick = () => dialog.remove();
       },
 
       chooseFlight(preferredLeader) {
@@ -2559,7 +2591,7 @@
       bindTeacherPanel() {
         const panel = document.getElementById('teacher-panel');
         const select = document.getElementById('teacher-game');
-        ROOM_GAMES.forEach(game => select.add(new Option(game.title, game.id)));
+        GAME_CHOICES.forEach(game => select.add(new Option(game.title, game.id)));
         ['btn-open-teacher', 'btn-stage-teacher'].forEach(id => {
           document.getElementById(id).addEventListener('click', () => this.toggleTeacherPanel(true));
         });
@@ -3271,7 +3303,7 @@
                 <form class="flex items-center gap-2 pt-1">
                   <select aria-label="備援選關" required class="rounded border border-amber-300 bg-white px-2 py-1">
                     <option value="">選擇關卡</option>
-                    ${ROOM_GAMES.map(game => game.id === 'aero-sol-3d'
+                    ${GAME_CHOICES.map(game => game.id === 'aero-sol-3d'
                       ? '<option value="aero-sol-3d" data-flight="solo">AERO SOL 3D · 單人</option><option value="aero-sol-3d" data-flight="duel">AERO SOL 3D · 雙人</option>'
                       : `<option value="${game.id}">${game.title}</option>`).join('')}
                   </select>
