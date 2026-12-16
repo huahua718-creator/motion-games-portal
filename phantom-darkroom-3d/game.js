@@ -9,13 +9,12 @@ try { world=buildStudio(canvas) } catch(error) {
 const {camera,renderer,flowers,bride,v,reduced}=world
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)), pi=Math.PI
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
-const stops=[[0,3.4,'入口'],[-2.5,.65,'新娘肖像'],[.34,-3.25,'月光花窗'],[2.2,.45,'老相機旁']]
-let mode='title',clock=0,start=0,station=0,yaw=0,pitch=0,freeze=false,muted=false
+let mode='title',clock=0,start=0,yaw=0,pitch=0,freeze=false,muted=false
 let last=bridge.now(),locked=0,charge=0,photo='',miss=0,lap=0,player=null
 let flight=-10
 let warning='',until=0,angle=0,tilt=0,remoteAt=-1,gyro=false,orient=null
 let nextStorm=0,storm=-10,thundered=false,voices=0,fade=0,gameStart=0
-const held=new Set(),origin=v(),goal=v(),point=v(),target=v()
+const held=new Set(),origin=v(),point=v(),target=v()
 let ac,master,music,buffers={},sources=new Set()
 function audio(){
   if(!ac){
@@ -64,16 +63,16 @@ const live=()=>['search','storm','shadow','turn','chase','walk','follow','rush',
 const halted=()=>freeze||bridge.isPaused()||document.hidden
 function go(name){
   mode=name;start=clock;until=0;locked=0
+  if(!live()||mode==='held')stopWalking()
   $('screen').hidden=live()
   $('hud').hidden=!live()
   $('pause').hidden=!live()
   $('footer').hidden=true
   $('gyro').hidden=!live()||!('ontouchstart' in window)||bridge.isEmbedded()
   $('mission').textContent=nightName()+'　·　'+titleOf()
-  $('prev').hidden=$('forward').hidden=!['search','storm','shadow','turn','chase'].includes(mode)
   $('photo').style.filter=''
   $('screen').scrollTop=0
-  $('spot').textContent='0'+(station+1)+'　/　'+stops[station][2]
+  $('spot').textContent=bridge.isEmbedded()?'手機左下搖桿行走':navigator.maxTouchPoints?'左手移動　·　右手環視':'WASD 行走　·　拖曳環視'
   $('bar').hidden=true
   if(music)music.gain.setTargetAtTime(ending===2?0:mode==='duet'?.05:live()?.33:.15,ac.currentTime,.4)
 }
@@ -104,7 +103,6 @@ let night=0,pending=[],chosen,marked=false,advance,correct=1,focus=0,film=[],end
 let shaken=0,attempt=0,lastShake=-1,attackYaw=0,attackPitch=0,side=1,beat=-1,shotAt=-10
 let hits=0,cracks=0,remaining=0,wave=0,duration=0,aimRadius=.14
 const nightName=()=> '第'+'一二三四五'[night]+'夜　／　'+nights[night].room
-const chapterSpots=['婚宴長桌','梳妝檯','雙鋼琴','沖洗槽','落地鏡']
 const titleOf=()=>night===4?'封印 '+hits+' / 2　鏡面裂痕 '+cracks+' / 3':
   mode==='search'?'失物 '+(exhibits[night].length-pending.length)+' / '+exhibits[night].length:'追查主人'
 const still=name=>'stills/'+name+'.webp'
@@ -123,11 +121,11 @@ function visit(index){
   sheets(pages,nightName(),begin,'進入'+nights[night].room)
 }
 function begin(){
-  musicBox.stop();station=0;yaw=pitch=angle=tilt=0;remoteAt=-1;orient=null
-  stops[2][2]=chapterSpots[night];stops[0][2]=nights[night].room
+  musicBox.stop();stopWalking();yaw=pitch=angle=tilt=0;chosen=null;pathItem=null
   cast.reset();bride.visible=false;world.panel.visible=false;pending=sets.change(night)
   gameStart=clock;flight=-10;nextStorm=clock+3.2;storm=-10;thundered=true;voices=clock+8
-  camera.position.set(0,1.6,3.4);goal.copy(camera.position);camera.rotation.set(0,0,0)
+  const [x,z]=sets.maps[night].entry
+  camera.position.set(x,1.6,z);camera.rotation.set(0,0,0)
   if(night===4){
     hits=cracks=wave=0;remaining=2
     go('ready');duration=3.5;voices=Infinity;nextStorm=Infinity
@@ -139,18 +137,13 @@ function hunt(){
   if(pending.length){go('search');return}
   correct=Math.random()<.5?-1:1
   if(night===2){
-    stage();go('duet');beat=-1;voices=Infinity;nextStorm=Infinity
+    anchorActors();go('duet');beat=-1;voices=Infinity;nextStorm=Infinity
   }else if(night===3){
-    stage();attempt=1;voices=Infinity;go('walk');musicBox.play('crack')
+    attempt=1;voices=Infinity;go('walk');musicBox.play('crack')
   }else{
     if(night===1)musicBox.play('hum')
     stormCycle()
   }
-}
-function stage(){
-  station=0;yaw=pitch=0;orient=null;remoteAt=-1
-  camera.position.set(0,1.6,3.4);goal.copy(camera.position)
-  camera.rotation.set(0,0,0)
 }
 function examine(){
   const print=sets.printer(chosen.id,marked)
@@ -219,6 +212,8 @@ function escapeThief(){
 }
 function nextWave(){
   attackYaw=yaw;attackPitch=clamp(pitch,-.28,.28)
+  const p=camera.position
+  if(sets.nav.range(p,yaw,4)<2.7)attackYaw=Math.atan2(p.x,p.z)
   side=wave%2?1:-1
   go(!remaining?'open':wave++%2?'spirit':'bat')
   duration=(remaining?4.2:3.25)-hits*.56
@@ -236,7 +231,7 @@ function resolve(hit){
     if(opened)remaining=1
   }else if(opened){
     if(++hits===2){
-      stage();correct=Math.random()<.5?-1:1
+      anchorActors();correct=Math.random()<.5?-1:1
       go('choice');bell(correct*.65);shotAt=clock+.74
       hint('叮——「哥哥，看看他真正被關在哪裡。」',2.8);return
     }
@@ -278,23 +273,83 @@ function act(){
   }else if(['bat','spirit','open'].includes(mode))resolve(true)
   else hint('等雷聲落下，找到背影，等它回頭。')
 }
-function step(direction){
-  if(!live()||halted()||$('prev').hidden)return
-  station=(station+direction+stops.length)%stops.length
-  const [x,z,label]=stops[station]
-  goal.set(x,1.6,z);$('spot').textContent='0'+(station+1)+'　/　'+label
-  if(reduced.matches)camera.position.copy(goal)
-  hint(label,1)
+let localX=0,localY=0,padX=0,padY=0,padAt=-10,gait=0,stepSound=0,velocityX=0,velocityZ=0
+if(navigator.maxTouchPoints)$('help').textContent='左手搖桿行走　·　右手滑動環視　·　點按快門'
+const releaseStick=studioStick($('stick'),'移動',(x,y)=>{localX=x;localY=y})
+if(bridge.isEmbedded()&&!navigator.maxTouchPoints)$('stick').style.visibility='hidden'
+function stopWalking(){
+  releaseStick();held.clear();padAt=remoteAt=-10;padX=padY=velocityX=velocityZ=0;orient=null
+  camera.position.y=1.6
+}
+function footstep(){
+  if(!ac||muted)return
+  const src=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain()
+  src.buffer=ac.createBuffer(1,Math.floor(ac.sampleRate*.14),ac.sampleRate)
+  const data=src.buffer.getChannelData(0)
+  for(let i=0;i<data.length;i++)data[i]=Math.random()-.5
+  filter.type='lowpass';filter.frequency.value=[285,195,380,490,620][night]
+  const now=ac.currentTime
+  gain.gain.setValueAtTime(.001,now);gain.gain.linearRampToValueAtTime(.33,now+.014)
+  gain.gain.exponentialRampToValueAtTime(.001,now+.14)
+  src.connect(filter).connect(gain).connect(master);src.start()
+}
+function walk(dt){
+  const key=code=>Number(held.has(code))
+  const x=localX+(clock-padAt<.26?padX:0)+key('KeyD')-key('KeyA')
+  const z=localY+(clock-padAt<.26?padY:0)+key('KeyS')-key('KeyW')
+  const k=2.58/Math.max(1,Math.hypot(x,z)),c=Math.cos(yaw),s=Math.sin(yaw)
+  const smooth=1-Math.exp(-dt*22)
+  velocityX+=((x*c+z*s)*k-velocityX)*smooth
+  velocityZ+=((z*c-x*s)*k-velocityZ)*smooth
+  const p=camera.position,ox=p.x,oz=p.z
+  sets.nav.move(p,velocityX*dt,velocityZ*dt)
+  const distance=Math.hypot(p.x-ox,p.z-oz)
+  gait+=distance*4.6;stepSound+=distance
+  if(stepSound>.73){stepSound=0;footstep()}
+  p.y=1.6+(reduced.matches?0:Math.sin(gait)*.022*Math.min(1,distance/Math.max(.001,dt)*.6))
+}
+function anchorActors(){
+  // Keep the player's position. The violinists stand in front of the two pianos.
+  // In the circular gallery the last pair always appears toward its centre.
+  const p=camera.position
+  if(night===2){
+    pairPoints=[v(-3.95,0,-1.23),v(3.95,0,-1.23)]
+    if(p.z<.42)pairPoints=[v(-3.95,0,.19),v(3.95,0,.19)]
+  }else{
+    const d=Math.hypot(p.x,p.z),a=d>.8?Math.atan2(p.x,p.z):yaw
+    pairPoints=[-1,1].map(sign=>polar(v(),a-sign*.39,0,Math.min(5,d+3.25)).setY(0))
+  }
+}
+let pairPoints=[],pathAt=-1,pathGoal=null,pathItem=null
+function clearView(p){return sets.nav.visible(camera.position,p)}
+function reachable(item){
+  return camera.position.distanceTo(item.o.position)<3.45&&clearView(item.o.position)
+}
+function guideTo(item){
+  const p=item.o.position
+  if(!clearView(p)){
+    if(clock>=pathAt||pathItem!==item){
+      pathGoal=sets.nav.waypoint(camera.position,p);pathAt=clock+.52;pathItem=item
+    }
+    sight(pathGoal)
+    return (Math.abs(angle)>.24?direction():'向前走')+'　·　繞過隔間'
+  }
+  return (Math.abs(angle)>.25?direction():'走近一點')+'　·　'+item.title
 }
 function hint(text,seconds=1.35){warning=text;until=clock+seconds}
 function stormCycle(){
   go('storm');nextStorm=clock+1.35;thundered=true
 }
 function spawn(){
-  const spots=[[-3.6,-3.7],[2.45,-3.71],[-3.18,3.92],[2.87,4.6],[.1,-.9]]
-  const choices=spots.filter(([x,z])=>Math.hypot(x-camera.position.x,z-camera.position.z)>3 && Math.hypot(x-goal.x,z-goal.z)>2.8 &&
-    Math.abs(wrap(Math.atan2(camera.position.x-x,camera.position.z-z)-yaw))>1.12)
-  const [x,z]=choices[Math.floor(Math.random()*choices.length)]||spots[0]
+  const p=camera.position
+  const valid=sets.nav.nodes.filter(a=>{
+    const r=Math.hypot(a.x-p.x,a.z-p.z)
+    return r>2.65&&r<7.8&&sets.nav.visible(p,a)
+  })
+  const behind=valid.filter(a=>Math.abs(wrap(Math.atan2(p.x-a.x,p.z-a.z)-yaw))>1.12)
+  const choices=behind.length?behind:valid
+  if(!choices.length){stormCycle();hint('走出角落，聽聽下一聲雷。');return}
+  const {x,z}=choices[Math.floor(Math.random()*choices.length)]
   origin.set(x,.08,z);bride.position.copy(origin)
   const bearing=wrap(Math.atan2(camera.position.x-x,camera.position.z-z)-yaw)
   play('breath',.22,-Math.sin(bearing))
@@ -306,19 +361,23 @@ function sight(p){
   tilt=Math.atan2(point.y,Math.hypot(point.x,point.z))-pitch
   return Math.hypot(angle*Math.cos(pitch),tilt)
 }
-function covered(){return Math.hypot(angle*Math.cos(pitch),tilt)<aimRadius}
+function covered(){
+  if(mode==='search'&&(!chosen||!reachable(chosen)))return false
+  if(['chase','shadow','duet','choice'].includes(mode)&&!clearView(target))return false
+  return Math.hypot(angle*Math.cos(pitch),tilt)<aimRadius
+}
 function locate(){
   if(mode==='search'){
     let min=Infinity
     for(const item of pending){
-      const d=sight(item.o.position)
+      const d=sight(item.o.position)+(reachable(item)?0:.42)
       if(d<min){min=d;chosen=item}
     }
     target.copy(chosen.o.position)
   }else if(['chase','turn','shadow'].includes(mode))target.copy(bride.position).y+=1.25
   else if(['duet','choice'].includes(mode)){
     const pair=cast.roles[night].o,other=cast.twins[night].o
-    side=sight(pair.position)<sight(other.position)?-1:1
+    side=sight(target.copy(pair.position).setY(1.33))<sight(target.copy(other.position).setY(1.33))?-1:1
     target.copy((side<0?pair:other).position).y+=1.24
   }
   sight(target)
@@ -334,10 +393,12 @@ function pair(age,t){
   for(const d of [-1,1]){
     const right=d===correct
     const a=d===-1?cast.roles[night]:cast.twins[night]
-    a.show(d*2.1,.09,-2.2,t+d,.92)
+    const pos=pairPoints[d===-1?0:1]
+    a.show(pos.x,.09,pos.z,t+d,.92)
     if(mode==='choice'&&right){
-      world.panel.visible=true;world.panel.position.set(d*2.1,1.24,-2.36)
-      world.panel.rotation.y=-d*.35
+      const rot=a.o.rotation.y
+      world.panel.visible=true;world.panel.position.set(pos.x-.21*Math.sin(rot),1.24,pos.z-.21*Math.cos(rot))
+      world.panel.rotation.y=rot
       a.o.position.z+=.065*Math.sin(t*6)
     }
   }
@@ -349,22 +410,28 @@ function pair(age,t){
     beat=n
     if(n<4){
       const d=n<2?-1:1,ring=(n%2===0)===(d===correct)
-      if(ring)bell(.85*d)
-      else play('cue',.59,.85*d)
+      const source=pairPoints[d===-1?0:1]
+      const pan=clamp(((source.x-camera.position.x)*Math.cos(yaw)-(source.z-camera.position.z)*Math.sin(yaw))*.36,-.92,.92)
+      if(ring)bell(pan)
+      else play('cue',.59,pan)
     }
   }
   function heard(d){
     const seq=d===correct?['鐘','人聲']:['人聲','鐘']
     return seq.slice(0,clamp(n+(d<0?1:-1),0,2)).join(' → ')||'…'
   }
-  return '左 '+heard(-1)+'　｜　右 '+heard(1)+(n>=3?'　·　'+guide:'')
+  const dx=pairPoints[1].x-pairPoints[0].x,dz=pairPoints[1].z-pairPoints[0].z
+  const order=dx*Math.cos(yaw)-dz*Math.sin(yaw)>=0?1:-1
+  return '左 '+heard(-order)+'　｜　右 '+heard(order)+(n>=3?'　·　'+guide:'')
 }
 function thiefScene(age,dt,t){
   const sister=cast.roles[1]
   if(mode==='walk'){
     const f=clamp(age/2.6)
-    sister.show(-4.8+2.9*f,.055*Math.sin(age*9),-1.5-f,t,.94,1.46*(1-clamp((age-2.6)/.88)),true)
-    attackYaw=.37;attackPitch=-.05
+    const a=yaw+.67-.38*f
+    polar(target,a,0,sets.nav.range(camera.position,a,4.3-1.6*f))
+    sister.show(target.x,.055*Math.sin(age*9),target.z,t,.94,1.46*(1-clamp((age-2.6)/.88)),true)
+    attackYaw=a;attackPitch=-.05
     if(age>3.48)go('follow')
     return age<2.6?'「為什麼……每一次都不聽我的話？」':'「把相機給我！」'
   }
@@ -382,7 +449,7 @@ function thiefScene(age,dt,t){
       play('silk',.47)
     }
   }
-  const r=rush?3.45-2.7*p*p:Math.max(3.45,4.7-age*.88)
+  const r=Math.min(rush?3.45-2.7*p*p:Math.max(3.45,4.7-age*.88),Math.max(.52,sets.nav.range(camera.position,attackYaw,4.7)))
   polar(target,attackYaw,attackPitch,r)
   sister.show(target.x,target.y-1.48-.24*p,target.z,t,.98,0,true)
   const d=sight(target)
@@ -411,8 +478,9 @@ function fight(age,t){
   }
   if(waiting)return '先拍紅圈敵影，再拍金環　·　三次失守會被困住'
   const drift=reduced.matches?0:Math.sin(f*(open?4:7))
-  const r=Math.min(open?4.5:5.35-3.62*f,Math.cos(attackYaw)<-.35?2.15:4.5)
-  polar(target,attackYaw+side*((open?.25:.49-.29*f)+.103*drift),attackPitch+.135*drift,r)
+  const a=attackYaw+side*((open?.25:.49-.29*f)+.103*drift)
+  const r=Math.min(open?4.5:5.35-3.62*f,Math.max(.65,sets.nav.range(camera.position,a,5.35)))
+  polar(target,a,attackPitch+.135*drift,r)
   if(open||mode==='spirit'){
     const a=cast.roles[open?4:3]
     a.show(target.x,target.y-1.3,target.z,t,open?1:.69)
@@ -434,6 +502,7 @@ function renderPlay(dt){
       bride.position.copy(origin)
       bride.position.x+=.82*Math.sin(d*1.46)
       bride.position.z+=.4*Math.sin(d*2.2)
+      if(!sets.nav.free(bride.position.x,bride.position.z,.26))bride.position.copy(origin)
       bride.position.y+=.14*Math.sin(d*2.6)
     }
     const face=Math.atan2(camera.position.x-bride.position.x,camera.position.z-bride.position.z)
@@ -454,17 +523,18 @@ function renderPlay(dt){
     const aim=covered(),dist=Math.hypot(angle,tilt)
     if(mode==='search'){
       if(chosen!==prev)focus=0
-      near=clamp(1-dist/.42)
+      near=clamp(1-dist/.42)*clamp((4.45-camera.position.distanceTo(target))/1.5)*(clearView(target)?1:0)
       for(const item of pending)item.halo.material.opacity=chosen===item?near*.45:0
       if(night===1&&!marked){
         focus=aim&&dist<.06?focus+dt:0;locked=focus*.6
         if(focus>=1){marked=true;locked=0;hint('郵戳下，有一道熟悉的指紋。',1.5);bell()}
       }
       tip=aim?chosen.title+(night===1&&!marked?(dist<.06?'　·　穩住一秒檢視指紋':'　·　對準中央檢視指紋'):'　·　按快門'):
-        age<10?'尋找 '+pending.map(i=>i.title).join('、'):direction()+'　·　'+chosen.title
+        !reachable(chosen)&&(age>8||dist<.21)?guideTo(chosen):age<8?'尋找 '+pending.map(i=>i.title).join('、'):direction()+'　·　'+chosen.title
     }else if(mode==='shadow'){
       locked=age>1.15&&aim?locked+dt:0
       tip=aim?'穩住鏡頭，等它回頭':age<3?'尋找薄霧中的背影':direction()+'　·　有個人影'
+      if(age>15&&!clearView(target))stormCycle()
       if(locked>.6){go('turn');play('curtain',.3);hint(nights[night].voice,2.2)}
     }else if(mode==='turn'){
       tip='它在回頭……'
@@ -505,23 +575,23 @@ function shutter(){
 function frame(){
   requestAnimationFrame(frame)
   const now=bridge.now(),dt=clamp((now-last)/1000,0,.12);last=now
-  if(halted()){if(ac?.state==='running'){startedAudio=true;ac.suspend()};return}
+  if(halted()){if(localX||localY||padX||padY||held.size||orient||velocityX||velocityZ)stopWalking();if(ac?.state==='running'){startedAudio=true;ac.suspend()};return}
   if(ac?.state==='suspended'&&startedAudio){startedAudio=false;ac.resume()}
   clock+=dt
   if(!live()&&mode!=='title')return
   if(mode==='title'){
-    camera.position.set(0,1.64,3.35)
+    camera.position.set(0,1.64,6.42)
     camera.rotation.set(-.018,-.05+(reduced.matches?0:.032*Math.sin(clock*.32)),0,'YXZ')
-    bride.position.set(camera.aspect<1?.75:1.89,0,-1.19)
+    bride.position.set(camera.aspect<1?.61:1.58,0,2.15)
     bride.rotation.y=-.52;flowers.visible=false
     world.draw(clock,0,.84+.048*Math.sin(clock),0,false)
     return
   }
-  camera.position.lerp(goal,1-Math.exp(-dt*4))
+  if(mode!=='held')walk(dt)
   const keys=(a,b)=>Number(held.has(a))-Number(held.has(b))
   if(mode!=='held'){
-  yaw+=dt*(keys('ArrowLeft','ArrowRight')+keys('KeyA','KeyD'))*1.72
-  pitch+=dt*(keys('ArrowUp','ArrowDown')+keys('KeyW','KeyS'))*1.14
+  yaw+=dt*(keys('ArrowLeft','ArrowRight'))*1.72
+  pitch+=dt*(keys('ArrowUp','ArrowDown'))*1.14
   if(clock-remoteAt<.35){yaw+=dx*dt;pitch+=dy*dt}
   }
   pitch=clamp(pitch,-1.22,1.27);yaw=wrap(yaw)
@@ -542,7 +612,7 @@ function frame(){
 }
 function pause(){
   if(!live())return
-  freeze=!freeze;held.clear();$('pause').textContent=freeze?'繼續':'暫停'
+  freeze=!freeze;stopWalking();$('pause').textContent=freeze?'繼續':'暫停'
   $('tip').textContent='已暫停　·　按繼續返回相館'
   syncAudio()
 }
@@ -564,7 +634,7 @@ addEventListener('devicemotion',event=>{
   }
 })
 canvas.onpointerdown=e=>{
-  if(!live()||halted())return
+  if(!live()||halted()||drag)return
   canvas.setPointerCapture(e.pointerId)
   drag={x:e.clientX,y:e.clientY,d:0,id:e.pointerId}
 }
@@ -576,13 +646,14 @@ canvas.onpointermove=e=>{
     if(Math.abs(x)>5&&Math.sign(x)!==drag.dir){drag.dir=Math.sign(x);breakFree()}
     return
   }
-  yaw+=x*1.85/innerHeight;pitch+=y*1.85/innerHeight
+  yaw+=x*1.85/Math.min(innerHeight,innerWidth*.94)
+  pitch+=y*1.72/innerHeight
 }
-canvas.onpointerup=e=>{if(drag?.id===e.pointerId&&drag.d<6)act();drag=null}
+canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;if(drag.d<6)act();drag=null}
 canvas.onpointercancel=()=>drag=null
 $('next').onclick=$('shoot').onclick=act
 $('next').textContent='打開來信';$('next').disabled=false
-$('forward').onclick=()=>step(1);$('prev').onclick=()=>step(-1)
+
 $('sound').onclick=sound;$('pause').onclick=pause
 $('extra').onclick=savePicture
 $('exit').hidden=!bridge.isEmbedded();$('exit').onclick=()=>bridge.exitToLobby()
@@ -600,8 +671,16 @@ $('gyro').onclick=async()=>{
 }
 addEventListener('deviceorientation',e=>{
   if(!gyro||!live()||mode==='held'||halted()||e.alpha==null||e.beta==null){orient=null;return}
-  const a=e.alpha*pi/180,b=e.beta*pi/180
-  if(orient){yaw+=wrap(a-orient.a);pitch+=wrap(b-orient.b)}
+  // Heading of the phone's rear camera in world coordinates, independent of
+  // the roll of the screen. Suppress compass noise when pointed vertically.
+  const alpha=e.alpha*pi/180,beta=e.beta*pi/180,gamma=(e.gamma||0)*pi/180
+  const x=-Math.sin(gamma),y=Math.sin(beta)*Math.cos(gamma)
+  const a=alpha+Math.atan2(-x,y),b=Math.asin(clamp(-Math.cos(beta)*Math.cos(gamma),-1,1))
+  if(orient){
+    const step=wrap(a-orient.a)
+    if(Math.abs(step)<.65 && Math.hypot(x,y)>.16)yaw+=step
+    pitch+=b-orient.b
+  }
   orient={a,b}
 })
 addEventListener('keydown',e=>{
@@ -610,20 +689,23 @@ addEventListener('keydown',e=>{
   held.add(e.code)
   if(e.code==='Space'||e.code==='Enter')act()
   if(e.code==='Escape'||e.code==='KeyP')pause()
-  if(e.code==='KeyQ')step(-1)
-  if(e.code==='KeyE')step(1)
+
   if(e.code==='KeyM')sound()
 })
 addEventListener('keyup',e=>held.delete(e.code))
-addEventListener('blur',()=>held.clear())
-document.addEventListener('visibilitychange',syncAudio)
+addEventListener('blur',()=>{stopWalking();drag=null})
+document.addEventListener('visibilitychange',()=>{stopWalking();syncAudio()})
 const leader=id=>!player||!id||player===id
 bridge.init({
   onGameStart(info){player=info?.playerId||null;world.resize()},
   onPlayers(players){if(!players.some(p=>p.playerId===player))player=players[0]?.playerId||null},
   onQualityChange:world.resize,
   onSensor(m){
-    if(!live()||!m.pointer||!leader(m.playerId)||halted())return
+    if(!live()||mode==='held'||!leader(m.playerId)||halted())return
+    if(m.walk&&Number.isFinite(m.walk.x)&&Number.isFinite(m.walk.y)){
+      padX=clamp(m.walk.x,-1,1);padY=clamp(m.walk.y,-1,1);padAt=clock
+    }
+    if(!m.pointer)return
     const axis=n=>Math.sign(n)*Math.pow(clamp((Math.abs(n)-.10)/.4),1.55)
     dx=axis(.5-m.pointer.nx)*2.2;dy=axis(.5-m.pointer.ny)*1.46;remoteAt=clock
   },
@@ -632,11 +714,11 @@ bridge.init({
     if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A')act()
     if(m.action==='SHAKE'||m.action==='BTN_B'){
       if(mode==='develop'||mode==='held')act()
-      else if(clock-lastStep>.6){step(1);lastStep=clock}
+
     }
     if(m.action==='RECENTER'&&mode!=='held'){pitch=0;remoteAt=-1}
   }
 })
-let lastStep=-1
+
 frame()
 })()

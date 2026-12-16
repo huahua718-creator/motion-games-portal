@@ -11,7 +11,7 @@ function buildStudio(canvas) {
   function place(parent,obj,x=0,y=0,z=0){
     parent.add(obj);obj.position.set(x,y,z);return obj
   }
-  const group=(p,...a)=>place(p,new T.Group(),...a), shell=group(scene)
+  const group=(p,...a)=>place(p,new T.Group(),...a)
   const tex=surfaces.map(url=>new T.TextureLoader().load(url))
   function material(color,i,repeat=1){
     const map=tex[i]
@@ -66,117 +66,8 @@ function buildStudio(canvas) {
     const o=place(p,new T.PointLight(0xff9e52,base,5.9,1.55),x,y,z)
     lamps.push({o,base})
   }
-  function table(p,x,z){
-    box(p,wood,x,.91,z,2.3,.115,.92)
-    box(p,gold,x,.855,z,2.27,.025,.89)
-    box(p,wood,x,.72,z,2.08,.22,.74)
-    for(const d of [-1,1]){
-      oval(p,gold,x+d*.5,.73,z+.4,.05,.05,.06)
-      for(const e of [-1,1]){
-        cyl(p,wood,x+d*.94,.34,z+e*.29,.085,.68,.045)
-        cyl(p,gold,x+d*.94,.5,z+e*.29,.092,.055)
-      }
-    }
-  }
-  box(shell,floor,0,-.06,0,12,.12,14)
-  box(shell,rug,0,.009,0,5.5,.018,8.6)
-  box(shell,wood,0,5.55,0,12,.1,14)
-  for(let i=-5;i<=5;i+=2)box(shell,black,i,5.39,0,.17,.21,14)
-  const walls=[]
-  for(let i=0;i<4;i++){
-    let w=i%2?14:12,p=group(shell)
-    p.rotation.y=-PI*i/2;p.translateZ(i%2?-6:-7);walls.push(p)
-    box(p,paper,0,2.75,-.1,w,5.5,.2)
-    box(p,wood,0,.59,.016,w,1.18,.08)
-    for(let j=-w/2+.5;j<w/2;j++)frame(p,j,.59,.075,.83,.91,bronze,.042)
-    for(let h of [.12,1.17,5.24,5.45]){
-      box(p,wood,0,h,.1,w,.13,.2);box(p,gold,0,h+.065,.18,w,.025,.06)
-    }
-    for(let j=-w/2+.24;j<w/2;j+=(w-.48)/4){
-      box(p,wood,j,2.72,.08,.31,5.44,.19)
-      for(let h of [.28,1.26,4.96,5.15])box(p,gold,j,h,.13,.37,.06,.24)
-      for(let sign of [-1,1])box(p,bronze,j+sign*.115,3.1,.18,.025,3.68,.04)
-    }
-  }
-  const [north,east,south,west]=walls
-  function windowAt(p,x){
-    box(p,glass,x,2.85,.22,2.28,3.85,.05)
-    frame(p,x,2.85,.31,2.34,3.9,black,.12)
-    for(let d of [-1,1]){
-      box(p,black,x+d*.39,2.85,.27,.055,3.85,.06)
-      const drape=box(p,velvet,x+d*1.28,2.72,.39,.51,4.76,.23)
-      drape.rotation.z=-d*.052
-      box(p,gold,x+d*1.26,2.14,.4,.55,.095,.26)
-    }
-    for(let h of [2.08,3.58])box(p,black,x,h,.27,2.3,.07,.07)
-    box(p,wood,x,.91,.32,2.65,.16,.46)
-    box(p,velvet,x,4.99,.44,3,.45,.2)
-    glow(p,x,3,.58,0x69bcff,6,.32)
-  }
-  windowAt(north,0);windowAt(north,2.95);windowAt(west,-2.9)
-  picture(north,-3,2.94,1,1.52,2.12)
-  picture(west,1.7,2.8,0,1.7,2.13)
-  picture(east,-1.72,2.92,1);picture(east,1.72,2.92,0)
-  for(let d of [-1,1]){
-    box(south,door,d*.87,1.9,.24,1.73,3.8,.11)
-    oval(south,gold,d*.19,1.57,.39,.082,.082,.084)
-    picture(south,d*4.15,2.96,d===1?0:1)
-    for(const p of [west,east]){
-      let x=d*5.07
-      box(p,wood,x,2,.33,2.23,4,.58)
-      for(let h=0;h<6;h++){
-        box(p,bronze,x,1+h*.56,.71,2.2,.075,.17)
-        for(let k=0;k<14;k++){
-          const height=.24+.23*Math.random(),u=x-.94+k*.145
-          box(p,[velvet,black,wood,bronze][(k+h)%4],u,1.04+h*.56+height/2,.69,.13,height,.19)
-          box(p,gold,u,1.12+h*.56,.79,.123,.014,.01)
-        }
-      }
-    }
-  }
-  frame(south,0,1.96,.26,3.65,4,wood,.22)
-  table(north,-3,1);table(west,1.7,1);table(east,0,1)
-  for(const [p,x] of [[north,-3],[west,1.7],[east,0]]){
-    for(let i=0;i<3;i++)candle(p,x-.9+.19*i,.97,1+.09*(i%2),.27+.12*(i%2))
-    lamp(p,x-.65,1.52,1.3,4.6)
-    for(let i=0;i<4;i++)box(p,i%2?wood:velvet,x+.64,1+i*.077,1,.53,.072,.39).rotation.y=i*.24
-  }
-  // Bellows camera on a wooden tripod.
-  const tripod=group(shell,3.55,0,-1.96);tripod.rotation.y=-.86
-  for(let i=0;i<3;i++){
-    const leg=group(tripod);leg.rotation.y=i*tau/3
-    box(leg,wood,.26,.61,0,.083,1.32,.094).rotation.z=.38
-    cyl(leg,gold,.5,.085,0,.056,.1)
-  }
-  box(tripod,wood,0,1.22,0,.92,.13,.86)
-  for(let j=0;j<9;j++)box(tripod,j%2?bronze:black,0,1.55,j*.058-.31,.68,.56,.059)
-  box(tripod,wood,0,1.56,.25,.81,.67,.1)
-  frame(tripod,0,1.56,.32,.72,.58,gold,.035)
-  for(let i=0;i<4;i++)cyl(tripod,[gold,black,gold,black][i],0,1.56,.35+i*.072,.173-i*.014,.086).rotation.x=PI/2
-  candle(shell,3.86,1.285,-1.69)
-  lamp(scene,3.64,1.96,-1.24,2.1)
-  // A chandelier with swept arms and hanging crystals.
-  const chandelier=group(shell,0,3.99,-1.2)
-  cyl(chandelier,bronze,0,.55,0,.038,2)
-  oval(chandelier,gold,0,-.11,0,.22,.25,.22)
-  for(let j=0;j<8;j++){
-    let arm=group(chandelier);arm.rotation.y=j*PI/4
-    line(arm,gold,.028,[0,0,0],[.33,-.27,0],[.74,-.23,0],[.93,.04,0])
-    candle(arm,.93,0,0,.245)
-    oval(arm,gold,.72,-.36,0,.04,.15,.04)
-  }
-  lamp(scene,0,3.96,-1.2,5.8)
-  const silk=material(0x74828b)
-  for(const [wall,x] of [[north,1.13],[west,-1.79],[east,2.4]]){
-    const web=group(wall,x,4.73,.56)
-    for(let j=0;j<7;j++){
-      const a=j*PI/12
-      const knot=(a,r)=>[-r*Math.cos(a),-r*Math.sin(a),.05*r]
-      line(web,silk,.0026,[0,0,0],knot(a,.45),knot(a,1.1))
-      if(j<6)for(let r of [.19,.35,.55,.81])
-        line(web,silk,.002,knot(a,r),knot(a+PI/24,r*.96),knot(a+PI/12,r))
-    }
-  }
+  // The five rooms share the light pool, not the architecture.
+  for(let j=0;j<5;j++)lamp(scene,0,3,0,3)
   const wing=new T.Shape()
   wing.moveTo(0,0);wing.lineTo(.14,.064);wing.lineTo(.32,.04)
   wing.quadraticCurveTo(.227,.015,.21,-.069)
@@ -220,18 +111,13 @@ function buildStudio(canvas) {
       pieces.forEach(g=>g.dispose())
     }
   }
-  batch(shell,false)
+
   const ambient=place(scene,new T.HemisphereLight(0xadc8e0,0x644136,.55))
   const moon=place(scene,new T.DirectionalLight(0x86d9ff,1.18),2.8,4.8,-6)
   moon.target.position.set(-2,0,2);scene.add(moon.target)
   const torch=place(scene,new T.SpotLight(0xffefcd,0,13,.39,.83,1.35))
   scene.add(torch.target)
   torch.castShadow=true;torch.shadow.mapSize.set(512,512);torch.shadow.bias=-.0006;torch.shadow.normalBias=.014
-  // Small tapering beams of moonlight, with soft cross sections.
-  for(let j=0;j<3;j++){
-    const sun=glow(scene,1+j*1.45,2.46,-4.51,0x77cfff,1,.115)
-    sun.scale.set(2.3,8,1);sun.material.rotation=-.58
-  }
   const cloud=new T.BufferGeometry(),dust=[]
   for(let j=0;j<630;j++)dust.push(Math.random()*11-5.5,Math.random()*5,Math.random()*12-6)
   cloud.setAttribute('position',new T.Float32BufferAttribute(dust,3))
@@ -382,8 +268,8 @@ function buildStudio(canvas) {
     body.rotation.z=.014*Math.sin(s*.77)
     motes.position.y=.18*Math.sin(s*.53);motes.rotation.y=.053*s
     lamps.forEach(({o,base},i)=>o.intensity=base*(1+.056*Math.sin(s*15+i)+.063*Math.sin(s*6.2-i)))
-    flames.forEach(({f,halo},i)=>{f.rotation.z=.14*Math.sin(s*11+i);halo.material.opacity=.73+.1*Math.cos(s*7+i*3)})
+    flames.forEach(({f,halo},i)=>{if(!f.parent.visible)return;f.rotation.z=.14*Math.sin(s*11+i);halo.material.opacity=.73+.1*Math.cos(s*7+i*3)})
     renderer.render(scene,camera)
   }
-  return {T,group,mesh,place,box,oval,cyl,frame,line,glow,material,wood,gold,black,bronze,velvet,glass,ambient,moon,lamps,batch,flat,portraits,membrane,scene,camera,renderer,flowers,bride,resize,draw,v,reduced}
+  return {floor,paper,rug,door,picture,candle,torch,tex,T,group,mesh,place,box,oval,cyl,frame,line,glow,material,wood,gold,black,bronze,velvet,glass,ambient,moon,lamps,batch,flat,portraits,membrane,scene,camera,renderer,flowers,bride,resize,draw,v,reduced}
 }

@@ -315,6 +315,7 @@
   </style>
   <script src="park-show.js"></script>
   <script src="park-scene.js"></script>
+  <script src="phantom-darkroom-3d/stick.js"></script>
   <script src="aim-input.js"></script>
 </head>
 <body class="carnival-sky-bg min-h-screen overflow-hidden select-none">
@@ -962,14 +963,14 @@
     if (studio2D) GAMES_REGISTRY.push({
       ...studio2D, id: 'phantom-darkroom-3d', title: '靈異像館 3D', url: './phantom-darkroom-3d/index.html',
       playersLabel: '單人五夜探索', maxPlayers: 1, gripLabel: '環視、快門與甩動',
-      hintText: '偏移指標環視，回到中央停下。快門拍照或翻頁，甩動換站、掙脫或顯影。',
-      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'偏移環視 · 快門拍攝 · 甩動換站'}))
+      hintText: '左下搖桿移動，取景區或體感環視。快門拍照或翻頁，甩動掙脫或顯影。',
+      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'左手行走 · 右手或體感環視 · 快門拍照'}))
     });
     const GAME_CHOICES = [...GAMES_REGISTRY, RANGE_GAME];
 
     const PHONE_ACTIONS = {
       'aero-sol-3d': [['TRIGGER_DOWN', '發射'], ['SHAKE', '翻滾'], ['BTN_B', '加速']],
-      'phantom-darkroom-3d': [['TRIGGER_DOWN', '快門／翻頁'], ['SHAKE', '換站／掙脫']],
+      'phantom-darkroom-3d': [['TRIGGER_DOWN', '快門／翻頁'], ['SHAKE', '掙脫／顯影']],
       'phantom-darkroom': [['TRIGGER_DOWN', '拍照／顯影'], ['SHAKE', '甩開幽靈／顯影']],
       'titans-hand-3d': [['TRIGGER_DOWN', '抓取'], ['SHAKE', '橫掃'], ['BTN_A', '衝擊'], ['BTN_B', '震波']],
       'abyss-submarine': [['TRIGGER_DOWN', '抓取'], ['BTN_A', '聲納'], ['SHAKE', '降溫']],
@@ -3450,6 +3451,29 @@
         }
       }
 
+      mountStudioPad(body,row) {
+        const deck=document.createElement('div');
+        deck.style.cssText='display:flex;align-items:center;justify-content:space-around;gap:16px;flex-shrink:0';
+        const stick=document.createElement('div');
+        stick.style.cssText='width:clamp(84px,22vh,138px);max-width:43%;flex-shrink:0';
+        row.style.cssText='display:grid;gap:6px;flex:1;max-width:12rem';
+        deck.append(stick,row);
+        body.append(deck);
+        let timer;
+        const cancel=studioStick(stick,'移動',(x,y)=>{
+          clearInterval(timer);
+          const transmit=()=>{
+            if(!stick.isConnected || !this.allowed || this.activeGameId!=='phantom-darkroom-3d'||document.hidden){
+              clearInterval(timer);return;
+            }
+            this.sendToHost({type:'SENSOR_FRAME',playerId:this.playerId,ts:Date.now(),walk:{x,y}});
+          };
+          transmit();
+          if(x||y)timer=setInterval(transmit,80);
+        });
+        this.releaseStudioStick=()=>{cancel();clearInterval(timer)};
+      }
+
       renderPhoneActions(body) {
         const actions = PHONE_ACTIONS[this.activeGameId] || LOBBY_ACTIONS;
         const row = document.createElement('div');
@@ -3468,11 +3492,14 @@
           }
           row.appendChild(button);
         }
-        body.appendChild(row);
+        if(this.activeGameId==='phantom-darkroom-3d')this.mountStudioPad(body,row);
+        else body.appendChild(row);
         this.updateRoleControls();
       }
 
       renderModeBody() {
+        this.releaseStudioStick?.();
+        this.releaseStudioStick=null;
         const body = this.mountEl.querySelector('.ctrl-mode-body');
         if (!body) return;
 
@@ -3615,6 +3642,30 @@
 
       bindTouchpad(padEl) {
         if (!padEl || this.useGyro) return;
+        if (this.activeGameId==='phantom-darkroom-3d' && this.currentControl==='TOUCH') {
+          let finger=null,timer;
+          padEl.style.touchAction='none';
+          const pan=e=>{
+            if(e.pointerId!==finger)return;
+            this.pointer=AimInput.touch(e.clientX,e.clientY,padEl.getBoundingClientRect());
+            this.emitSensorThrottled(undefined,true);
+          };
+          padEl.onpointerdown=e=>{
+            if(finger!==null)return;
+            finger=e.pointerId;padEl.setPointerCapture(finger);pan(e);
+            timer=setInterval(()=>{
+              if(!padEl.isConnected||!this.allowed||this.activeGameId!=='phantom-darkroom-3d'||document.hidden)clearInterval(timer);
+              else this.emitSensorThrottled(undefined,true);
+            },70);
+          };
+          padEl.onpointermove=pan;
+          padEl.onpointerup=padEl.onpointercancel=padEl.onlostpointercapture=e=>{
+            if(e.pointerId!==finger)return;
+            clearInterval(timer);finger=null;
+            this.pointer={nx:.5,ny:.5};this.emitSensorThrottled(undefined,true);
+          };
+          return;
+        }
         let pointerId = null;
         const update = event => this.updateAim(AimInput.touch(event.clientX, event.clientY, padEl.getBoundingClientRect()), 'TOUCH');
         padEl.addEventListener('pointerdown', event => {
