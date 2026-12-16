@@ -184,7 +184,16 @@
     .passage article > div {
       width:100%; padding:4% 6%; text-shadow:0 2px 6px black;
     }
+    .passage #case-text { max-width:38em; }
+    .passage article > div { background:linear-gradient(transparent,#030509b8 38%,#030509df); }
     .passage.bell article > div { text-align:right; }
+    .passage.bell #case-text { margin-left:auto; }
+    #case-panel:not(.passage):not(.finale) #case-title {text-wrap:balance;font-size:clamp(23px,3.05vw,42px)}
+    @media(max-height:540px){
+      #case-panel.passage article>div {padding:12px 5%}
+      #case-panel.passage #case-text{font-size:15px;line-height:1.5}
+      #case-panel.passage #case-title{font-size:22px;}
+    }
     .passage.bell #case-actions { justify-content:flex-end; }
     .passage #case-title { font-size:clamp(26px,5cqw,50px); margin:4px 0 8px; }
     .passage #case-label { color:#f4ce92; font-size:13px; letter-spacing:.22em; }
@@ -230,6 +239,29 @@
     #case-panel.finale #case-actions { margin:10px 0 6px; }
     #case-panel.finale #case-actions button { padding:7px 16px; text-shadow:none; }
     #case-panel.finale #case-text { line-height:1.6; }
+    /* Keep the story and controller side by side on short landscape displays. */
+    @media(max-width:1023px){
+      #badge-haptic-mode,#btn-home h1 span,#hud-bar>div:nth-child(3){display:none}
+      #hud-bar{gap:5px}
+      #hud-bar>div{padding-inline:5px}
+      #btn-home h1{white-space:nowrap}
+    }
+    @media(min-width:680px) and (max-width:1023px) and (orientation:landscape){
+      #view-stage{flex-direction:row}
+      #virtual-phone-panel{height:100%;width:27%;padding:7px}
+      #virtual-phone-panel>div:first-child>span,#vphone-action-sub{display:none}
+      #vphone-shutter-ring{width:58px;height:58px}
+      #vphone-touchpad{padding:4px}
+      #case-panel.evidence-card article{grid-template-columns:37% 1fr;gap:4%}
+      #case-panel.evidence-card #case-text{font:15px/1.55 serif}
+      #case-panel #case-actions{margin-block:10px}
+    }
+    @media(max-width:679px){
+      #hud-bar>div:nth-child(4),#header-mode-tag,#btn-gallery>span+span{display:none}
+      body>header{padding:5px;flex-wrap:wrap}
+      #case-panel.evidence-card figure{max-width:160px}
+      #case-panel.evidence-card article{gap:6px}
+    }
   </style>
 </head>
 <body class="flex flex-col">
@@ -771,6 +803,8 @@
 
   <!-- Firebase & 主程式模組 -->
   <script type="module">
+    import {nights,exhibits,passages,markedPassage,imprint,endings,badStarts} from './story/script.js';
+    import {createScore} from './story/score.js';
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, updateDoc, addDoc, collection, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -886,7 +920,7 @@
           this.output.gain.setTargetAtTime(volume, now, .012);
           this.volume = volume;
         }
-        const level = state.appMode === 'MOBILE' ? 0 : hunting ? (listening() ? .065 : this.activeVoice ? .16 : .32)
+        const level = state.appMode === 'MOBILE' || (state.phase==='CLUE' && story.ending==='明日郵戳') ? 0 : hunting ? (listening() ? .065 : this.activeVoice ? .16 : .32)
           : ['MENU','CLUE','DEVELOP','REVEALED'].includes(state.phase) ? .17 : 0;
         if (this.level !== level) {
           this.music.gain.setTargetAtTime(level, now, level < this.level ? .12 : .72);
@@ -1488,6 +1522,7 @@
     }
 
     function switchView(mode) {
+      if(mode==='LAUNCHER')score.stop();
       state.appMode = mode;
       if (mode === 'LAUNCHER') panel.hidden = true;
       document.getElementById('view-launcher').classList.toggle('hidden', mode !== 'LAUNCHER');
@@ -2125,7 +2160,7 @@
       audio.playShake();
       if (--thief.shakes === 0) {
         dismissThief(now);
-        showToast('已甩開奪鏡者，快門恢復！');
+        showToast(inStory()?'「對不起……我又沒能阻止你。」':'已甩開奪鏡者，快門恢復！');
       }
       syncHostState();
     }
@@ -2189,7 +2224,8 @@
         thief.since=now;
         thief.last=now;
         audio.stopVoice();
-        audio.speak('curtain',.64,thief.fromLeft?-.65:.65);
+        if(inStory()) score.play('crack');
+        else audio.speak('curtain',.64,thief.fromLeft?-.65:.65);
       }
       if (thief.stage==='track') {
         const elapsed=now-thief.since;
@@ -2224,11 +2260,12 @@
           return;
         }
         dismissThief(now);
-        showToast('連續躲過三次追撲，鏡頭安全了。');
+        showToast(inStory()?'「對不起……我又沒能阻止你。」':'連續躲過三次追撲，鏡頭安全了。');
         return;
       }
       audio.stopVoice();
-      audio.speak('chuckle',.78,0);
+      if(inStory()) score.play('sob');
+      else audio.speak('chuckle',.78,0);
       thief.shakes = 10;
       thief.lastShake = now;
       thief.mouseX = null;
@@ -2354,36 +2391,14 @@
       }
     }
 
-    const nights = [
-      { room: '相館大廳', id: 'bride', task: '拍下手捧白花的新娘。',
-        clue: '新娘的眼裡映著兩架相機。「我聽見兩聲快門。第二聲之後，我就困在相紙裡了。伴娘當時拿著手鏡，她一定看見了。」去化妝間找那面鏡子。' },
-      { room: '新娘化妝間', id: 'peeper', task: '拍下困在鏡中的伴娘。',
-        clue: '伴娘在鏡上呵出一行字：「他會學我們說話。琴師發現了，便和守夜人約好，先響鐘、再開口。」音樂室裡，兩個聲音同時喊你去取琴譜。' },
-      { room: '古宅音樂室', id: 'musicbox', task: '辨認兩側的聲音順序，拍下先響鐘的琴師。',
-        clue: '琴師指著你找到的半張訂單。「黑爵士要收十三個人。十二位賓客，還差一名攝影師。」他指向通往暗房的樓梯。守夜人的銅鐘滾下去後，就再也沒響。' },
-      { room: '地下暗房', id: 'bellkeeper', task: '先躲過奪鏡者或甩開她，再拍下守夜人。',
-        clue: '守夜人說：「她奪走你的相機，是為了不讓他拍到第十三個人。」他把鏡子轉向黑爵士。「拍散他放出的東西。金環亮起時，拍他兩次。最後拍倒影，讓他自己補上空位。」' },
-      { room: '鏡中相館', id: 'duke', task: '拍散蝙蝠和怨靈，等金環亮起再拍黑爵士。' }
-    ];
-    const exhibits = [
-      [
-        { id:0, title:'褪色的捧花', at:[.164,.697], text:'白花上繫著一道酒紅色緞帶。斷口還黏著一角紙，紙上印著「婚宴」。' },
-        { id:1, title:'婚宴座次表', at:[.756,.672], text:'同樣的緞帶釘在表角。十二個名字，和信裡的肖像一一相合。新娘在名字旁寫著：「拍完合照，只有攝影師走出了大廳。」' }
-      ], [
-        { id:2, title:'伴娘的裂鏡', at:[.718,.516], text:'裂縫裡映出一道暗門。黑爵士躲在門後，用第二架相機拍下所有人。伴娘伸手去擋，指尖卻只敲在鏡子的另一面。' },
-        { id:3, title:'來自明天的信封', at:[.265,.756], text:'郵戳比今天晚了一天。信封上那行字，和你今早寫在相紙背面的一模一樣。' }
-      ], [
-        { id:4, title:'琴師的小提琴', at:[.305,.69], text:'琴弦斷了一根。琴身刻著一個名字，和婚宴座次表上的琴師相同。' },
-        { id:5, title:'寫到一半的婚禮曲', at:[.786,.652], text:'最後一小節只畫了一枚鐘和一張嘴。「先響鐘，再開口。若是先有人說話，千萬別替他拍照。」' },
-        { id:9, title:'半張訂單', at:[.54,.384], text:'鋼琴後壓著半張訂單。十二位賓客的肖像都已交件。第十三格留給了攝影師。' }
-      ], [
-        { id:6, title:'沒有聲音的銅鐘', at:[.627,.627], text:'打了孔的底片緊緊纏住鐘舌。底片只剩半截，另一半被人撕走了。' },
-        { id:7, title:'沾濕的底片', at:[.315,.375], text:'對著紅燈看，金眼女子一次次撲向鏡頭。每一格底片的背後，都站著同一個握相機的人。是你。' }
-      ]
-    ];
-
+    const score = createScore(audio,playBell);
+    const stills = {};
+    for(const id of ['letter','reply','duke','hall','wedding','trapped','home','farewell','piano','stairs','mirrors','petals','bat']){
+      const img=stills[id]=new Image();
+      img.src='./story/'+id+'.webp';
+    }
     const evidence = new Image();
-    evidence.src = './relics.webp';
+    evidence.src = './story/objects.webp';
     const prints = new Map();
     // The small prop and its enlarged print use the same annotated artwork.
     function relic(id) {
@@ -2394,7 +2409,7 @@
       const sheet = document.createElement('canvas');
       sheet.width = sheet.height = 464;
       const c = sheet.getContext('2d');
-      const cell = id === 9 ? 1 : id;
+      const cell = id === 9 ? 8 : id;
       c.drawImage(evidence,cell%3*464,Math.floor(cell/3)*464,464,464,0,0,464,464);
       function ink(text,x,y,size=22,color='#391e15') {
         c.fillStyle=color;
@@ -2402,56 +2417,66 @@
         c.textAlign='center';
         c.fillText(text,x,y);
       }
-      if (id===0) {
-        c.save(); c.translate(224,290); c.rotate(-.25);
-        c.fillStyle='#dcc697'; c.fillRect(-34,-19,68,34);
-        ink('婚宴',0,6,21); c.restore();
-      } else if (id===1) {
-        ink('婚 宴 座 次',207,111,26);
-        ['薇拉','艾琳','路易','愛德華','莉迪亞','喬治','安娜','亨利','伊芙','亞瑟','瑪莉','奧斯卡'].forEach((name,i)=>{
-          ink((i+1)+'  '+name,133+i%3*90,157+Math.floor(i/3)*35,18,i?'#432a22':'#911f18');
-        });
-        ink('新娘薇拉　·　拍完合照，',227,306,20,'#801f19');
-        ink('只有攝影師走出了大廳。',230,334,20,'#801f19');
-      } else if (id===2 && marked) {
-        c.save();c.globalAlpha=.64;
-        c.translate(231,211);c.rotate(-.12);
-        c.strokeStyle='#ffce7d';c.lineWidth=1;
-        for(let i=1;i<=10;i++){
-          c.beginPath();c.ellipse(0,0,1.5*i,2.2*i,-.45,.16*i,Math.PI*2+.13*i);c.stroke();
+      // Inscriptions are baked into both the world prop and the album copy.
+      const lines=(rows,y,size,step=size+7,x=232)=>rows.forEach((row,i)=>ink(row,x,y+step*i,size));
+      function tag(rows,x,y,width,size){
+        const h=rows.length*(size+6)+16;
+        c.save();c.translate(x,y);c.rotate(-.055);
+        c.fillStyle='#d9bd88';c.fillRect(-width/2,0,width,h);
+        c.strokeStyle='#795439';c.strokeRect(4-width/2,4,width-8,h-8);
+        lines(rows,size+6,size,size+6,0);c.restore();
+      }
+      if(id===0){
+        tag(['給我最親愛的艾琳','願下一個幸福的人是妳。','—— 薇拉'],270,288,247,20);
+      }else if(id===1){
+        lines(['薇拉與黑爵士的婚禮','1926 年 10 月 12 日'],72,23);
+        const guests=['薇拉　新娘','艾琳　伴娘','路易　琴師','愛德華','莉迪亞','喬治','安娜','亨利','伊芙','亞瑟','瑪莉','奧斯卡　守夜人'];
+        guests.forEach((name,i)=>ink((i+1)+' '+name,i%2?305:154,144+Math.floor(i/2)*30,18,i<3?'#832215':'#341d14'));
+        ink('新郎　██████',229,324,18);
+        lines(['我們拍完照片後，才發現','新郎從來沒有坐下。'],361,21);
+      }else if(id===2){
+        tag(['給艾琳。 如果妳害怕，就看看鏡子。','哥哥永遠在妳身後。'],237,350,364,19);
+      }else if(id===3){
+        ink('攝影師親啟',222,311,28);
+        ink('第十三號相館',222,344,19);
+        c.strokeStyle='#822218';c.lineWidth=3;
+        c.beginPath();c.arc(307,159,55,0,7);c.stroke();
+        ink('10 月 13 日',307,165,17,'#751b17');
+      }else if(id===4){
+        tag(['路易　1926.10.12','今晚，為最後一場','婚禮演奏。'],299,282,205,20);
+      }else if(id===5){
+        ink('先響鐘　再開口',232,206,27,'#841f18');
+        lines(['如果你仍然是你，','請先響鐘，再呼喚我。','如果你先聽見了我的聲音……','請不要回應。'],266,21,36);
+      }else if(id===6){
+        tag(['奧斯卡　午夜十二時','確認所有人已離開。','若仍有人留在鏡前，','立即響鐘。'],306,232,225,21);
+      }else if(id===7){
+        // The last frame shows the copper ring that lets the photographer recognise her.
+        c.save();c.translate(146,331);c.rotate(-.38);
+        for(const [y,color,width] of [[2,'#692d14',6],[0,'#cb7b3f',4],[-1,'#ffda95',1.7]]){
+          c.strokeStyle=color;c.lineWidth=width;
+          c.beginPath();c.moveTo(-12,y);c.quadraticCurveTo(0,y+5,12,y);c.stroke();
         }
         c.restore();
-      } else if (id===3) {
-        ink('午夜取件　／　攝影師親啟',204,265,23);
-        c.strokeStyle='#7b271dcc';c.lineWidth=3;
-        c.beginPath(); c.arc(316,205,48,0,Math.PI*2); c.stroke();
-        ink('明 日',316,213,22,'#781b15');
-        if(marked){
-          c.strokeStyle='#712811af';c.lineWidth=1.6;
-          for(let i=1;i<=13;i++){
-            c.beginPath();c.ellipse(135,190,2*i,3*i,-.45,.16*i,Math.PI*2+.13*i);c.stroke();
-          }
+        for(const [x,y] of [[233,169],[254,169],[229,334],[269,331]]){
+          const light=c.createRadialGradient(x,y,0,x,y,6);
+          light.addColorStop(0,'#ffdf8b');light.addColorStop(1,'#f3921200');
+          c.fillStyle=light;c.fillRect(x-6,y-6,12,12);
         }
-      } else if (id===4) {
-        c.save();c.translate(201,266);c.rotate(-.88);ink('路 易',0,0,18,'#f7d394');c.restore();
-      } else if (id===5) {
-        c.fillStyle='#4c2718';
-        c.beginPath();c.moveTo(119,273);c.bezierCurveTo(136,262,116,227,147,222);
-        c.bezierCurveTo(178,226,157,260,176,273);c.fill();
-        c.beginPath();c.arc(147,278,6,0,7);c.fill();
-        ink('→',227,265,35);
-        c.beginPath();c.moveTo(275,252);c.quadraticCurveTo(309,225,345,252);
-        c.quadraticCurveTo(309,287,275,252);c.fill();
-        c.strokeStyle='#ead5b0';c.lineWidth=2;c.beginPath();c.moveTo(279,252);
-        c.quadraticCurveTo(307,258,340,252);c.stroke();
-        ink('先響鐘，再開口。',232,321,24,'#82261b');
-        ink('話先響，別拍。',232,359,23,'#82261b');
-      } else if (id===9) {
-        c.clearRect(0,313,464,151);
-        ink('相 館 訂 單',211,116,26);
-        ink('賓客肖像　十二張',219,170);
-        ink('已交件',218,207,20,'#80241d');
-        ink('第十三張　攝影師',227,271,27,'#80241d');
+      }else if(id===9){
+        ink('第十三號相館',222,103,30);
+        lines(['委託人　黑爵士','見證者肖像　十二張','已收取','相館主人肖像　一張','尚未交件'],154,22,34,222);
+        ink('接任者　攝影師本人',222,350,23,'#842318');
+        c.save();c.translate(220,389);c.rotate(-.12);c.strokeStyle='#44271c';c.lineWidth=2;
+        c.beginPath();c.moveTo(-56,4);c.bezierCurveTo(14,-68,-55,56,-16,1);c.bezierCurveTo(15,-58,-36,49,18,-1);c.lineTo(58,0);c.stroke();c.restore();
+      }
+      if(marked){
+        c.save();c.translate(id===3?300:225,id===3?220:235);c.rotate(-.23);
+        c.strokeStyle=id===3?'#78211cb0':'#ffdb87ce';c.lineWidth=2;
+        for(let i=1;i<=12;i++){
+          c.beginPath();c.ellipse(0,0,2.5*i,3.9*i,-.45,.04*i+.15,6.2);c.stroke();
+        }
+        c.restore();
+        tag(['別把這封信再寄出去。'],207,id===3?358:285,247,21);
       }
       prints.set(key,sheet);
       return sheet;
@@ -2468,42 +2493,31 @@
     const splitScene = () => listening() || (story.night === 4 && state.ghostHp === 1);
     const reading = () => ['MENU', 'CLUE', 'ENDING'].includes(state.phase);
 
-    const passages = [
-      {
-        title: '門縫裡的白花', focus: '77%', alt: '散落的白花一路通往燭光下的梳妝檯',
-        text: '天亮時，捧花少了一朵。\n第二晚回來，白花落了一路，盡頭的門開著。'
-      },
-      {
-        title: '鏡子裡的琴聲', focus: '67%', alt: '裂開的手鏡裡映出一架無人彈奏的鋼琴',
-        text: '第三晚，手鏡裡映出一架鋼琴。\n你敲了兩下鏡面。隔壁的琴鍵，也響了兩聲。',
-        marked: '第三晚，你擦去鏡上那枚熟悉的指紋。\n鏡裡的琴鍵隨著你的手指，一個個沉了下去。'
-      },
-      {
-        title: '無聲的第十三階', focus: '30%', alt: '銅鐘倒在木梯上，下方透出暗房的紅光',
-        text: '第四晚，你循著鐘聲走下樓梯。\n第十三階，銅鐘躺在腳邊。聲音卻還在往下走。'
-      },
-      {
-        title: '鏡中，慢了一拍', focus: '64%', alt: '暗房盡頭的門通往一排望不到盡頭的落地鏡',
-        text: '第五晚，暗房的紅燈亮了。門後是一整排鏡子。\n你放下相機。最遠的那個你，還在取景。'
-      }
-    ];
+    function cards(label,list,action,done,index=0) {
+      const [img,title,body,cue]=list[index];
+      const more=index+1<list.length;
+      casePage('CLUE',label+'　'+(index+1)+' / '+list.length,title,body,[
+        more?['繼續',()=>cards(label,list,action,done,index+1)]:[action,done]
+      ],stills[img].src);
+      panel.classList.add('passage');
+      panel.classList.toggle('bell',img==='stairs');
+      panel.style.setProperty('--focus',({petals:'72%',farewell:'70%',stairs:'28%',mirrors:'56%'})[img]||'50%');
+      document.getElementById('case-print').alt=title;
+      score.play(cue);
+    }
 
     function showPassage(index) {
-      const scene = passages[index];
-      const next = index + 1;
-      const label = '第' + '二三四五'[index] + '夜　／　' + nights[next].room;
-      // Reuse the reading phase so time, remote controls and pause behave like the clue cards.
-      casePage('CLUE', label, scene.title, (story.postmark && scene.marked) || scene.text,
-        [['進入' + nights[next].room, () => beginNight(next)]], './passage-' + next + '.webp');
-      panel.classList.add('passage');
-      panel.classList.toggle('bell', index === 2);
-      panel.style.setProperty('--focus', scene.focus);
-      panel.style.setProperty('--edge', index === 2 ? '270deg' : '90deg');
-      document.getElementById('case-print').alt = scene.alt;
-      story.ready = gameNow() + (reducedMotion.matches ? 350 : 900);
+      const next=index+1;
+      const list=passages[next].slice();
+      if(next===2 && story.postmark)list[0]=markedPassage;
+      cards('第'+'一二三四五'[next]+'夜　／　'+nights[next].room,list,
+        '進入'+nights[next].room,()=>beginNight(next));
     }
 
     function casePage(phase, label, title, text, buttons, photo) {
+      clearTimeout(toastTimer);
+      elToast.style.opacity='0';
+      if(phase!=='ENDING') score.stop();
       state.phase = phase;
       panel.classList.remove('passage', 'bell', 'evidence-card');
       panel.scrollTop = 0;
@@ -2546,10 +2560,12 @@
 
     function selectMode(coop = state.coopMode) {
       if (window.MotionBridge?.isPaused()) return;
+      score.stop();
       audio.init();
       clearInterval(gameTimer);
       roundId++;
       story.night = -1;
+      story.ending='';
       story.searching = false;
       state.coopMode = coop;
       bossStarted = false;
@@ -2558,11 +2574,14 @@
       }
       document.getElementById('hud-bar').classList.remove('flex');
       casePage('MENU', '午夜委託  ／  失物招領', '第十三張底片',
-        '你收到一封來自明天的信。十二張陌生人的肖像，一張空白相紙。寄件人寫著你的名字。\n\n「今晚請沖洗十三張。最後一張，請客人本人來取。」',
-        [['五夜探索', () => startGame(state.coopMode, true)], ['限時挑戰 · ' + config.duration + ' 秒', () => startGame(state.coopMode)]]);
+        '有些照片，是為了留住回憶。\n有些照片，是為了留住人。\n而有些人，已經在照片裡等了你一百年。',
+        [['五夜探索', () => startGame(state.coopMode, true)], ['限時挑戰 · ' + config.duration + ' 秒', () => startGame(state.coopMode)]],stills.letter.src);
     }
 
     function beginNight(index, owner = false, retry = false) {
+      score.stop();
+      if(!retry && index===1 && !owner) story.reveal=false;
+      story.spoken=false;
       if (!retry && !owner) story.found = new Set();
       story.searching = index < 4 && !owner;
       state.emf = 0;
@@ -2570,10 +2589,9 @@
       thunderAt = Infinity;
       story.night = index;
       story.focus = 0;
-      story.cleared = false;
       story.mirror = false;
       story.cue = -1;
-      story.leftTrue = index === 4 || Math.random() < 0.5;
+      story.leftTrue = Math.random() < 0.5;
       story.start = gameNow();
       panel.hidden = true;
       state.phase = 'HUNT';
@@ -2581,6 +2599,7 @@
       state.cooldownEnd = state.lensFogUntil = 0;
       state.lastHeartbeat = Date.now();
       dismissThief(gameNow());
+      story.cleared=false;
       thief.next = index === 3 && owner ? gameNow() + 900 : Infinity;
       nextVoice = listening() ? Infinity : gameNow() + 4100 + Math.random()*3900;
       bossStarted = index === 4;
@@ -2588,6 +2607,7 @@
       state.ghostHp = bossStarted ? 2 : 1;
       if (story.searching) nextLightning = gameNow() + 2200;
       if (listening()) positionPair();
+      if(owner && index===1)score.play('hum');
       if (bossStarted) { state.timeLeft=60; startDuel(story.start); }
       updateHud();
       syncHostState();
@@ -2604,6 +2624,7 @@
       nextLightning=Infinity;
       nextVoice=Infinity;
       audio.playBossWhisper();
+      showToast('「你答應過，要讓這場婚禮永遠留在照片裡。」');
     }
 
     function sendAttack(now) {
@@ -2613,6 +2634,12 @@
       const open=duel.phase==='open';
       duel.duration=(open?2700:3400)-duel.hits*520;
       duel.level=.34+Math.random()*.29;
+      if(!open && duel.hits===1){
+        const voice=3-duel.left;
+        audio.stopVoice();
+        audio.speak(['veil','stairs','breath'][voice],.49,duel.side*.65);
+        showToast(['「求求你，快替我們拍照……」','「就是現在！快按下快門！」','「哥哥，我不想再等了！」'][voice]);
+      }
       if(open){
         lightningStart=now;
         audio.playThunder();
@@ -2638,14 +2665,18 @@
           duel.hits++;
           if(duel.hits===2){
             state.ghostHp=1;
+            story.start=now;
             positionPair();
+            playBell(story.leftTrue?-.68:.68);
+            audio.stopVoice();
             state.timeLeft=45;
             updateHud();
             state.cooldownEnd=now+650;
-            return showToast('封印已破 · 第十三張底片只剩一次選擇');
+            return showToast('叮——「哥哥，看看他真正被關在哪裡。」');
           }
           duel.left=3;
           duel.feedback='第一道封印已破';
+          showToast('「你真的以為，自己還是原來的那個人嗎？」');
         } else {
           duel.left--;
           duel.feedback=duel.phase==='bat'?'蝙蝠已驅散':'怨靈已收進底片';
@@ -2725,7 +2756,7 @@
         if(bat && evidence.naturalWidth){
           const spread=reducedMotion.matches?1:.86+.14*Math.cos(now/63);
           ctx.globalCompositeOperation='screen';
-          ctx.drawImage(relic(8),x-r*spread,y-r,2*r*spread,2*r);
+          if(stills.bat.naturalWidth)ctx.drawImage(stills.bat,x-r*spread,y-r,2*r*spread,2*r);
           ctx.globalCompositeOperation='source-over';
         } else drawPose(drift,6,2,duel.hits?1:0,1,x,y,2*r,.95,duel.side>0);
       }
@@ -2756,8 +2787,7 @@
       vanishUntil = 0;
     }
 
-    const endingArt = new Image();
-    endingArt.src = './endings.webp';
+    let endingArt = stills.home;
     const endingNotes = [
       [392, 494, 587, 784],
       [220, 207, 147, 110],
@@ -2781,8 +2811,8 @@
     function drawEndingImage(context, width, height, progress) {
       if (!endingArt.naturalWidth) return;
       const sw = endingArt.naturalWidth;
-      const sh = Math.floor(endingArt.naturalHeight / 3) - 4;
-      const top = story.scene * (sh + 4) + 2;
+      const sh = endingArt.naturalHeight;
+      const top = 0;
       const zoom = reducedMotion.matches ? 1 : 1 + .09 * (story.scene === 1 ? progress : 1-progress);
       const scale = Math.max(width / sw, height / sh) * zoom;
       context.drawImage(endingArt, 0, top, sw, sh, (width-sw*scale)/2, (height-sh*scale)/2, sw*scale, sh*scale);
@@ -2800,7 +2830,7 @@
       ctx.globalAlpha = 1;
       const notes = endingNotes[story.scene];
       const beat = Math.floor(age / 890);
-      if (beat !== story.beat && beat < notes.length) {
+      if (story.scene!==2 && beat !== story.beat && beat < notes.length) {
         story.beat = beat;
         endingTone(notes[beat]);
       }
@@ -2825,32 +2855,37 @@
       const photo = state.photos.at(-1);
       document.getElementById('develop-overlay').classList.add('hidden');
       if (index < 4) {
-        const extra = index === 1 && story.postmark ? '\n隱藏印記：明天的郵戳下，有你的指紋。' : '';
+        const pages=nights[index].clue;
         photo.finds = exhibits[index].map(item=>({...item,src:relic(item.id).toDataURL()}));
-        photo.clue = nights[index].clue + extra;
-        casePage('CLUE', '第' + '一二三四'[index] + '夜  ／  相紙背面', nights[index].room, photo.clue,
-          [['下一夜 · ' + nights[index+1].room, () => showPassage(index)]], photo.imgUrl);
+        photo.clue=pages.join('\n')+(index===1 && story.postmark?'\n'+imprint:'');
+        const turn=i=>{
+          const more=i+1<pages.length;
+          casePage('CLUE','第'+'一二三四'[index]+'夜　／　相紙背面　'+(i+1)+' / '+pages.length,nights[index].title,pages[i],
+            [more?['翻讀相紙',()=>turn(i+1)]:['下一夜 · '+nights[index+1].room,()=>showPassage(index)]],photo.imgUrl);
+          if(index===2 && i===2)playBell(0);
+        };
+        turn(0);
         return;
       }
-      const ending = duel.misses>=3
-        ? ['交件', '第三道裂痕劃過鏡面。黑爵士按下快門，把你的肖像掛進最後一只空相框。「十三位，剛剛好。」']
-        : !story.mirror
-        ? ['交件', '照片裡多了一個背對你的人，握著你的相機。打字機敲出：「明晚請再來一位攝影師。」你成了第十三張照片。']
-        : story.postmark
-          ? ['明日郵戳', '倒影碎裂。你在郵戳下認出自己的指紋。上一個深夜，沒能離開的你寄出了這封信。這一次，你把回信交給了門外的自己。']
-          : ['退件', '鏡面變黑，十二位客人先後離開。相紙上只剩黑爵士坐在椅子上。新娘笑了：「這一次，換他等。」'];
-      story.scene = !story.mirror ? 1 : story.postmark ? 2 : 0;
-      story.finalStart = gameNow();
-      story.beat = -1;
-      panel.style.setProperty('--caption', 0);
-      document.getElementById('hud-bar').classList.add('hidden');
+      const failed=duel.misses>=3;
+      story.scene=failed || !story.mirror ? 1 : story.postmark ? 2 : 0;
+      const ending=endings[story.scene];
+      story.ending=ending.title;
+      story.endingText=ending.summary;
+      if(photo?.ghost?.id==='duke')photo.clue=ending.summary;
+      endingArt=stills[['farewell','trapped','home'][story.scene]];
+      for(const id of ['hud-bar','coop-banner'])document.getElementById(id).classList.add('hidden');
       document.getElementById('hud-bar').classList.remove('flex');
-      document.getElementById('coop-banner').classList.add('hidden');
-      story.ending = ending[0];
-      story.endingText = ending[1];
-      if (photo && photo.ghost?.id==='duke') photo.clue = ending[1];
-      casePage('ENDING', '第十三張底片  ／  結局', ending[0], ending[1], [['翻閱相簿', endGame]], photo?.imgUrl);
-      story.ready = gameNow() + (reducedMotion.matches ? 350 : 2000);
+      const list=ending.cards.slice();
+      if(story.scene===1)list.unshift(badStarts[Number(failed)]);
+      cards('第十三張底片　／　終幕',list,'尾聲',()=>{
+        story.finalStart=gameNow();
+        story.beat=-1;
+        panel.style.setProperty('--caption',0);
+        casePage('ENDING','第十三張底片　／　結局',ending.title,ending.summary,[['翻閱相簿',endGame]],endingArt.src);
+        story.ready=gameNow()+(reducedMotion.matches?350:2000);
+        if(story.scene===2)score.play('theme');
+      });
     }
 
     function retryNight() {
@@ -2887,7 +2922,10 @@
           const bell = (cue === 0 || cue === 3) === story.leftTrue;
           const side = cue < 2 ? -.62 : .62;
           if (bell) playBell(side);
-          else audio.speak('cue', .68, side);
+          else {
+            audio.speak('cue', .68, side);
+            showToast((side<0?'左　':'右　')+((cue===1)===story.leftTrue?'「快……他知道你來了。」':'「過來吧，我知道你妹妹在哪裡。」'));
+          }
         }
       }
       ctx.save();
@@ -2908,7 +2946,17 @@
           state.ghost.draw(ctx, size, size);
         }
         ctx.restore();
-        let label = correct ? '◇  鏡面倒影' : '◆  黑爵士本尊';
+        let label = correct ? '鏡中　·　敲擊玻璃' : '鏡外　·　拍下我';
+        if(!listening() && correct){
+          ctx.save();
+          ctx.strokeStyle='#ecc69f';ctx.lineWidth=3;
+          ctx.strokeRect(x-size*.27,h*.5-size*.53,size*.54,size*1.06);
+          ctx.fillStyle='rgba(128,184,210,.13)';
+          ctx.fillRect(x-size*.27,h*.5-size*.53,size*.54,size*1.06);
+          ctx.globalAlpha=1-(now-story.start)%1500/1500;
+          ctx.beginPath();ctx.arc(x,h*.51,size*(.03+.13*((now-story.start)%1500)/1500),0,Math.PI*2);ctx.stroke();
+          ctx.restore();
+        }
         if (listening()) {
           const heard = Math.min(2, cue + 1 - side * 2);
           const sounds = correct ? ['鐘聲','人聲'] : ['人聲','鐘聲'];
@@ -2965,7 +3013,7 @@
 
       localStats.plays++;
       updateHud();
-      if (explore) beginNight(0);
+      if (explore) { story.night=0; showPassage(-1); }
       else spawnGhost(true);
       syncHostState();
       if (!explore) showToast(state.coopMode ? '🔦 2P 協作開始！1P 紫光定身，2P 抓拍顯影' : '👻 幽靈已現身古宅，循著 EMF 雷達盲找！');
@@ -3091,11 +3139,19 @@
         state.lastHeartbeat=Date.now();
         syncHostState();
       }] : ['追查主人 · '+state.ghost.name,()=>beginNight(index,true)];
-      casePage('CLUE',caption,item.title,item.text,[action],image.toDataURL());
-      panel.classList.add('evidence-card');
-      document.getElementById('case-controls').textContent='按住照片放大　·　快門或空白鍵繼續';
-      document.getElementById('case-print').alt=item.title;
-      document.getElementById('case-print').draggable=false;
+      function display(title,body,photo,button,heading=caption){
+        casePage('CLUE',heading,title,body,[button],photo.toDataURL());
+        panel.classList.add('evidence-card');
+        document.getElementById('case-controls').textContent='按住照片放大　·　快門或空白鍵繼續';
+        document.getElementById('case-print').alt=title;
+        document.getElementById('case-print').draggable=false;
+      }
+      const reveal=index===1 && story.postmark && !story.reveal;
+      display(item.title,item.text,image,reveal?['檢視指紋',()=>{
+        story.reveal=true;
+        display('郵戳下的指紋',imprint,image,action,'第二夜　／　隱藏印記');
+        score.play('hum');
+      }]:action);
     }
 
     function triggerShutter() {
@@ -3136,7 +3192,7 @@
           state.timeLeft = Math.max(1, state.timeLeft - 4);
           state.lensFogUntil = now + 1600;
           updateHud();
-          return showToast('先說話的是模仿者 · 扣 4 秒，再聽一次');
+          return showToast('「你還是這麼容易相信別人。」模仿者 · 扣 4 秒');
         }
         story.mirror = false;
         state.currentGrade = 'A';
@@ -3336,6 +3392,8 @@
       }
 
       // 將靈異拍立得照片與合成紀念照傳送至手機端
+      document.getElementById('btn-download-souvenir').textContent=inStory() && story.scene===2
+        ? '下載艾琳的兄妹合照 · 1926.10.13（PNG）' : '合成並下載專屬靈異檔案照（PNG）';
       const souvenirUrl = buildSouvenirPolaroidDataUrl();
       const resultPacket = {
         type: 'game-result',
@@ -3391,6 +3449,14 @@
         c.font = '22px serif';
         const lines = story.endingText.match(/.{1,27}/gu);
         lines.forEach((line,i) => c.fillText(line, 42, 556 + i*33));
+        if(story.scene===2){
+          c.fillStyle='#71331f';
+          c.font='bold 26px serif';
+          c.fillText('1926 年 10 月 13 日',48,733);
+          c.fillText('今天，哥哥終於答應和我一起拍照了。',48,782);
+          c.fillText('—— 艾琳',486,837);
+          return off.toDataURL('image/png');
+        }
         state.photos.forEach((photo,i) => {
           c.save();
           c.translate(42 + i*129, 692);
@@ -3447,7 +3513,7 @@
       const url = buildSouvenirPolaroidDataUrl();
       const a = document.createElement('a');
       a.href = url;
-      a.download = `phantom-darkroom-${Date.now()}.png`;
+      a.download = inStory() && story.scene===2 ? 'Eileen-1926-10-13.png' : `phantom-darkroom-${Date.now()}.png`;
       a.click();
       showToast('🖼️ 專屬靈異檔案照已合成下載！');
     }
@@ -3996,7 +4062,7 @@
       else if (thief.chasing) hint = thief.stage==='walk' ? '畫面邊緣有腳步聲……'
         : thief.stage==='rush' ? '快移出紅圈！' : '她在追你 · 等紅圈出現再閃避　'+(thief.attempt||1)+' / 3';
       else if (now < vanishUntil) hint = '幽靈消失了，注意另一側！';
-      else if (splitScene()) hint = listening() ? nights[2].task : '最後一拍 · 選擇鏡中倒影或本尊';
+      else if (splitScene()) hint = listening() ? nights[2].task : '底片剩餘 1　·　鏡中，還是鏡外？';
       else if (story.night === 3 && !story.cleared) hint = nights[3].task;
       else if (state.ghost.aiType === 'DECOY') hint = '雜訊干擾 · 停拍，等它消散';
       else if (state.ghost.aiType === 'BOSS') hint = state.ghostHp === 2 ? '黑爵士現身 · 拍中兩次封印' : '已命中一次 · 追蹤新位置再拍';
@@ -4011,9 +4077,20 @@
       if (story.searching) {
         hint = '找 ' + remaining().map(o=>o.title).join('、') + ' · 靠近時微亮';
         if (itemView().framed) hint = story.night === 1 && !story.postmark
-          ? '穩住鏡頭一秒，辨認郵戳……' : itemView().item.title + ' · 按快門拍照';
+          ? '穩住鏡頭一秒，辨認指紋……' : itemView().item.title + ' · 按快門拍照';
       }
       if (dueling()) hint=duelGuide();
+      if(story.night===3 && thief.chasing){
+        if(thief.shakes)hint=(thief.shakes>7?'「拜託你……」':thief.shakes>3?'「我已經沒辦法……」':'「再看著你死一次了……」')+'　甩開鏡頭 · 還需 '+thief.shakes+' 次';
+        else if(thief.stage==='walk')hint='「為什麼……每一次都不聽我的話……」';
+        else if(thief.stage==='turn')hint='「把相機給我！」';
+        else if(thief.stage==='rush')hint=['','「不要再拍了！」','「你會死的！」','「哥哥！」'][thief.attempt]+'　快移出紅圈！';
+      }
+      if(inStory() && !story.searching && !story.spoken && nights[story.night].voice && !thief.chasing &&
+        (story.night!==3 || story.cleared) && hunt.stage==='turn'){
+        story.spoken=true;
+        showToast(nights[story.night].voice);
+      }
       if (guide.textContent !== hint) guide.textContent = hint;
     }
 
