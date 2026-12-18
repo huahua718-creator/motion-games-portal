@@ -315,6 +315,7 @@
   </style>
   <script src="park-show.js"></script>
   <script src="park-scene.js"></script>
+  <script src="phantom-darkroom-3d/viewfinder.js"></script>
   <script src="phantom-darkroom-3d/stick.js"></script>
   <script src="aim-input.js"></script>
 </head>
@@ -963,8 +964,8 @@
     if (studio2D) GAMES_REGISTRY.push({
       ...studio2D, id: 'phantom-darkroom-3d', title: '靈異像館 3D', url: './phantom-darkroom-3d/index.html',
       playersLabel: '單人五夜探索', maxPlayers: 1, gripLabel: '環視、快門與甩動',
-      hintText: '左下搖桿移動，取景區或體感環視。快門拍照或翻頁，甩動掙脫或顯影。',
-      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'左手行走 · 右手或體感環視 · 快門拍照'}))
+      hintText: '第一夜轉動手機或滑動環視，點取景區探索，按快門拍照或翻頁。第二夜起使用搖桿行走。',
+      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'第一夜點擊探索 · 體感或滑動環視 · 快門拍照'}))
     });
     const GAME_CHOICES = [...GAMES_REGISTRY, RANGE_GAME];
 
@@ -2464,6 +2465,7 @@
       exitGameToLobby() {
         if (this.state !== 'IN_GAME') return;
         this.setPaused(false);
+        window.publishStudio(document.getElementById('game-iframe').contentWindow);
         this.state = 'LOBBY';
         this.updateLobbyMusic();
         this.duelMode = false;
@@ -2811,7 +2813,15 @@
     /* =========================================================================
        8. 手機體感光束槍控制器類別（MotionController · 含選控與 AI 手勢）
        ========================================================================= */
+    window.publishStudio = studioPublisher(HostEngine);
     class MotionController {
+      openFinder() {
+        if (this.activeGameId !== 'phantom-darkroom-3d' || this.isVirtual || !this.allowed) return;
+        return this.finder ||= studioReceiver(this);
+      }
+      stopFinder() {
+        this.finder?.close();
+      }
       constructor({ mountEl, roomCode, isVirtual = false, defaultName = '' }) {
         this.mountEl = mountEl;
         this.roomCode = roomCode;
@@ -2977,6 +2987,12 @@
         this.setConnectionStatus(this.preferredSeat ? '正在重連原座位…' : '正在連線大屏…');
         this.connecting = true;
         const peer = this.peer = new Peer();
+        peer.on('call', call => {
+          if (peer !== this.peer || !this.conn?.open || call.peer !== this.conn.peer || !call.metadata?.studio) return call.close();
+          const finder = this.openFinder();
+          if (finder) finder.answer(call);
+          else call.close();
+        });
         this.connectionTimeout = setTimeout(() => this.handleConnectionLoss(peer), 8000);
         peer.on('open', () => {
           if (this.peer !== peer) return;
@@ -3014,6 +3030,7 @@
 
       handleConnectionLoss(peer, retry = true) {
         if (this.peer !== peer) return;
+        this.stopFinder();
         this.peer = null;
         this.conn = null;
         this.connected = false;
@@ -3036,7 +3053,7 @@
         if (this.sensorsBound) return;
         this.sensorsBound = true;
         window.addEventListener('deviceorientation', (e) => {
-          if (!this.connected || !this.useGyro || !Number.isFinite(e.alpha) || !Number.isFinite(e.beta)) return;
+          if (this.finder || !this.connected || !this.useGyro || !Number.isFinite(e.alpha) || !Number.isFinite(e.beta)) return;
           this.lastOrientation = { alpha: e.alpha, beta: e.beta };
           if (this.baseAlpha === null) {
             this.baseAlpha = e.alpha; this.baseBeta = e.beta;
@@ -3213,7 +3230,13 @@
 
       handleHostMessage(msg) {
         if (!msg || !msg.type) return;
+        if (msg.type === 'STUDIO_VIEW') {
+          if (msg.off) this.stopFinder();
+          else this.openFinder()?.status(msg);
+          return;
+        }
         if (msg.type === 'WELCOME' || msg.type === 'SWITCH_CONTROLLER') {
+          if ((msg.activeGame || msg.gameId) !== 'phantom-darkroom-3d') this.stopFinder();
           this.releaseTrigger();
           this.stopGestureCamera();
           if (msg.type === 'WELCOME') {
@@ -3253,7 +3276,7 @@
         } else if (msg.type === 'ROOM_ACCESS') {
           const changed = this.allowed !== msg.allowed;
           this.allowed = msg.allowed;
-          if (!this.allowed) this.clearAimMotion();
+          if (!this.allowed) { this.clearAimMotion(); this.stopFinder(); }
           this.primary = msg.primary;
           this.updateAccess();
           if (changed && this.mode === 'GESTURE_CAM') {

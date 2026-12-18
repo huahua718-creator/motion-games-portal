@@ -123,14 +123,18 @@ function buildStudio(canvas) {
   cloud.setAttribute('position',new T.Float32BufferAttribute(dust,3))
   const motes=place(scene,new T.Points(cloud,new T.PointsMaterial({color:0xffebbd,size:.015,transparent:true,opacity:.45,depthWrite:false})))
   const flowers=group(scene),petal=material(0xfaf2de),leaf=material(0x385339)
-  petal.emissive.set(0x302b22)
+  const dried=material(0xaf7961),outer=material(0x88523e)
+  petal.emissive.set(0x18150f)
   for(let i=0;i<9;i++){
-    const b=group(flowers),angle=i*2.4
-    b.rotation.y=angle;b.rotation.z=i*.097
-    cyl(b,leaf,0,.03,0,.012,.66)
-    for(let j=0;j<5;j++){
-      let k=group(b,0,.34,0);k.rotation.y=j*tau/5
-      oval(k,petal,.057,.045,0,.048,.085,.041).rotation.z=-.68
+    const b=group(flowers),angle=i*PI/4
+    b.rotation.y=angle;b.rotation.z=i?.49:0
+    cyl(b,leaf,0,.18,0,.012,.36)
+    const stem=group(flowers)
+    stem.rotation.y=angle
+    cyl(stem,leaf,.021,-.145,0,.01,.29).rotation.z=.14
+    for(let j=0;j<12;j++){
+      const k=group(b,0,.34,0);k.rotation.y=j*2.4
+      oval(k,i?(j<6?outer:dried):petal,.057-j*.004,.045+j*.002,0,.023,.056,.043-j*.0016).rotation.z=-.68+j*.045
     }
     oval(b,gold,0,.41,0,.039,.042,.039)
     oval(b,leaf,.036,.22,0,.048,.15,.041).rotation.z=-.44
@@ -252,7 +256,7 @@ function buildStudio(canvas) {
     glass.emissiveIntensity=1.4+flash*3
     torch.position.copy(camera.position);torch.position.y-=.13
     torch.target.position.copy(camera.position).add(camera.getWorldDirection(v()).multiplyScalar(5))
-    torch.intensity=beam?(alpha>0?11:20):0
+    torch.intensity=beam?(alpha>0?11:20-80*near):0
     findGlow.material.opacity=near*(.37+.08*Math.sin(t*4))
     const s=reduced.matches?0:t
     bride.visible=alpha>.005

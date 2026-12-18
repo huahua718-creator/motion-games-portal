@@ -32,8 +32,60 @@ function decorateStudio(world){
     m.ref=glow(m.g,0,0,.18,0x74b9df,1,.34)
     m.ref.scale.set(m.w*.65,m.h*1.16,1)
   }
+  // The linen surface is at 0.95 m. Build the props from that plane,
+  // keeping the photographic target at the centre of each arrangement.
+  function tabletop(o,y,w,d){
+    const base=group(o,0,.95-y,0)
+    const shade=new T.MeshBasicMaterial({color:0x170c08,transparent:true,opacity:.26,depthWrite:false})
+    for(let i=0;i<3;i++)oval(base,shade,0,.002+i*.001,0,w*(1-i*.16),.001,d*(1-i*.14))
+    return base
+  }
+  function bouquet(o,y){
+    o.rotation.y=-1.56
+    const base=tabletop(o,y,.44,.185)
+    base.add(flowers)
+    flowers.position.set(-.09,.113,0)
+    flowers.rotation.set(0,0,-1.29)
+    flowers.scale.setScalar(.86)
+    // A handwritten dedication threaded through the knot.
+    const card=document.createElement('canvas');card.width=384;card.height=228
+    const c=card.getContext('2d')
+    c.fillStyle='#e5cc99';c.fillRect(0,0,384,228)
+    c.strokeStyle='#965335';c.lineWidth=4;c.strokeRect(10,10,364,208)
+    c.fillStyle='#512415';c.font='italic 38px serif'
+    c.fillText('給我最親愛的艾琳',30,94);c.fillText('— 薇拉',190,168)
+    const map=new T.CanvasTexture(card);map.colorSpace=T.SRGBColorSpace
+    const tag=mesh(base,flat,new T.MeshPhongMaterial({map}),-.21,.009,-.17)
+    tag.rotation.set(-pi/2,0,-.32);tag.scale.set(.24,.142,1)
+    line(base,ruby,.009,[-.09,.11,-.04],[-.13,.022,-.09],[-.12,.013,-.15])
+    for(let j=0;j<9;j++){
+      const a=j*2.4
+      oval(base,j%3?ivory:ruby,.14+.29*Math.sin(a),.008,.21*Math.cos(a),.024,.006,.014).rotation.y=a
+    }
+  }
+  function seating(o,y){
+    o.rotation.y=-1.27
+    const base=tabletop(o,y,.43,.16)
+    box(base,wood,0,.025,0,.72,.05,.24)
+    box(base,gold,0,.034,.122,.71,.009,.006)
+    const board=group(base,0,.36,0);board.rotation.x=-.13
+    box(board,wood,0,0,0,.65,.65,.036)
+    frame(board,0,0,.019,.606,.606,bronze,.03)
+    frame(board,0,0,.035,.584,.584,gold,.009)
+    const mat=material(0xffedd2)
+    const sheet=mesh(board,flat,mat,0,0,.022)
+    sheet.scale.setScalar(.582)
+    o.userData.mat=mat
+    box(base,wood,0,.067,.094,.66,.044,.045)
+    for(let j=0;j<3;j++){
+      const env=group(base,-.49+j*.035,.008+.011*j,.09)
+      env.rotation.y=.23*j
+      box(env,ruby,0,0,0,.21,.01,.125)
+      cyl(env,gold,0,.006,0,.023,.003)
+    }
+  }
   const locations=[
-    [-2.35,1.21,2.92],[2.47,1.29,-3.19],
+    [-2.48,1.08,3.06],[2.49,1.31,-3.19],
     [-1.86,1.4,-4.03],[3.41,1.29,4.15],
     [-3.93,1.5,-3.24],[3.98,1.49,-3.23],
     [-3.52,1.34,-6.23],[3.62,1.89,3.49],null,[-4,1.48,6.82]
@@ -42,8 +94,9 @@ function decorateStudio(world){
     const [x,y,z]=locations[item.id],o=group(scene,x,y,z),id=item.id
     o.rotation.y=({0:1.18,1:-.78,2:0,3:Math.PI,4:0,5:0,6:0,7:Math.PI,9:Math.PI})[id]
     if(id===0){
-      o.add(flowers);flowers.position.set(-.13,-.14,0)
-      flowers.rotation.set(.36,.4,-.91,'YXZ')
+      bouquet(o,y)
+    }else if(id===1){
+      seating(o,y)
     }else if(id===2){
       oval(o,gold,0,.07,0,.22,.28,.026);oval(o,mirror,0,.07,.02,.197,.25,.026)
       cyl(o,gold,0,-.265,0,.032,.31)

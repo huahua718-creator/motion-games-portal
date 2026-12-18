@@ -72,7 +72,11 @@ function go(name){
   $('mission').textContent=nightName()+'　·　'+titleOf()
   $('photo').style.filter=''
   $('screen').scrollTop=0
-  $('spot').textContent=bridge.isEmbedded()?'手機左下搖桿行走':navigator.maxTouchPoints?'左手移動　·　右手環視':'WASD 行走　·　拖曳環視'
+  $('stick').hidden=night===0
+  $('backHall').hidden=true
+  tour.clear();remotePose=null
+  if(night!==0)tour.end()
+  $('spot').textContent=night===0?'轉動或拖曳環視　·　快門拍攝':bridge.isEmbedded()?'手機左下搖桿行走':navigator.maxTouchPoints?'左手移動　·　右手環視':'WASD 行走　·　拖曳環視'
   $('bar').hidden=true
   if(music)music.gain.setTargetAtTime(ending===2?0:mode==='duet'?.05:live()?.33:.15,ac.currentTime,.4)
 }
@@ -87,6 +91,12 @@ function page(name,label,title,sub,text,next,pic=false,help=''){
   if(pic)$('photo').src=photo
 }
 const sets=decorateStudio(world),cast=makeCast(world)
+const tour=weddingTour(world,canvas,$('hud'),footstep)
+let remotePose=null,grace=null
+function returnHall(){
+  if(night===0&&mode==='search'&&!tour.moving&&!halted())tour.back(yaw,pitch)
+}
+$('backHall').onclick=returnHall
 const soundBus={get ctx(){return ac},get output(){return master},get muted(){return muted},clips:buffers}
 function bell(side=0){
   if(!ac||muted)return
@@ -121,6 +131,7 @@ function visit(index){
   sheets(pages,nightName(),begin,'進入'+nights[night].room)
 }
 function begin(){
+  tour.reset();remotePose=grace=null
   musicBox.stop();stopWalking();yaw=pitch=angle=tilt=0;chosen=null;pathItem=null
   cast.reset();bride.visible=false;world.panel.visible=false;pending=sets.change(night)
   gameStart=clock;flight=-10;nextStorm=clock+3.2;storm=-10;thundered=true;voices=clock+8
@@ -134,7 +145,7 @@ function begin(){
 }
 function hunt(){
   musicBox.stop();focus=0
-  if(pending.length){go('search');return}
+  if(pending.length){go('search');if(night===0)returnHall();return}
   correct=Math.random()<.5?-1:1
   if(night===2){
     anchorActors();go('duet');beat=-1;voices=Infinity;nextStorm=Infinity
@@ -148,7 +159,8 @@ function hunt(){
 function examine(){
   const print=sets.printer(chosen.id,marked)
   if(!print)return hint('底片載入中，請稍候')
-  chosen.o.visible=false
+  if(night===0)chosen.halo.material.opacity=0
+  else chosen.o.visible=false
   pending=pending.filter(i=>i!==chosen)
   photo=print.toDataURL('image/jpeg',.94)
   const secret=night===1 && marked && !revealed
@@ -160,8 +172,9 @@ function examine(){
   }
   else advance=hunt
 }
-function develop(){
-  capture();charge=0;film.push(photo)
+function develop(buffered=false){
+  if(!buffered)capture()
+  charge=0;film.push(photo)
   page('develop',nightName(),'底片曝光','',night===0?'我只拍了一次。背後卻又響了一聲快門。':'影像正在相紙上浮現。','顯影　0 / 4',true,'連按四次快門、空白鍵，或甩動控制器。')
   $('photo').style.filter='sepia(.7) brightness(.12)'
   if(night===0)musicBox.play('echo')
@@ -240,7 +253,7 @@ function resolve(hit){
   go('rest');duration=1.07
   hint(hit?(opened?'第一道封印已破':'敵影消散'):'鏡面受損　'+cracks+' / 3',1)
 }
-function act(){
+function act(remote=false){
   if(halted()||!live()&&mode!=='develop'&&mode!=='title'&&clock-start<.24)return
   audio()
   if(mode==='title'||mode==='end'){
@@ -261,7 +274,12 @@ function act(){
   if(!live()||clock-shotAt<.34||clock===start)return
   if(['walk','follow','rush','ready','rest'].includes(mode))return
   if(mode==='duet' && clock-start<4.9)return hint('先聽完兩邊的聲音')
+  if(night===0&&tour.moving)return
   shotAt=clock;shutter();locate()
+  // A brief grace period accounts for preview transport and display latency.
+  if(remote===true&&night===0&&mode==='chase'&&!covered()&&grace&&clock-grace.time<.22){
+    photo=grace.image;grace=null;return develop(true)
+  }
   if(!covered()){miss++;hint('鏡頭偏了，對準框心再拍',.65);return}
   if(mode==='search')examine()
   else if(mode==='chase')develop()
@@ -274,7 +292,7 @@ function act(){
   else hint('等雷聲落下，找到背影，等它回頭。')
 }
 let localX=0,localY=0,padX=0,padY=0,padAt=-10,gait=0,stepSound=0,velocityX=0,velocityZ=0
-if(navigator.maxTouchPoints)$('help').textContent='左手搖桿行走　·　右手滑動環視　·　點按快門'
+if(navigator.maxTouchPoints)$('help').textContent='點選席位探索　·　滑動環視　·　點按快門'
 const releaseStick=studioStick($('stick'),'移動',(x,y)=>{localX=x;localY=y})
 if(bridge.isEmbedded()&&!navigator.maxTouchPoints)$('stick').style.visibility='hidden'
 function stopWalking(){
@@ -323,6 +341,7 @@ function anchorActors(){
 let pairPoints=[],pathAt=-1,pathGoal=null,pathItem=null
 function clearView(p){return sets.nav.visible(camera.position,p)}
 function reachable(item){
+  if(night===0&&(tour.moving||tour.at!==item.id))return false
   return camera.position.distanceTo(item.o.position)<3.45&&clearView(item.o.position)
 }
 function guideTo(item){
@@ -524,13 +543,19 @@ function renderPlay(dt){
     if(mode==='search'){
       if(chosen!==prev)focus=0
       near=clamp(1-dist/.42)*clamp((4.45-camera.position.distanceTo(target))/1.5)*(clearView(target)?1:0)
-      for(const item of pending)item.halo.material.opacity=chosen===item?near*.45:0
+      for(const item of pending)item.halo.material.opacity=chosen===item?near*(night===0?.045:.45):0
       if(night===1&&!marked){
         focus=aim&&dist<.06?focus+dt:0;locked=focus*.6
         if(focus>=1){marked=true;locked=0;hint('郵戳下，有一道熟悉的指紋。',1.5);bell()}
       }
       tip=aim?chosen.title+(night===1&&!marked?(dist<.06?'　·　穩住一秒檢視指紋':'　·　對準中央檢視指紋'):'　·　按快門'):
         !reachable(chosen)&&(age>8||dist<.21)?guideTo(chosen):age<8?'尋找 '+pending.map(i=>i.title).join('、'):direction()+'　·　'+chosen.title
+      if(night===0){
+        const here=pending.find(i=>i.id===tour.at)
+        tip=tour.moving?'沿著地毯走近…':aim?chosen.title+'　·　按快門':
+          here?'仔細查看桌面　·　'+(Math.abs(angle)>.1?(angle>0?'← 左轉':'右轉 →'):direction()):'轉動環視，點選 ◇ 探索'
+        $('backHall').hidden=tour.at===3||tour.moving
+      }
     }else if(mode==='shadow'){
       locked=age>1.15&&aim?locked+dt:0
       tip=aim?'穩住鏡頭，等它回頭':age<3?'尋找薄霧中的背影':direction()+'　·　有個人影'
@@ -556,16 +581,26 @@ function renderPlay(dt){
   const msg=clock<until?warning:tip
   if($('tip').textContent!==msg)$('tip').textContent=msg
   const s=clock-storm
-  world.draw(clock,Math.exp(-5*s)+.45*Math.exp(-16*Math.abs(s-.24)),alpha,chosen?.id===0?near:0,mode!=='held',mode==='search'?clock-flight:-1)
+  world.draw(clock,Math.exp(-5*s)+.45*Math.exp(-16*Math.abs(s-.24)),alpha,mode==='search'&&chosen?.id===0?near*.12:0,mode!=='held',mode==='search'?clock-flight:-1)
+  if(night===0){
+    tour.project(mode==='search')
+    tour.send(player,msg,'快門',mode==='search'&&tour.at!==3&&!tour.moving)
+    if(mode==='chase'&&player&&bridge.isEmbedded()&&covered()&&(!grace||clock-grace.time>.08)){
+      grace={time:clock,image:exposure()}
+    }
+  }
 }
 function capture(){
   renderer.render(world.scene,camera)
+  photo=exposure()
+}
+function exposure(){
   const n=Math.min(canvas.width,canvas.height),print=document.createElement('canvas')
   print.width=print.height=720
   const pen=print.getContext('2d')
   pen.filter='brightness(1.11) sepia(.22)'
   pen.drawImage(canvas,(canvas.width-n)/2,(canvas.height-n)/2,n,n,0,0,720,720)
-  photo=print.toDataURL('image/jpeg',.92)
+  return print.toDataURL('image/jpeg',.92)
 }
 function shutter(){
   play('shutter',.76)
@@ -578,21 +613,27 @@ function frame(){
   if(halted()){if(localX||localY||padX||padY||held.size||orient||velocityX||velocityZ)stopWalking();if(ac?.state==='running'){startedAudio=true;ac.suspend()};return}
   if(ac?.state==='suspended'&&startedAudio){startedAudio=false;ac.resume()}
   clock+=dt
-  if(!live()&&mode!=='title')return
+  if(!live()&&mode!=='title'){
+    if(night===0&&bridge.isEmbedded())tour.review(player,$('photo'),$('next').textContent,mode==='develop')
+    return
+  }
   if(mode==='title'){
     camera.position.set(0,1.64,6.42)
     camera.rotation.set(-.018,-.05+(reduced.matches?0:.032*Math.sin(clock*.32)),0,'YXZ')
     bride.position.set(camera.aspect<1?.61:1.58,0,2.15)
     bride.rotation.y=-.52;flowers.visible=false
     world.draw(clock,0,.84+.048*Math.sin(clock),0,false)
+    tour.send(player,'第十三張底片　·　打開來信','開始')
     return
   }
-  if(mode!=='held')walk(dt)
+  if(night===0){
+    if(tour.moving){[yaw,pitch]=tour.tick(dt,yaw,pitch);remotePose=orient=null}
+  }else if(mode!=='held')walk(dt)
   const keys=(a,b)=>Number(held.has(a))-Number(held.has(b))
   if(mode!=='held'){
   yaw+=dt*(keys('ArrowLeft','ArrowRight'))*1.72
   pitch+=dt*(keys('ArrowUp','ArrowDown'))*1.14
-  if(clock-remoteAt<.35){yaw+=dx*dt;pitch+=dy*dt}
+  if(night!==0&&clock-remoteAt<.35){yaw+=dx*dt;pitch+=dy*dt}
   }
   pitch=clamp(pitch,-1.22,1.27);yaw=wrap(yaw)
   camera.rotation.set(pitch,yaw,0,'YXZ')
@@ -649,7 +690,12 @@ canvas.onpointermove=e=>{
   yaw+=x*1.85/Math.min(innerHeight,innerWidth*.94)
   pitch+=y*1.72/innerHeight
 }
-canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;if(drag.d<6)act();drag=null}
+canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;if(drag.d<6){
+    const n=Math.min(innerWidth,innerHeight)
+    if(night===0&&mode==='search')explore((e.clientX-innerWidth/2)/n,(e.clientY-innerHeight/2)/n)
+    else act()
+  }
+  drag=null}
 canvas.onpointercancel=()=>drag=null
 $('next').onclick=$('shoot').onclick=act
 $('next').textContent='打開來信';$('next').disabled=false
@@ -671,6 +717,9 @@ $('gyro').onclick=async()=>{
 }
 addEventListener('deviceorientation',e=>{
   if(!gyro||!live()||mode==='held'||halted()||e.alpha==null||e.beta==null){orient=null;return}
+  orient=rotatePhone(e,orient)
+})
+function rotatePhone(e,orient){
   // Heading of the phone's rear camera in world coordinates, independent of
   // the roll of the screen. Suppress compass noise when pointed vertically.
   const alpha=e.alpha*pi/180,beta=e.beta*pi/180,gamma=(e.gamma||0)*pi/180
@@ -681,8 +730,8 @@ addEventListener('deviceorientation',e=>{
     if(Math.abs(step)<.65 && Math.hypot(x,y)>.16)yaw+=step
     pitch+=b-orient.b
   }
-  orient={a,b}
-})
+  return {a,b}
+}
 addEventListener('keydown',e=>{
   if(['Space','Enter','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
   if(e.repeat)return
@@ -695,6 +744,27 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>held.delete(e.code))
 addEventListener('blur',()=>{stopWalking();drag=null})
 document.addEventListener('visibilitychange',()=>{stopWalking();syncAudio()})
+function explore(x,y){
+  if(!tour.tap(x,y,yaw,pitch))hint(covered()?'按快門拍攝':'點選 ◇ 靠近，拖曳環視')
+}
+function phone(m){
+  if(!m||tour.moving)return
+  const pair=a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)
+  if(m.calibrate){remotePose=null;return}
+  if(m.reset){
+    remotePose=null
+    const pose=tour.homePose()
+    yaw=pose[0];pitch=pose[1]
+    return
+  }
+  if(m.back)return returnHall()
+  if(pair(m.tap)&&mode==='search')explore(m.tap[0]-.5,m.tap[1]-.5)
+  if(pair(m.pan)){yaw+=clamp(m.pan[0],-1,1)*1.9;pitch+=clamp(m.pan[1],-1,1)*1.6}
+  if(Array.isArray(m.angles)&&m.angles.length===3&&m.angles.every(Number.isFinite)){
+    const [alpha,beta,gamma]=m.angles
+    remotePose=rotatePhone({alpha,beta,gamma},remotePose)
+  }
+}
 const leader=id=>!player||!id||player===id
 bridge.init({
   onGameStart(info){player=info?.playerId||null;world.resize()},
@@ -702,6 +772,7 @@ bridge.init({
   onQualityChange:world.resize,
   onSensor(m){
     if(!live()||mode==='held'||!leader(m.playerId)||halted())return
+    if(night===0)return phone(m.studio)
     if(m.walk&&Number.isFinite(m.walk.x)&&Number.isFinite(m.walk.y)){
       padX=clamp(m.walk.x,-1,1);padY=clamp(m.walk.y,-1,1);padAt=clock
     }
@@ -711,7 +782,7 @@ bridge.init({
   },
   onAction(m){
     if(!leader(m.playerId)||halted())return
-    if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A')act()
+    if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A')act(true)
     if(m.action==='SHAKE'||m.action==='BTN_B'){
       if(mode==='develop'||mode==='held')act()
 
