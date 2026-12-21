@@ -3137,15 +3137,17 @@
         else if (this.conn && this.conn.open) this.conn.send(payload);
       }
 
-      sendAction(action, cancelled = false) {
+      sendAction(action, cancelled = false, previewAge = null) {
         if (this.roomPaused || !this.allowed) return;
         if (this.currentControl === 'GESTURE' && !this.gestureActive && action === 'TRIGGER_DOWN') return;
         if (action !== 'TRIGGER_UP' && action !== 'HOME_HOLD' && action !== 'RECENTER') {
           const control = this.mountEl.querySelector(`[data-phone-action="${action}"]`);
           if (!control || control.hidden) return;
         }
-        if (action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
-        this.sendToHost({ type: 'ACTION', playerId: this.playerId, action, cancelled });
+        if (!this.finder && action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
+        const message = { type: 'ACTION', playerId: this.playerId, action, cancelled };
+        if (this.finder && Number.isFinite(previewAge)) message.previewAge = previewAge;
+        this.sendToHost(message);
       }
 
       bindTrigger(button) {

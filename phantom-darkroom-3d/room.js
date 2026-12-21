@@ -240,9 +240,11 @@ function buildStudio(canvas) {
   }
   const aura=glow(bride,0,1,-.26,0x80d6ff,2.55,.22)
   const brideLight=place(bride,new T.PointLight(0xb6ebff,.35,2.7),0,1.47,.83)
+  let lean=false
+  function setLean(on){if(lean!==on){lean=on;resize()}}
   function resize(){
-    const smooth=MotionBridge.isSmooth()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,smooth?.8:1.35,Math.sqrt(2100000/(innerWidth*innerHeight))))
+    const smooth=MotionBridge.isSmooth()||lean
+    renderer.setPixelRatio(Math.min(devicePixelRatio,smooth?.8:1.35,Math.sqrt((lean?1050000:2100000)/(innerWidth*innerHeight))))
     renderer.setSize(innerWidth,innerHeight,false)
     torch.castShadow=!smooth
     camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?76:60;camera.updateProjectionMatrix()
@@ -275,5 +277,5 @@ function buildStudio(canvas) {
     flames.forEach(({f,halo},i)=>{if(!f.parent.visible)return;f.rotation.z=.14*Math.sin(s*11+i);halo.material.opacity=.73+.1*Math.cos(s*7+i*3)})
     renderer.render(scene,camera)
   }
-  return {floor,paper,rug,door,picture,candle,torch,tex,T,group,mesh,place,box,oval,cyl,frame,line,glow,material,wood,gold,black,bronze,velvet,glass,ambient,moon,lamps,batch,flat,portraits,membrane,scene,camera,renderer,flowers,bride,resize,draw,v,reduced}
+  return {setLean,floor,paper,rug,door,picture,candle,torch,tex,T,group,mesh,place,box,oval,cyl,frame,line,glow,material,wood,gold,black,bronze,velvet,glass,ambient,moon,lamps,batch,flat,portraits,membrane,scene,camera,renderer,flowers,bride,resize,draw,v,reduced}
 }

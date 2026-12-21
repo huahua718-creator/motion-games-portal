@@ -10,6 +10,24 @@ const {camera,renderer,flowers,bride,v,reduced}=world
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)), pi=Math.PI
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 let mode='title',clock=0,start=0,yaw=0,pitch=0,freeze=false,muted=false
+let slowHost=false,slowLink=false,frameTotal=0,frameCount=0
+function balancePreview(){
+  tour.setLean(slowHost||slowLink)
+  world.setLean(slowHost)
+}
+function measureFrame(dt){
+  if(!bridge.isEmbedded()||!player||!live()||halted()||dt<=0){
+    frameCount=frameTotal=0
+    return
+  }
+  frameTotal+=dt
+  frameCount++
+  if(frameTotal<2)return
+  const fps=frameCount/frameTotal
+  frameCount=frameTotal=0
+  // Avoid resizing repeatedly on slow GPUs. Reset when the next room loads.
+  if(!slowHost&&fps<36){slowHost=true;balancePreview()}
+}
 let last=bridge.now(),locked=0,charge=0,photo='',miss=0,lap=0,player=null
 let flight=-10
 let warning='',until=0,angle=0,tilt=0,gyro=false
@@ -62,7 +80,7 @@ function sound(){
 const live=()=>['returning','enter','search','storm','shadow','turn','chase','walk','follow','rush','held','choice','duet','ready','rest','bat','spirit','open'].includes(mode)
 const halted=()=>freeze||bridge.isPaused()||document.hidden
 function go(name){
-  mode=name;start=clock;until=0;locked=0
+  mode=name;start=clock;until=0;locked=0;lastLock=null
   if(!live()||mode==='held')stopWalking()
   $('screen').hidden=live()
   $('hud').hidden=!live()
@@ -90,13 +108,30 @@ function page(name,label,title,sub,text,next,pic=false,help=''){
 }
 const sets=decorateStudio(world),cast=makeCast(world)
 const tour=studioTour(world,canvas,$('hud'),footstep,sets.maps)
-let grace=null
+// Maintain one clean copy of the most recent locked preview. Only compress
+// it if it actually becomes a photograph. State changes invalidate the lock.
+let lastLock=null
+const lockImage=document.createElement('canvas')
+lockImage.width=lockImage.height=512
+const lockPen=lockImage.getContext('2d',{alpha:false})
+function rememberLock(preview){
+  const now=performance.now()
+  if(lastLock!==null&&now-lastLock<32)return
+  if(mode==='chase')lockPen.drawImage(preview,0,0)
+  lastLock=now
+}
+function recentLock(age){
+  if(lastLock===null)return false
+  // Include the return trip of the shutter event, but never revive old targets.
+  const windowMs=Number.isFinite(age)?clamp(age+110,230,450):285
+  return performance.now()-lastLock<=windowMs
+}
 
 // Keep the same physical neutral direction throughout the night, including
 // after reading a clue. Walking changes only the virtual facing direction.
-let neutral=null,offsetX=0,offsetY=0
+let neutral=null,offsetX=0,offsetY=0,wantedX=0,wantedY=0
 function resetView(){
-  neutral=null;offsetX=offsetY=0
+  neutral=null;offsetX=offsetY=wantedX=wantedY=0
   const [a,b]=tour.homePose()
   yaw=a;pitch=b
 }
@@ -134,7 +169,8 @@ function visit(index){
   sheets(pages,nightName(),begin,'進入'+nights[night].room)
 }
 function begin(){
-  tour.reset(night);resetView();grace=null
+  tour.reset(night);resetView()
+  if(slowHost){slowHost=false;balancePreview()}
   musicBox.stop();stopWalking();yaw=pitch=angle=tilt=0;chosen=null
   cast.reset();bride.visible=false;world.panel.visible=false;pending=sets.change(night)
   gameStart=clock;shotAt=-10;flight=-10;nextStorm=clock+3.2;storm=-10;thundered=true;voices=clock+8
@@ -257,8 +293,10 @@ function resolve(hit){
   go('rest');duration=1.07
   hint(hit?(opened?'第一道封印已破':'敵影消散'):'鏡面受損　'+cracks+' / 3',1)
 }
-function act(remote=false){
+function act(remote=false,previewAge=null){
   if(halted()||!live()&&mode!=='develop'&&mode!=='title'&&clock-start<.24)return
+  // Judge the press at receipt, before first-use audio setup and haptics.
+  const bufferedHit=remote===true&&recentLock(previewAge)
   audio()
   if(mode==='title'||mode==='end'){
     lap++;miss=0;ending=-1;film=[];marked=revealed=false;shotAt=-10;cast.reset()
@@ -285,9 +323,9 @@ function act(remote=false){
   }
   if(clock-shotAt<.34)return
   shotAt=clock;shutter();locate()
-  // A brief grace period accounts for preview transport and display latency.
-  if(remote===true&&mode==='chase'&&!covered()&&grace&&clock-grace.time<.22){
-    photo=grace.image;grace=null;return develop(true)
+  if(bufferedHit&&!covered()){
+    if(mode==='chase'){photo=exposure(lockImage);return develop(true)}
+    if(['bat','spirit','open'].includes(mode))return resolve(true)
   }
   if(!covered()){miss++;hint('鏡頭偏了，對準框心再拍',.65);return}
   if(mode==='search')examine()
@@ -359,7 +397,10 @@ function sight(p){
 function covered(){
   if(mode==='search'&&(!chosen||!reachable(chosen)))return false
   if(['chase','shadow','duet','choice'].includes(mode)&&!clearView(target))return false
-  return Math.hypot(angle*Math.cos(pitch),tilt)<aimRadius
+  // A portrait is taller than it is wide. Keep the puzzle twins and final
+  // choice precise, but accept the upper torso of a moving ghost.
+  const vertical=mode==='shadow'||mode==='chase'?.76:1
+  return Math.hypot(angle*Math.cos(pitch),tilt*vertical)<aimRadius
 }
 function locate(){
   if(mode==='search'){
@@ -488,7 +529,7 @@ function renderPlay(dt){
   const age=clock-start,t=reduced.matches?0:clock
   let alpha=0,near=0,tip=''
   cast.reset();world.panel.visible=false;sets.animate(t)
-  aimRadius=mode==='search'?.104:.141
+  aimRadius=mode==='search'?.104:mode==='shadow'||mode==='chase'?.17:.141
   $('bar').hidden=true
   tour.project(mode==='search'||mode==='enter')
   const isHunt=['turn','shadow','chase'].includes(mode)
@@ -531,7 +572,7 @@ function renderPlay(dt){
         aim?chosen.title+'　·　按快門拍照':tour.entrance?'對準 ◇ 按快門走近':
         here?'查看失物　·　'+(Math.abs(angle)>.1?(angle>0?'← 左轉':'右轉 →'):direction())+'　·　抬頭返回':'抬頭對準 ◇ 按快門返回'
     }else if(mode==='shadow'){
-      locked=age>1.15&&aim?locked+dt:0
+      locked=age>1.15&&aim?locked+dt:Math.max(0,locked-dt*.75)
       tip=aim?'穩住鏡頭，等它回頭':age<3?'尋找薄霧中的背影':direction()+'　·　有個人影'
       if(age>15&&!clearView(target))stormCycle()
       if(locked>.6){go('turn');play('curtain',.3);hint(nights[night].voice,2.2)}
@@ -551,7 +592,8 @@ function renderPlay(dt){
   else tip=fight(age,t)
   if(!live())return
   $('mission').hidden=mode==='search'&&!tour.entrance
-  $('mission').textContent=nightName()+'　·　'+titleOf()
+  const mission=nightName()+'　·　'+titleOf()
+  if($('mission').textContent!==mission)$('mission').textContent=mission
   $('focus').classList.toggle('lock',covered()&&['search','chase','duet','choice','open','bat','spirit'].includes(mode))
   $('focus').classList.toggle('alert',mode==='rush')
   $('hud').classList.toggle('danger',mode==='rush'||mode==='held'||cracks>=2&&night===4)
@@ -563,22 +605,21 @@ function renderPlay(dt){
     const button=tour.moving?'移動中':tour.destination?(tour.entrance?'走近':'返回'):mode==='held'?'掙脫':'快門'
     if($('shoot').textContent!==button)$('shoot').textContent=button
     const progress=$('bar').hidden?null:parseFloat($('progress').style.width)/100
-    tour.send(player,msg,button,progress,$('focus').classList.contains('lock'))
-    if(mode==='chase'&&player&&bridge.isEmbedded()&&covered()&&(!grace||clock-grace.time>.08)){
-      grace={time:clock,image:exposure()}
-    }
+    const inFocus=$('focus').classList.contains('lock')
+    const movingTarget=inFocus&&['chase','bat','spirit','open'].includes(mode)
+    tour.send(player,msg,button,progress,inFocus,movingTarget?rememberLock:null)
   }
 }
 function capture(){
   renderer.render(world.scene,camera)
   photo=exposure()
 }
-function exposure(){
-  const n=Math.min(canvas.width,canvas.height),print=document.createElement('canvas')
+function exposure(source=canvas){
+  const n=Math.min(source.width,source.height),print=document.createElement('canvas')
   print.width=print.height=720
   const pen=print.getContext('2d')
   pen.filter='brightness(1.11) sepia(.22)'
-  pen.drawImage(canvas,(canvas.width-n)/2,(canvas.height-n)/2,n,n,0,0,720,720)
+  pen.drawImage(source,(source.width-n)/2,(source.height-n)/2,n,n,0,0,720,720)
   return print.toDataURL('image/jpeg',.92)
 }
 function shutter(){
@@ -591,6 +632,7 @@ function frame(){
   const now=bridge.now(),dt=clamp((now-last)/1000,0,.12);last=now
   if(halted()){if(held.size)stopWalking();if(ac?.state==='running'){startedAudio=true;ac.suspend()};return}
   if(ac?.state==='suspended'&&startedAudio){startedAudio=false;ac.resume()}
+  measureFrame(dt)
   clock+=dt
   if(!live()&&mode!=='title'){
     if(bridge.isEmbedded())tour.review(player,$('photo'),$('next').textContent,mode==='develop',night)
@@ -605,6 +647,7 @@ function frame(){
     tour.send(player,'第十三張底片　·　打開來信','開始')
     return
   }
+  if(mode!=='held')updateAim(dt)
   if(tour.moving){
     const pose=tour.tick(dt,offsetX,offsetY)
     yaw=pose[0];pitch=pose[1]
@@ -714,12 +757,19 @@ function rotatePhone(e){
   const a=alpha+Math.atan2(-x,y),b=Math.asin(clamp(-Math.cos(beta)*Math.cos(gamma),-1,1))
   if(Math.hypot(x,y)<.16)return
   neutral||={a,b}
-  const xAngle=clamp(wrap(a-neutral.a)*1.45,-.62,.62)
-  const yAngle=clamp((b-neutral.b)*1.35,-.42,.42)
-  if(!tour.moving){
-    yaw+=xAngle-offsetX;pitch+=yAngle-offsetY
-  }
-  offsetX=xAngle;offsetY=yAngle
+  wantedX=clamp(wrap(a-neutral.a)*1.45,-.62,.62)
+  wantedY=clamp((b-neutral.b)*1.35,-.42,.42)
+}
+function updateAim(dt){
+  // Filter once per rendered frame, so bursts of network packets do not
+  // accumulate camera steps. Large movements bypass the fine-aim damping.
+  const x=wantedX-offsetX,y=wantedY-offsetY
+  const distance=Math.hypot(x,y)
+  if(distance<.0016)return
+  const response=distance>.045?1:1-Math.exp(-dt*(28+distance*1900))
+  const dx=x*response,dy=y*response
+  if(!tour.moving){yaw+=dx;pitch+=dy}
+  offsetX+=dx;offsetY+=dy
 }
 addEventListener('keydown',e=>{
   if(['Space','Enter','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
@@ -748,12 +798,14 @@ bridge.init({
   onPlayers(players){if(!players.some(p=>p.playerId===player))player=players[0]?.playerId||null},
   onQualityChange:world.resize,
   onSensor(m){
-    if(!live()||mode==='held'||!leader(m.playerId)||halted())return
+    if(!leader(m.playerId))return
+    if(typeof m.studio?.lean==='boolean'){slowLink=m.studio.lean;balancePreview()}
+    if(!live()||mode==='held'||halted())return
     phone(m.studio)
   },
   onAction(m){
     if(!leader(m.playerId)||halted())return
-    if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A')act(true)
+    if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A')act(true,m.previewAge)
     if(m.action==='SHAKE'||m.action==='BTN_B'){
       if(mode==='develop'||mode==='held')act()
 

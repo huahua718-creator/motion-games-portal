@@ -30,7 +30,7 @@ function studioTour(world,canvas,hud,step,maps){
   }
   let publish
   try{if(parent!==window)publish=parent.publishStudio}catch{} // Standalone cross-origin embeds
-  let at,focus=null,route,lastStep=0,stamp=0,marks=[],published=false
+  let at,focus=null,route,lastStep=0,stamp=0,marks=[],published=false,interval=1000/60
   const preview=document.createElement('canvas')
   preview.width=preview.height=512
   const ctx=preview.getContext('2d',{alpha:false})
@@ -118,12 +118,16 @@ function studioTour(world,canvas,hud,step,maps){
     }
     publish(window,id,preview,'看大螢幕　·　快門 '+label,developing?'顯影':'繼續',nights[index].room)
   }
-  function send(id,status,button,progress,locked){
-    if(window===parent||!id||performance.now()-stamp<42)return
-    stamp=performance.now()
-    if(!publish)return
+  function send(id,status,button,progress,locked,saveFrame){
+    if(!publish||!id)return
+    const now=performance.now(),elapsed=now-stamp
+    if(elapsed<interval-1)return
+    // Carry timing error across frames instead of losing a refresh on every
+    // rounding boundary (e.g. 16.6 ms vs 16.7 ms on a 60 Hz screen).
+    stamp=elapsed>interval*2?now:stamp+interval
     const n=Math.min(canvas.width,canvas.height)
     ctx.drawImage(canvas,(canvas.width-n)/2,(canvas.height-n)/2,n,n,0,0,512,512)
+    saveFrame?.(preview)
     ctx.font='18px serif';ctx.textAlign='center'
     for(const {x,y,z} of marks){
       if(Math.abs(y)>.6)continue
@@ -140,13 +144,14 @@ function studioTour(world,canvas,hud,step,maps){
     }
     publish(window,id,preview,status,button,nights[chapter].room)
     published=true
+    return true
   }
   function end(){
     if(published)publish(window)
     published=false
   }
   addEventListener('pagehide',end)
-  return {homePose,reset,tick,project,advance,send,review,end,clear,back:(a,b)=>move(home,a,b),
+  return {setLean(on){interval=1000/(on?30:60)},homePose,reset,tick,project,advance,send,review,end,clear,back:(a,b)=>move(home,a,b),
     get destination(){return focus?.z.name},
     get moving(){return !!route},get at(){return at.clue},get entrance(){return at===home}}
 }

@@ -23,13 +23,26 @@ function studioPublisher(host){
       host.sendToPlayer(p,{type:'STUDIO_VIEW',status,button,room})
       sent=now;last=key
     }
-    if(!canvas.captureStream||now<retry)return
-    if(call?.open)return
+    if(call?.open||!canvas.captureStream||now<retry)return
     retry=now+9500
     try{
       call?.close()
-      stream ||= canvas.captureStream(24)
+      if(!stream){
+        // The canvas is already paced by the game render loop.
+        stream=canvas.captureStream(60)
+        const track=stream.getVideoTracks()[0]
+        if('contentHint' in track)track.contentHint='motion'
+      }
       const c=call=host.peer.call(p.conn.peer,stream,{metadata:{studio:true}})
+      const sender=c.peerConnection?.getSenders().find(s=>s.track?.kind==='video')
+      if(sender){
+        const settings=sender.getParameters()
+        if(settings.encodings?.length){
+          settings.degradationPreference='maintain-framerate'
+          settings.encodings[0].maxBitrate=2400000
+          sender.setParameters(settings).catch(()=>{})
+        }
+      }
       const lost=()=>{if(call===c)call=null}
       c.on('close',lost);c.on('error',lost)
     }catch(e){console.warn('取景器連線失敗',e)}
@@ -57,17 +70,50 @@ function studioReceiver(controller){
   document.body.append(root)
   const video=root.querySelector('video'),finder=root.querySelector('.finder'),note=root.querySelector('.waiting')
   const [motion,reset,shoot,menu]=root.querySelectorAll('button')
-  let call,drag,gyro=controller.useGyro,last=0,received=0,dismissed=false
+  let call,drag,gyro=controller.useGyro,received=0,dismissed=false,sample=null,raf=0
+  // Use the display clock on this device only. WebRTC captureTime, where
+  // available, has already been mapped into the receiver's time domain.
+  let captureTime=0,frameCallback=0,checked=0,slowFrames=0,lean=false
+  function presented(now,metadata){
+    captureTime=metadata.captureTime||0
+    // Do not let a congested decoder accumulate an ever older preview.
+    if(captureTime&&now-checked>250&&!document.hidden&&!video.paused){
+      checked=now
+      const lag=now-captureTime
+      if(lag>0&&lag<1000){
+        slowFrames=Math.max(0,Math.min(6,slowFrames+(lag>155?2:lag<95?-1:0)))
+        const next=lean?slowFrames>0:slowFrames>=6
+        if(next!==lean){lean=next;send({lean})}
+      }
+    }
+    frameCallback=video.requestVideoFrameCallback(presented)
+  }
+  if(video.requestVideoFrameCallback)frameCallback=video.requestVideoFrameCallback(presented)
   const send=studio=>{
     if(controller.allowed&&!controller.roomPaused&&controller.activeGameId==='phantom-darkroom-3d')
       controller.sendToHost({type:'SENSOR_FRAME',playerId:controller.playerId,studio})
   }
+  let lastSend=-Infinity
+  function flush(){
+    raf=0
+    if(!sample||!gyro||document.hidden||root.hidden)return
+    // Coalesce intermediate samples when the radio cannot drain the data channel.
+    if(controller.conn?.dataChannel?.bufferedAmount>1024){
+      raf=requestAnimationFrame(flush);return
+    }
+    lastSend=performance.now()
+    send({angles:sample})
+    sample=null
+  }
   function sensor(e){
     if(root.hidden||!gyro||e.alpha==null||e.beta==null||document.hidden)return
     received=performance.now()
-    if(received-last<28)return
-    last=received
-    send({angles:[e.alpha,e.beta,e.gamma||0]})
+    sample=[e.alpha,e.beta,e.gamma||0]
+    // Send 60 Hz devices immediately. Faster sensors share a trailing update.
+    if(received-lastSend>=14){
+      if(raf)cancelAnimationFrame(raf)
+      flush()
+    }else if(!raf)raf=requestAnimationFrame(flush)
   }
   window.addEventListener('deviceorientation',sensor)
   function label(){motion.textContent=gyro?'關體感':'開體感'}
@@ -88,7 +134,9 @@ function studioReceiver(controller){
   }
   shoot.onpointerdown=e=>{
     e.preventDefault()
-    controller.sendAction('TRIGGER_DOWN')
+    const age=performance.now()-captureTime
+    const previewAge=captureTime&&age>0&&age<750&&!video.paused?Math.round(age):null
+    controller.sendAction('TRIGGER_DOWN',false,previewAge)
     controller.triggerLocalFeedback([25])
     finder.animate([{opacity:.35},{opacity:1}],150)
   }
@@ -130,14 +178,21 @@ function studioReceiver(controller){
       call?.close();call=c
       c.on('stream',s=>{
         if(call!==c)return
-        video.srcObject=s;video.muted=true;video.play().catch(()=>{})
+        for(const receiver of c.peerConnection?.getReceivers()||[]){
+          if(receiver.track?.kind!=='video')continue
+          // Both hints are optional, and older browsers expose read-only fields.
+          try{if('jitterBufferTarget' in receiver)receiver.jitterBufferTarget=0}catch{}
+          try{if('playoutDelayHint' in receiver)receiver.playoutDelayHint=0}catch{}
+        }
+        captureTime=0;video.srcObject=s;video.muted=true;video.play().catch(()=>{})
         note.textContent=''
       })
       c.on('close',()=>{if(call===c)video.srcObject=null})
       c.answer()
     },
     close(){
-      clearInterval(timer);removeEventListener('deviceorientation',sensor)
+      if(frameCallback)video.cancelVideoFrameCallback(frameCallback)
+      cancelAnimationFrame(raf);clearInterval(timer);removeEventListener('deviceorientation',sensor)
       call?.close();video.srcObject=null;root.remove();controller.finder=null
       resume.remove()
     }
