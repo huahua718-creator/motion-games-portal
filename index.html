@@ -316,7 +316,6 @@
   <script src="park-show.js"></script>
   <script src="park-scene.js"></script>
   <script src="phantom-darkroom-3d/viewfinder.js"></script>
-  <script src="phantom-darkroom-3d/stick.js"></script>
   <script src="aim-input.js"></script>
 </head>
 <body class="carnival-sky-bg min-h-screen overflow-hidden select-none">
@@ -964,8 +963,8 @@
     if (studio2D) GAMES_REGISTRY.push({
       ...studio2D, id: 'phantom-darkroom-3d', title: '靈異像館 3D', url: './phantom-darkroom-3d/index.html',
       playersLabel: '單人五夜探索', maxPlayers: 1, gripLabel: '環視、快門與甩動',
-      hintText: '第一夜小幅轉動手機或滑動環視，對準 ◇ 按快門走近，對準失物按快門拍照。第二夜起使用搖桿行走。',
-      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'第一夜輕轉瞄準 · 同一顆快門走近與拍照'}))
+      hintText: '五夜皆可小幅轉動手機或滑動環視，對準 ◇ 按快門走近，對準失物按快門拍照。抬頭對準入口可返回。',
+      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'輕轉瞄準 · 同一顆快門走近與拍照'}))
     });
     const GAME_CHOICES = [...GAMES_REGISTRY, RANGE_GAME];
 
@@ -3065,7 +3064,7 @@
           this.updateAim(target, 'GYRO', { alpha: e.alpha, beta: e.beta, gamma: e.gamma || 0 });
         });
         window.addEventListener('devicemotion', (e) => {
-          if (!this.connected || !this.useGyro || !e.accelerationIncludingGravity) return;
+          if (!this.connected || !(this.finder?.gyroEnabled ?? this.useGyro) || !e.accelerationIncludingGravity) return;
           const a = e.accelerationIncludingGravity;
           this.lastAccel = { x: a.x || 0, y: a.y || 0, z: a.z || 0 };
           const mag = Math.hypot(this.lastAccel.x, this.lastAccel.y, this.lastAccel.z);
@@ -3474,29 +3473,6 @@
         }
       }
 
-      mountStudioPad(body,row) {
-        const deck=document.createElement('div');
-        deck.style.cssText='display:flex;align-items:center;justify-content:space-around;gap:16px;flex-shrink:0';
-        const stick=document.createElement('div');
-        stick.style.cssText='width:clamp(84px,22vh,138px);max-width:43%;flex-shrink:0';
-        row.style.cssText='display:grid;gap:6px;flex:1;max-width:12rem';
-        deck.append(stick,row);
-        body.append(deck);
-        let timer;
-        const cancel=studioStick(stick,'移動',(x,y)=>{
-          clearInterval(timer);
-          const transmit=()=>{
-            if(!stick.isConnected || !this.allowed || this.activeGameId!=='phantom-darkroom-3d'||document.hidden){
-              clearInterval(timer);return;
-            }
-            this.sendToHost({type:'SENSOR_FRAME',playerId:this.playerId,ts:Date.now(),walk:{x,y}});
-          };
-          transmit();
-          if(x||y)timer=setInterval(transmit,80);
-        });
-        this.releaseStudioStick=()=>{cancel();clearInterval(timer)};
-      }
-
       renderPhoneActions(body) {
         const actions = PHONE_ACTIONS[this.activeGameId] || LOBBY_ACTIONS;
         const row = document.createElement('div');
@@ -3515,14 +3491,11 @@
           }
           row.appendChild(button);
         }
-        if(this.activeGameId==='phantom-darkroom-3d')this.mountStudioPad(body,row);
-        else body.appendChild(row);
+        body.appendChild(row);
         this.updateRoleControls();
       }
 
       renderModeBody() {
-        this.releaseStudioStick?.();
-        this.releaseStudioStick=null;
         const body = this.mountEl.querySelector('.ctrl-mode-body');
         if (!body) return;
 

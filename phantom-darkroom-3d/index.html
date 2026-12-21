@@ -27,14 +27,14 @@ footer{bottom:4%;font-size:13px;color:#c1b9a6;pointer-events:none}#hud{text-shad
 @media(max-width:840px){#screen.cinema{padding:14vh 6vw 6vh;background-position:62% center}#mission{top:12%}#brand{font-size:0}}
 @media(max-height:530px){#screen.cinema{padding:56px 6vw 15px}#mission{top:3%;max-width:48%}#next{padding:10px}#tip{bottom:23%}.paper h1{font-size:26px}#spot{bottom:1%}}
 
-#controls{inset:auto 0 max(4.6%,env(safe-area-inset-bottom)) 0;justify-content:space-between;padding:0 5vw;align-items:center}
-#stick{width:clamp(98px,16vmin,135px);pointer-events:auto}
+#controls{inset:auto 0 max(4.6%,env(safe-area-inset-bottom)) 0;justify-content:flex-end;padding:0 5vw;align-items:center}
+
 #shoot{width:clamp(68px,11vmin,92px);height:auto;aspect-ratio:1;box-shadow:0 0 0 5px #20190888,0 0 0 6px #e9d49e99}
 #spot{bottom:2%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px}
 #tip{bottom:17%;max-width:55%;font-size:clamp(13px,1.35vw,17px)}
 #bar{bottom:14%}
 @media(max-width:620px) and (orientation:portrait){#tip{bottom:23%;max-width:94%}#bar{bottom:21%}#spot{bottom:2%}}
-@media(max-height:500px){#spot{bottom:1%}#tip{bottom:13%;max-width:50%;padding:6px}#bar{bottom:10%}#mission{top:14%;font-size:12px}#stick{width:86px}}
+@media(max-height:500px){#spot{bottom:1%}#tip{bottom:13%;max-width:50%;padding:6px}#bar{bottom:10%}#mission{top:14%;font-size:12px}}
 .place{position:absolute;transform:translate(-50%,-50%);padding:8px 12px;background:#0c0b09aa;border:1px solid #c8aa7259;color:#efdcb0;font-size:clamp(12px,2vmin,17px);white-space:nowrap}
 .place.selected{background:#88562af0;color:#fff2c9;border-color:#f5c980}
 </style></head><body>
@@ -43,6 +43,6 @@ footer{bottom:4%;font-size:13px;color:#c1b9a6;pointer-events:none}#hud{text-shad
 <span><button id="gyro" hidden>體感</button><button id="sound">音效　開</button><button id="pause" hidden>暫停</button><button id="exit" hidden>大廳</button></span></header>
 <div id="screen"><article><img draggable="false" hidden id="photo" alt="剛拍下的底片"><div id="copy"><small id="eyebrow">THE THIRTEENTH NEGATIVE　 /　 3D</small><h1 id="title">靈異像館</h1><h2 id="sub">第十三張底片</h2><p id="text">有些人，已經在照片裡等了你一百年。</p><button id="next" disabled>載入相館</button><button id="extra" hidden></button><span id="help">拖曳環視　·　對準 ◇ 按快門走近　·　對準失物拍照</span></div></article></div>
 <footer id="footer"><span>五夜探索　／　九件失物</span><small>1926　—　2026</small></footer>
-<div id="hud" hidden><div id="mission"></div><div id="focus">＋</div><div id="tip"></div><div id="bar" hidden><div id="progress"></div></div><div id="spot"></div><div id="controls"><div id="stick"></div><button id="shoot">快門</button></div></div>
+<div id="hud" hidden><div id="mission"></div><div id="focus">＋</div><div id="tip"></div><div id="bar" hidden><div id="progress"></div></div><div id="spot"></div><div id="controls"><button id="shoot">快門</button></div></div>
 <div id="flash"></div>
-<script src="../game-bridge.js"></script><script src="three.min.js"></script><script src="materials.js"></script><script src="sounds.js"></script><script src="bride.js"></script><script src="room.js"></script><script src="chapter.js"></script><script src="architecture.js"></script><script src="walking.js"></script><script src="sets.js"></script><script src="cast.js"></script><script src="actors.js"></script><script src="stick.js"></script><script src="hall.js"></script><script src="game.js"></script></body></html>
+<script src="../game-bridge.js"></script><script src="three.min.js"></script><script src="materials.js"></script><script src="sounds.js"></script><script src="bride.js"></script><script src="room.js"></script><script src="chapter.js"></script><script src="architecture.js"></script><script src="walking.js"></script><script src="sets.js"></script><script src="cast.js"></script><script src="actors.js"></script><script src="hall.js"></script><script src="game.js"></script></body></html>

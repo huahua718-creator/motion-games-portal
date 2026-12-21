@@ -165,7 +165,7 @@ function buildFloors(world,rooms,lookingGlass,keys,mirror){
     for(let i=0;i<160;i++)oval(p,ivory,Math.sin(i*1.4)*(1.58+.2*Math.cos(i)),.033,8.93-i*.109,.048,.01,.032)
   }
   // A low, asymmetric dressing suite with a private alcove behind a folding screen.
-  const suite=plan(1,5.7,5.3,[-1.25,4.16],[[-2.65,2,-3.68,5],[2.6,2,3.72,4],[4.5,1.4,-3.6,2.6],[-4,1.9,2.7,3],[0,3.3,0,1.5]])
+  const suite=plan(1,5.7,5.3,[-.35,4.72],[[-2.65,2,-3.68,5],[1.65,2,2.36,3],[4.5,1.4,-3.6,2.6],[-4,1.9,2.7,3],[0,3.3,0,1.5]])
   {
     const p=suite.room,[front,right,back,left]=shell(suite,3.93,material(0xe9a4ac,1,4),floor,wood)
     french(left,1.94,2.21,2.36,2.23)
@@ -218,9 +218,9 @@ function buildFloors(world,rooms,lookingGlass,keys,mirror){
       oval(leaf,gold,0,2.33,0,.46,.16,.048)
     }
     suite.block(2.9,1.18,3.97,.51)
-    surface(suite,3.47,4.51,2.86,.92,.97,wood)
+    surface(suite,1.62,2.03,2.22,.86,.97,wood)
     picture(back,-3.51,2.46,0)
-    for(const x of [2.55,2.76,4.44])candle(p,x,.99,4.5,x===2.76?.51:.29)
+    for(const x of [.72,2.21,2.46])candle(p,x,.97,2.03,x===2.21?.51:.29)
     lookingGlass(p,-5.32,2.45,pi/2,1.44,2.91,1.62)
     suite.block(-5.32,2.45,.24,1.7)
     for(let i=0;i<100;i++)oval(p,ivory,-2+Math.cos(i*.95)*.57,.064,4.6-i*.076,.043,.008,.029)
@@ -274,11 +274,11 @@ function buildFloors(world,rooms,lookingGlass,keys,mirror){
       for(let j=-2;j<=2;j++)picture(w,j*3.23,2,Number(j%2===0),1.49,2.1)
     }
     box(p,rug,0,.011,1.56,2.37,.02,13)
-    // Conductor's stand behind the audience.
-    cyl(p,bronze,-4,.65,6.84,.041,1.3)
-    cyl(p,bronze,-4,.06,6.84,.37,.11)
-    box(p,wood,-4,1.37,6.94,1.15,.85,.087).rotation.x=.27
-    opera.block(-4,6.97,1.1,.2,1.76)
+    // Conductor's stand between the pianos.
+    cyl(p,bronze,0,.65,-5.24,.041,1.3)
+    cyl(p,bronze,0,.06,-5.24,.37,.11)
+    box(p,wood,0,1.37,-5.24,1.15,.85,.087).rotation.x=-.27
+    opera.block(0,-5.24,1.1,.095,1.76)
     for(const z of [-5,1,6]){
       cyl(p,bronze,0,7.24,z,.037,4.56)
       for(let j=0;j<4;j++){
@@ -344,16 +344,25 @@ function buildFloors(world,rooms,lookingGlass,keys,mirror){
         box(a,wood,0,.015,0,.053,.17,.04)
       }
     }
+    // A rinsing trolley sits in front of the valve wall.
+    surface(lab,-2.02,3.98,1.32,.86,.91,steel)
+    box(p,black,-2.02,.965,3.98,1.14,.11,.74)
+    box(p,steel,-2.02,1.025,3.98,1.06,.018,.66)
+    for(const d of sides){
+      box(p,steel,-2.02+d*.55,1.05,3.98,.035,.08,.72)
+      box(p,steel,-2.02,1.05,3.98+d*.342,1.1,.08,.035)
+    }
     // Film seven hangs from a separate brass drying rail over the outer basin.
-    line(p,steel,.021,[2.75,3.25,3.49],[2.75,2.7,3.49],[3.62,2.69,3.49],[4.53,2.7,3.49],[4.53,3.25,3.49])
-    for(const x of [3.04,3.62,4.2])box(p,wood,x,2.66,3.49,.052,.16,.054)
+    cyl(p,steel,2.22,2.69,3.49,.022,1.8).rotation.z=pi/2
+    for(const x of [1.36,3.08])cyl(p,steel,x,2.96,3.49,.02,.58)
+    for(const x of [1.64,2.22,2.8])box(p,wood,x,2.66,3.49,.052,.16,.054)
     for(const x of [-5.91,5.91])for(let j=0;j<4;j++){
       cyl(p,steel,x,1.34,j*.55-1,.235,2.68)
       lab.block(x,j*.55-1,.5,.5)
     }
   }
   // Mirror observatory: twelve witness bays around a polished circular floor.
-  const vault=plan(4,8,8,[0,4.15],[[0,5,0,8],[4,2,4,4],[-4,2,4,4],[4,2,-4,4],[-4,2,-4,4]],6.78)
+  const vault=plan(4,8,8,[0,5.85],[[0,5,0,8],[4,2,4,4],[-4,2,4,4],[4,2,-4,4],[-4,2,-4,4]],6.78)
   {
     const p=vault.room
     cyl(p,marble,0,-.12,0,7.82,.24)
