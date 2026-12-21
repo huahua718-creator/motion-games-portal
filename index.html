@@ -964,8 +964,8 @@
     if (studio2D) GAMES_REGISTRY.push({
       ...studio2D, id: 'phantom-darkroom-3d', title: '靈異像館 3D', url: './phantom-darkroom-3d/index.html',
       playersLabel: '單人五夜探索', maxPlayers: 1, gripLabel: '環視、快門與甩動',
-      hintText: '第一夜轉動手機或滑動環視，點取景區探索，按快門拍照或翻頁。第二夜起使用搖桿行走。',
-      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'第一夜點擊探索 · 體感或滑動環視 · 快門拍照'}))
+      hintText: '第一夜小幅轉動手機或滑動環視，對準 ◇ 按快門走近，對準失物按快門拍照。第二夜起使用搖桿行走。',
+      controlOptions: studio2D.controlOptions.map(opt => ({...opt, desc:'第一夜輕轉瞄準 · 同一顆快門走近與拍照'}))
     });
     const GAME_CHOICES = [...GAMES_REGISTRY, RANGE_GAME];
 

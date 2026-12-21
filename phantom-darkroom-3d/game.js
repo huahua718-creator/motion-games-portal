@@ -73,10 +73,10 @@ function go(name){
   $('photo').style.filter=''
   $('screen').scrollTop=0
   $('stick').hidden=night===0
-  $('backHall').hidden=true
+  $('shoot').textContent='快門'
   tour.clear();remotePose=null
   if(night!==0)tour.end()
-  $('spot').textContent=night===0?'轉動或拖曳環視　·　快門拍攝':bridge.isEmbedded()?'手機左下搖桿行走':navigator.maxTouchPoints?'左手移動　·　右手環視':'WASD 行走　·　拖曳環視'
+  $('spot').textContent=night===0?'輕轉環視　·　快門走近或拍照':bridge.isEmbedded()?'手機左下搖桿行走':navigator.maxTouchPoints?'左手移動　·　右手環視':'WASD 行走　·　拖曳環視'
   $('bar').hidden=true
   if(music)music.gain.setTargetAtTime(ending===2?0:mode==='duet'?.05:live()?.33:.15,ac.currentTime,.4)
 }
@@ -93,10 +93,15 @@ function page(name,label,title,sub,text,next,pic=false,help=''){
 const sets=decorateStudio(world),cast=makeCast(world)
 const tour=weddingTour(world,canvas,$('hud'),footstep)
 let remotePose=null,grace=null
-function returnHall(){
-  if(night===0&&mode==='search'&&!tour.moving&&!halted())tour.back(yaw,pitch)
+
+// Keep the same physical neutral direction throughout the night, including
+// after reading a clue. Walking changes only the virtual facing direction.
+let neutral=null,offsetX=0,offsetY=0
+function resetView(){
+  neutral=null;offsetX=offsetY=0
+  const [a,b]=tour.homePose()
+  yaw=a;pitch=b
 }
-$('backHall').onclick=returnHall
 const soundBus={get ctx(){return ac},get output(){return master},get muted(){return muted},clips:buffers}
 function bell(side=0){
   if(!ac||muted)return
@@ -131,7 +136,7 @@ function visit(index){
   sheets(pages,nightName(),begin,'進入'+nights[night].room)
 }
 function begin(){
-  tour.reset();remotePose=grace=null
+  tour.reset();resetView();remotePose=grace=null
   musicBox.stop();stopWalking();yaw=pitch=angle=tilt=0;chosen=null;pathItem=null
   cast.reset();bride.visible=false;world.panel.visible=false;pending=sets.change(night)
   gameStart=clock;flight=-10;nextStorm=clock+3.2;storm=-10;thundered=true;voices=clock+8
@@ -145,13 +150,14 @@ function begin(){
 }
 function hunt(){
   musicBox.stop();focus=0
-  if(pending.length){go('search');if(night===0)returnHall();return}
+  if(pending.length){go('search');if(night===0)tour.back(yaw,pitch);return}
   correct=Math.random()<.5?-1:1
   if(night===2){
     anchorActors();go('duet');beat=-1;voices=Infinity;nextStorm=Infinity
   }else if(night===3){
     attempt=1;voices=Infinity;go('walk');musicBox.play('crack')
   }else{
+    if(night===0)tour.back(yaw,pitch)
     if(night===1)musicBox.play('hum')
     stormCycle()
   }
@@ -275,6 +281,10 @@ function act(remote=false){
   if(['walk','follow','rush','ready','rest'].includes(mode))return
   if(mode==='duet' && clock-start<4.9)return hint('先聽完兩邊的聲音')
   if(night===0&&tour.moving)return
+  if(night===0&&mode==='search'){
+    if(tour.advance(yaw,pitch)){until=0;return}
+    if(!covered())return hint(tour.at===3?'對準 ◇ 再按快門':'對準失物拍照，或抬頭找 ◇ 返回',.85)
+  }
   shotAt=clock;shutter();locate()
   // A brief grace period accounts for preview transport and display latency.
   if(remote===true&&night===0&&mode==='chase'&&!covered()&&grace&&clock-grace.time<.22){
@@ -292,7 +302,7 @@ function act(remote=false){
   else hint('等雷聲落下，找到背影，等它回頭。')
 }
 let localX=0,localY=0,padX=0,padY=0,padAt=-10,gait=0,stepSound=0,velocityX=0,velocityZ=0
-if(navigator.maxTouchPoints)$('help').textContent='點選席位探索　·　滑動環視　·　點按快門'
+if(navigator.maxTouchPoints)$('help').textContent='輕轉環視　·　對準 ◇ 按快門走近'
 const releaseStick=studioStick($('stick'),'移動',(x,y)=>{localX=x;localY=y})
 if(bridge.isEmbedded()&&!navigator.maxTouchPoints)$('stick').style.visibility='hidden'
 function stopWalking(){
@@ -366,7 +376,12 @@ function spawn(){
     return r>2.65&&r<7.8&&sets.nav.visible(p,a)
   })
   const behind=valid.filter(a=>Math.abs(wrap(Math.atan2(p.x-a.x,p.z-a.z)-yaw))>1.12)
-  const choices=behind.length?behind:valid
+  // Leave room for the bride's lateral drift inside the forward viewing arc.
+  const choices=night===0?valid.filter(a=>{
+    const depth=p.z-a.z
+    const lateral=Math.abs(a.x-p.x)
+    return depth>4&&lateral>depth*.16&&lateral+.82<(depth-.4)*.63
+  }):behind.length?behind:valid
   if(!choices.length){stormCycle();hint('走出角落，聽聽下一聲雷。');return}
   const {x,z}=choices[Math.floor(Math.random()*choices.length)]
   origin.set(x,.08,z);bride.position.copy(origin)
@@ -514,6 +529,7 @@ function renderPlay(dt){
   cast.reset();world.panel.visible=false;sets.animate(t)
   aimRadius=mode==='search'?.104:.141
   $('bar').hidden=true
+  if(night===0)tour.project(mode==='search')
   const isHunt=['turn','shadow','chase'].includes(mode)
   if(isHunt){
     if(mode==='chase'){
@@ -548,13 +564,14 @@ function renderPlay(dt){
         focus=aim&&dist<.06?focus+dt:0;locked=focus*.6
         if(focus>=1){marked=true;locked=0;hint('郵戳下，有一道熟悉的指紋。',1.5);bell()}
       }
-      tip=aim?chosen.title+(night===1&&!marked?(dist<.06?'　·　穩住一秒檢視指紋':'　·　對準中央檢視指紋'):'　·　按快門'):
+      if(night!==0)tip=aim?chosen.title+(night===1&&!marked?(dist<.06?'　·　穩住一秒檢視指紋':'　·　對準中央檢視指紋'):'　·　按快門'):
         !reachable(chosen)&&(age>8||dist<.21)?guideTo(chosen):age<8?'尋找 '+pending.map(i=>i.title).join('、'):direction()+'　·　'+chosen.title
       if(night===0){
         const here=pending.find(i=>i.id===tour.at)
-        tip=tour.moving?'沿著地毯走近…':aim?chosen.title+'　·　按快門':
-          here?'仔細查看桌面　·　'+(Math.abs(angle)>.1?(angle>0?'← 左轉':'右轉 →'):direction()):'轉動環視，點選 ◇ 探索'
-        $('backHall').hidden=tour.at===3||tour.moving
+        const dest=tour.destination
+        tip=tour.moving?'沿著地毯移動中…':dest?dest+'　·　按快門'+(tour.at===3?'走近':'返回'):
+          aim?chosen.title+'　·　按快門拍照':tour.at===3?'對準 ◇ 按快門走近':
+          here?'查看桌面　·　'+(Math.abs(angle)>.1?(angle>0?'← 左轉':'右轉 →'):direction())+'　·　抬頭返回':'抬頭對準 ◇ 按快門返回'
       }
     }else if(mode==='shadow'){
       locked=age>1.15&&aim?locked+dt:0
@@ -569,7 +586,7 @@ function renderPlay(dt){
       if(age>8){stormCycle();hint('它消失了。等下一聲雷。')}
     }
     $('bar').hidden=!locked;$('progress').style.width=clamp(locked/.6)*100+'%'
-  }else if(mode==='storm')tip='等雷聲落下，留意身後'
+  }else if(mode==='storm')tip=night===0?'等雷聲落下，留意前方走道':'等雷聲落下，留意身後'
   else if(mode==='duet'||mode==='choice')tip=pair(age,t)
   else if(night===3)tip=thiefScene(age,dt,t)
   else tip=fight(age,t)
@@ -583,8 +600,9 @@ function renderPlay(dt){
   const s=clock-storm
   world.draw(clock,Math.exp(-5*s)+.45*Math.exp(-16*Math.abs(s-.24)),alpha,mode==='search'&&chosen?.id===0?near*.12:0,mode!=='held',mode==='search'?clock-flight:-1)
   if(night===0){
-    tour.project(mode==='search')
-    tour.send(player,msg,'快門',mode==='search'&&tour.at!==3&&!tour.moving)
+    const button=tour.moving?'移動中':tour.destination?(tour.at===3?'走近':'返回'):'快門'
+    if($('shoot').textContent!==button)$('shoot').textContent=button
+    tour.send(player,msg,button)
     if(mode==='chase'&&player&&bridge.isEmbedded()&&covered()&&(!grace||clock-grace.time>.08)){
       grace={time:clock,image:exposure()}
     }
@@ -627,17 +645,26 @@ function frame(){
     return
   }
   if(night===0){
-    if(tour.moving){[yaw,pitch]=tour.tick(dt,yaw,pitch);remotePose=orient=null}
+    if(tour.moving){
+      const pose=tour.tick(dt,offsetX,offsetY)
+      yaw=pose[0];pitch=pose[1]
+      if(!tour.moving&&mode==='storm')nextStorm=clock+1.35
+    }
   }else if(mode!=='held')walk(dt)
   const keys=(a,b)=>Number(held.has(a))-Number(held.has(b))
-  if(mode!=='held'){
+  if(mode!=='held'&&!tour.moving){
   yaw+=dt*(keys('ArrowLeft','ArrowRight'))*1.72
   pitch+=dt*(keys('ArrowUp','ArrowDown'))*1.14
   if(night!==0&&clock-remoteAt<.35){yaw+=dx*dt;pitch+=dy*dt}
   }
+  if(night===0&&!tour.moving){
+    const [a,b]=tour.homePose()
+    yaw=clamp(yaw,a-.62,a+.62)
+    pitch=clamp(pitch,b-.42,b+.42)
+  }
   pitch=clamp(pitch,-1.22,1.27);yaw=wrap(yaw)
   camera.rotation.set(pitch,yaw,0,'YXZ')
-  if(clock>=nextStorm){
+  if(clock>=nextStorm&&!(night===0&&tour.moving)){
     if(mode==='search'&&flight<gameStart)flight=clock
     storm=clock;nextStorm=clock+12+Math.random()*9;thundered=false
   }
@@ -675,7 +702,7 @@ addEventListener('devicemotion',event=>{
   }
 })
 canvas.onpointerdown=e=>{
-  if(!live()||halted()||drag)return
+  if(!live()||halted()||drag||tour.moving)return
   canvas.setPointerCapture(e.pointerId)
   drag={x:e.clientX,y:e.clientY,d:0,id:e.pointerId}
 }
@@ -690,12 +717,11 @@ canvas.onpointermove=e=>{
   yaw+=x*1.85/Math.min(innerHeight,innerWidth*.94)
   pitch+=y*1.72/innerHeight
 }
-canvas.onpointerup=e=>{if(drag?.id!==e.pointerId)return;if(drag.d<6){
-    const n=Math.min(innerWidth,innerHeight)
-    if(night===0&&mode==='search')explore((e.clientX-innerWidth/2)/n,(e.clientY-innerHeight/2)/n)
-    else act()
-  }
-  drag=null}
+canvas.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return
+  if(drag.d<6&&(night!==0||mode!=='search'))act()
+  drag=null
+}
 canvas.onpointercancel=()=>drag=null
 $('next').onclick=$('shoot').onclick=act
 $('next').textContent='打開來信';$('next').disabled=false
@@ -711,7 +737,7 @@ $('gyro').onclick=async()=>{
       window.DeviceMotionEvent?.requestPermission?.().catch(()=>{})
       if(orientation && await orientation!=='granted')throw Error()
     }
-    gyro=!gyro;orient=null;$('gyro').textContent=gyro?'關閉體感':'體感'
+    gyro=!gyro;orient=null;if(night===0)resetView();$('gyro').textContent=gyro?'關閉體感':'體感'
     hint(gyro?'轉動手機環視':'拖曳環視')
   }catch{hint('無法使用體感，請拖曳環視')}
 }
@@ -725,6 +751,17 @@ function rotatePhone(e,orient){
   const alpha=e.alpha*pi/180,beta=e.beta*pi/180,gamma=(e.gamma||0)*pi/180
   const x=-Math.sin(gamma),y=Math.sin(beta)*Math.cos(gamma)
   const a=alpha+Math.atan2(-x,y),b=Math.asin(clamp(-Math.cos(beta)*Math.cos(gamma),-1,1))
+  if(night===0){
+    if(Math.hypot(x,y)<.16)return null
+    neutral||={a,b}
+    const xAngle=clamp(wrap(a-neutral.a)*1.45,-.62,.62)
+    const yAngle=clamp((b-neutral.b)*1.35,-.42,.42)
+    if(!tour.moving){
+      yaw+=xAngle-offsetX;pitch+=yAngle-offsetY
+    }
+    offsetX=xAngle;offsetY=yAngle
+    return {a,b}
+  }
   if(orient){
     const step=wrap(a-orient.a)
     if(Math.abs(step)<.65 && Math.hypot(x,y)>.16)yaw+=step
@@ -744,22 +781,10 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>held.delete(e.code))
 addEventListener('blur',()=>{stopWalking();drag=null})
 document.addEventListener('visibilitychange',()=>{stopWalking();syncAudio()})
-function explore(x,y){
-  if(!tour.tap(x,y,yaw,pitch))hint(covered()?'按快門拍攝':'點選 ◇ 靠近，拖曳環視')
-}
 function phone(m){
-  if(!m||tour.moving)return
-  const pair=a=>Array.isArray(a)&&a.length===2&&a.every(Number.isFinite)
-  if(m.calibrate){remotePose=null;return}
-  if(m.reset){
-    remotePose=null
-    const pose=tour.homePose()
-    yaw=pose[0];pitch=pose[1]
-    return
-  }
-  if(m.back)return returnHall()
-  if(pair(m.tap)&&mode==='search')explore(m.tap[0]-.5,m.tap[1]-.5)
-  if(pair(m.pan)){yaw+=clamp(m.pan[0],-1,1)*1.9;pitch+=clamp(m.pan[1],-1,1)*1.6}
+  if(!m)return
+  if((m.reset||m.calibrate)&&!tour.moving){resetView();return}
+  if(!tour.moving&&Array.isArray(m.pan)&&m.pan.length===2&&m.pan.every(Number.isFinite)){yaw+=clamp(m.pan[0],-1,1)*1.9;pitch+=clamp(m.pan[1],-1,1)*1.6}
   if(Array.isArray(m.angles)&&m.angles.length===3&&m.angles.every(Number.isFinite)){
     const [alpha,beta,gamma]=m.angles
     remotePose=rotatePhone({alpha,beta,gamma},remotePose)
@@ -787,7 +812,7 @@ bridge.init({
       if(mode==='develop'||mode==='held')act()
 
     }
-    if(m.action==='RECENTER'&&mode!=='held'){pitch=0;remoteAt=-1}
+    if(m.action==='RECENTER'&&mode!=='held'){if(night===0)resetView();else pitch=0;remoteAt=-1}
   }
 })
 

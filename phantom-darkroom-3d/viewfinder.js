@@ -11,16 +11,16 @@ function studioPublisher(host){
     connection=owner=stream=null
     last='';retry=0
   }
-  return (source,id,canvas,status,button,canReturn=false)=>{
+  return (source,id,canvas,status,button)=>{
     if(source!==document.getElementById('game-iframe').contentWindow)return
     const p=host.players.get(id)
     if(!canvas||host.activeGame?.id!=='phantom-darkroom-3d'||!p?.conn?.open||!host.acceptsGameInput(p))return stop()
     if(owner!==p||connection!==p.conn)stop()
     owner=p;connection=p.conn
     const now=performance.now()
-    const key=status+button+canReturn
+    const key=status+button
     if(key!==last||now-sent>1300){
-      host.sendToPlayer(p,{type:'STUDIO_VIEW',status,button,canReturn})
+      host.sendToPlayer(p,{type:'STUDIO_VIEW',status,button})
       sent=now;last=key
     }
     if(!canvas.captureStream||now<retry)return
@@ -53,10 +53,10 @@ function studioReceiver(controller){
 #studio-camera .waiting{position:absolute;inset:18% 5% auto;text-align:center;text-shadow:0 1px 4px black}
 @media(max-aspect-ratio: 6/5){#studio-camera{flex-direction:column;gap:5vmin}#studio-camera .finder{width:min(94vw,72dvh)}#studio-camera .dial{flex-direction:row;gap:1vmin}#studio-camera button{padding:0 7px;font-size:13px}}
 </style><div class="finder"><video muted autoplay playsinline></video><div class="label">Ⅰ　婚宴大廳</div><div class="lens">＋</div><div class="waiting">正在連接取景器</div><div class="readout"></div></div>
-<div class="dial"><button>體感</button><button>校正</button><button>回入口</button><button class="release">快門</button><button>選單</button></div>`
+<div class="dial"><button>體感</button><button>校正</button><button class="release">快門</button><button>選單</button></div>`
   document.body.append(root)
   const video=root.querySelector('video'),finder=root.querySelector('.finder'),note=root.querySelector('.waiting')
-  const [motion,reset,back,shoot,menu]=root.querySelectorAll('button')
+  const [motion,reset,shoot,menu]=root.querySelectorAll('button')
   let call,drag,gyro=controller.useGyro,last=0,received=0,dismissed=false
   const send=studio=>{
     if(controller.allowed&&!controller.roomPaused&&controller.activeGameId==='phantom-darkroom-3d')
@@ -77,7 +77,6 @@ function studioReceiver(controller){
     dismissed=true;label();send({calibrate:true})
     if(!gyro)note.textContent='可拖曳環視'
   }
-  back.onclick=()=>send({back:true})
   reset.onclick=()=>send({reset:true})
   const resume=document.createElement('button')
   resume.textContent='返回取景器'
@@ -111,19 +110,16 @@ function studioReceiver(controller){
   finder.onpointercancel=()=>drag=null
   finder.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return
-    const r=finder.getBoundingClientRect()
-    if(drag.d<=6)send({tap:video.readyState>=2&&!video.paused?[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]:[.5,.5]})
     drag=null
   }
   const timer=setInterval(()=>{
     if(!controller.connected||controller.activeGameId!=='phantom-darkroom-3d')return controller.finder?.close()
-    note.textContent=controller.roomPaused?'已暫停':video.readyState<2||video.paused?'請看大螢幕，對準後點取景區':!gyro&&!dismissed?'點「開體感」轉動手機，或拖曳環視':gyro&&!received&&performance.now()>2500?'未收到體感，可拖曳環視':''
+    note.textContent=controller.roomPaused?'已暫停':video.readyState<2||video.paused?'請看大螢幕，對準後按快門':!gyro&&!dismissed?'點「開體感」轉動手機，或拖曳環視':gyro&&!received&&performance.now()>2500?'未收到體感，可拖曳環視':''
   },900)
   return {
-    status({status,button,canReturn}){
-      const live=button==='快門'
+    status({status,button}){
+      const live=!['開始','繼續','顯影'].includes(button)
       root.querySelector('.lens').hidden=!live
-      back.style.visibility=canReturn?'visible':'hidden'
       reset.style.visibility=live?'visible':'hidden'
       shoot.textContent=button
       root.querySelector('.readout').textContent=status
