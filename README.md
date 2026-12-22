@@ -1,5 +1,7 @@
 # 體感互動遊戲合輯｜Motion & Dual-Screen Arcade Portal
 
+[開啟線上工具](https://games.huabamagic.com/)
+
 整合四款純前端體感與雙屏互動網頁遊戲，搭配入口網站統一導覽：
 
 - **AERO SOL 3D（`./aero-sol-3d/`）**：Three.js 3D 晴空飛行 + PeerJS 雙屏跨裝置連線 / 手機陀螺儀 / MediaPipe 手勢控制。
