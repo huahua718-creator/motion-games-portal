@@ -1,12 +1,12 @@
 'use strict'
 // A view of the host's world, with no story, timers, hit tests or audio of its own.
-window.createFinder=function(fail){
+window.createFinder=function(fail,focus){
   const canvas=document.querySelector('canvas'),photo=document.querySelector('img')
   const bar=document.querySelector('#bar'),lock=document.querySelector('#lock')
   const world=buildStudio(canvas,true),sets=decorateStudio(world),cast=makeCast(world)
   const {camera,bride,panel,flowers}=world
   const tour=studioTour(world,canvas,document.querySelector('#hud'),null,sets.maps)
-  let scene,angles,night=-1,items=[],dirty=false,raf=0,pans=[]
+  let painted=null,scene,angles,night=-1,items=[],dirty=false,raf=0,pans=[]
   const clamp=(n,c,r)=>Math.max(c-r,Math.min(c+r,n))
   function place(o,p){
     o.position.fromArray(p)
@@ -47,11 +47,15 @@ window.createFinder=function(fail){
         if(s.panel)place(panel,s.panel)
         cast.apply(s.cast)
         bar.style.transform='scaleX('+(s.progress||0)+')'
-        lock.hidden=!s.locked
       }
       tour.sync(s.night,s.stop,s.search)
       sets.animate(world.reduced.matches?0:s.draw[0])
       world.draw(...s.draw)
+      // Sensor-only repaints can change focus before the next host snapshot.
+      const onTarget=m=>studioOnTarget(yaw,pitch,m)
+      lock.hidden=s.pair?!s.pair.some(onTarget):s.mark?!onTarget(s.mark):!s.locked
+      if(s.mark&&s.mode!=='search')focus(!lock.hidden,s.locked)
+      painted=s.frame?{frame:s.frame,yaw,pitch}:null
       photo.hidden=true
     }catch(e){fail(e)}
   }
@@ -63,7 +67,7 @@ window.createFinder=function(fail){
       scene=s;dirty=true
       pans=s.aim?pans.filter(p=>p.id>s.aim.panId):[]
       if(s.still){
-        photo.src=s.still;photo.hidden=false
+        painted=null;photo.src=s.still;photo.hidden=false
       }else request()
     },
     sensor(e){angles=e;if(scene?.aim)request()},
@@ -71,7 +75,8 @@ window.createFinder=function(fail){
       if(!scene?.aim)return
       pans.push({id,x,y});request()
     },
-    reset(){angles=null;pans=[]},
+    shutter(){return painted},
+    reset(){angles=null;pans=[];painted=null},
     close(){cancelAnimationFrame(raf);world.renderer.dispose()}
   }
 }

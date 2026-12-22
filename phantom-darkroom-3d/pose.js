@@ -12,3 +12,9 @@ function studioAngles(e,neutral){
   const wantedY=clamp((b-neutral.b)*1.35,-.42,.42)
   return {neutral,wantedX,wantedY}
 }
+
+function studioOnTarget(yaw,pitch,mark){
+  const dx=mark.yaw-yaw
+  return Math.hypot(Math.atan2(Math.sin(dx),Math.cos(dx))*Math.cos(pitch),
+    (mark.pitch-pitch)*mark.vertical)<mark.radius
+}

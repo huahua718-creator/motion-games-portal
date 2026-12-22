@@ -80,7 +80,7 @@ function sound(){
 const live=()=>['returning','enter','search','storm','shadow','turn','chase','walk','follow','rush','held','choice','duet','ready','rest','bat','spirit','open'].includes(mode)
 const halted=()=>freeze||bridge.isPaused()||document.hidden
 function go(name){
-  press=null;mode=name;start=clock;until=0;locked=0;lastLock=null
+  frames.clear();press=null;mode=name;start=clock;until=0;locked=0;lastLock=null
   if(!live()||mode==='held')stopWalking()
   $('screen').hidden=live()
   $('hud').hidden=!live()
@@ -131,6 +131,7 @@ function recentLock(age){
 // after reading a clue. Walking changes only the virtual facing direction.
 let neutral=null,offsetX=0,offsetY=0,wantedX=0,wantedY=0
 function resetView(){
+  frames.clear()
   neutral=null;offsetX=offsetY=wantedX=wantedY=0
   const [a,b]=tour.homePose()
   yaw=a;pitch=b
@@ -400,7 +401,7 @@ function covered(){
   // A portrait is taller than it is wide. Keep the puzzle twins and final
   // choice precise, but accept the upper torso of a moving ghost.
   const vertical=mode==='shadow'||mode==='chase'?.76:1
-  return Math.hypot(angle*Math.cos(pitch),tilt*vertical)<aimRadius
+  return studioOnTarget(yaw,pitch,{yaw:yaw+angle,pitch:pitch+tilt,vertical,radius:aimRadius})
 }
 function locate(){
   if(mode==='search'){
@@ -526,18 +527,86 @@ function fight(age,t){
   return (open?'金環現形':mode==='bat'?'拍散蝙蝠':'收服怨靈')+'　·　'+(covered()?'快門！':direction())
 }
 // Replicate visuals only. The game clock, puzzles and hits stay on the host.
+// Save only recent host geometry, never images or client-supplied hit results.
+const frames=new Map()
+let sequence=0
+const movingShot=()=>['chase','bat','spirit','open'].includes(mode)
+function rememberView(s){
+  if(!s.aim||clock===start||(!['search','enter','duet','choice'].includes(mode)&&!movingShot()))return
+  s.frame=++sequence
+  if(movingShot()||mode==='search'&&chosen&&reachable(chosen)){
+    const visible=mode!=='chase'||clearView(target)
+    s.mark={yaw:yaw+angle,pitch:pitch+tilt,vertical:mode==='chase'?.76:1,radius:visible?aimRadius:0}
+  }
+  if(mode==='choice'||mode==='duet'){
+    s.pair=[cast.roles[night],cast.twins[night]].map(actor=>{
+      const p=actor.o.position.clone()
+      p.y+=1.24
+      const visible=clearView(p)
+      p.sub(camera.position)
+      return {yaw:Math.atan2(-p.x,-p.z),pitch:Math.atan2(p.y,Math.hypot(p.x,p.z)),vertical:1,radius:visible?aimRadius:0}
+    })
+  }
+  frames.set(s.frame,{s,at:performance.now(),stop:tour.at,start,point:target.clone()})
+  if(frames.size>48)frames.delete(frames.keys().next().value)
+}
+function exposeView(shot){
+  const entry=frames.get(shot.frame)
+  if(!entry||tour.moving||entry.stop!==tour.at||
+      entry.start!==start||entry.s.mode!==mode||entry.s.night!==night)return
+  const {s}=entry,[a,b]=s.aim.home
+  // Static clues remain valid at the same stop even during a network stall.
+  if(performance.now()-entry.at>(s.search?1400:480)){
+    hint('連線延遲，請重新對準拍照',.8)
+    return
+  }
+  if(!Number.isFinite(shot.yaw)||!Number.isFinite(shot.pitch)||
+      Math.abs(shot.yaw-a)>.621||Math.abs(shot.pitch-b)>.421)return
+  // Reuse the ordinary game rules with the pose and actors from the exposure.
+  // Keep later motion samples intact so the live view never snaps backwards.
+  const oldYaw=yaw,oldPitch=pitch,oldTarget=target.clone(),oldBride=bride.position.clone()
+  const rotation=bride.rotation.y,actors=cast.snapshot()
+  try{
+    yaw=shot.yaw;pitch=shot.pitch
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+    target.copy(entry.point)
+    bride.position.fromArray(s.bride);bride.rotation.y=s.bride[3]
+    cast.apply(s.cast)
+    if(s.search)tour.project(true)
+    if(mode!=='enter')locate()
+    act()
+  }finally{
+    yaw=oldYaw;pitch=oldPitch
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+    bride.position.copy(oldBride);bride.rotation.y=rotation
+    target.copy(oldTarget);cast.apply(actors)
+    if(s.search&&mode===s.mode)tour.project(!tour.moving)
+    if(mode===s.mode&&mode!=='enter')locate()
+  }
+}
 function snapshot(){
   const pose=o=>[...o.position.toArray(),o.rotation.y]
-  return {night,mode,draw:world.lastDraw,cast:cast.snapshot(),bride:pose(bride),
+  const state={night,mode,draw:world.lastDraw,cast:cast.snapshot(),bride:pose(bride),
     panel:world.panel.visible?pose(world.panel):null,
     glow:mode==='search'&&chosen?[chosen.id,chosen.halo.material.opacity]:null,
     position:camera.position.toArray(),yaw:camera.rotation.y,pitch:camera.rotation.x,
     fov:360/pi*Math.atan(Math.tan(camera.fov*pi/360)*Math.min(1,camera.aspect)),
     aim:mode!=='title'&&mode!=='held'&&!tour.moving?{neutral,offsetX,offsetY,home:tour.homePose(),panId}:null}
+  rememberView(state)
+  return state
 }
 let panId=0,press=null
 function renderPlay(dt){
   const age=clock-start,t=reduced.matches?0:clock
+  // Keep the last playable frame briefly while an in-flight exposure arrives.
+  // Do not issue new frames during the grace interval.
+  if(movingShot()&&tour.isLocal(player)){
+    const limit=mode==='chase'?8:duration
+    if(age>=limit&&age<limit+.20){
+      renderer.render(world.scene,camera)
+      return
+    }
+  }
   let alpha=0,near=0,tip=''
   cast.reset();world.panel.visible=false;sets.animate(t)
   aimRadius=mode==='search'?.104:mode==='shadow'||mode==='chase'?.17:.141
@@ -617,7 +686,7 @@ function renderPlay(dt){
     if($('shoot').textContent!==button)$('shoot').textContent=button
     const progress=$('bar').hidden?null:parseFloat($('progress').style.width)/100
     const inFocus=$('focus').classList.contains('lock')
-    const movingTarget=inFocus&&['chase','bat','spirit','open'].includes(mode)
+    const movingTarget=inFocus&&movingShot()&&!tour.isLocal(player)
     tour.send(player,msg,button,progress,inFocus,movingTarget?rememberLock:null,snapshot)
   }
 }
@@ -774,7 +843,7 @@ function updateAim(dt){
   const x=wantedX-offsetX,y=wantedY-offsetY
   const distance=Math.hypot(x,y)
   if(distance<.0016)return
-  const response=distance>.045?1:1-Math.exp(-dt*(28+distance*1900))
+  const response=(distance>.045||tour.isLocal(player))?1:1-Math.exp(-dt*(28+distance*1900))
   const dx=x*response,dy=y*response
   if(!tour.moving){yaw+=dx;pitch+=dy}
   offsetX+=dx;offsetY+=dy
@@ -816,6 +885,7 @@ bridge.init({
   onAction(m){
     if(!leader(m.playerId)||halted())return
     if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A'){
+      if(m.studioShot)return exposeView(m.studioShot)
       // Project the final sensor packet before resolving a local-view shutter.
       if(tour.isLocal(player)&&live()&&mode!=='held')press={mode,start,age:m.previewAge}
       else act(true,m.previewAge)

@@ -3137,7 +3137,7 @@
         else if (this.conn && this.conn.open) this.conn.send(payload);
       }
 
-      sendAction(action, cancelled = false, previewAge = null) {
+      sendAction(action, cancelled = false, previewAge = null, studioShot = null) {
         if (this.roomPaused || !this.allowed) return;
         if (this.currentControl === 'GESTURE' && !this.gestureActive && action === 'TRIGGER_DOWN') return;
         if (action !== 'TRIGGER_UP' && action !== 'HOME_HOLD' && action !== 'RECENTER') {
@@ -3146,6 +3146,7 @@
         }
         if (!this.finder && action !== 'HOME_HOLD' && action !== 'TRIGGER_UP') this.emitSensorThrottled(undefined, true);
         const message = { type: 'ACTION', playerId: this.playerId, action, cancelled };
+        if (this.finder && studioShot && action === 'TRIGGER_DOWN') message.studioShot = studioShot;
         if (this.finder && Number.isFinite(previewAge)) message.previewAge = previewAge;
         this.sendToHost(message);
       }

@@ -111,6 +111,7 @@ function studioReceiver(controller){
   const frame=document.createElement('iframe')
   frame.title='本機 3D 取景'
   frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none'
+  let hostTip=''
   let renderer=null,direct=false,lastScene=0,panId=0
   function fallback(error){
     if(error)console.warn('改用串流取景',error)
@@ -121,7 +122,11 @@ function studioReceiver(controller){
   frame.onload=()=>{
     if(!frame.isConnected)return
     try{
-      renderer=frame.contentWindow.createFinder(fallback)
+      renderer=frame.contentWindow.createFinder(fallback,(locked,hostLock)=>{
+        const readout=root.querySelector('.readout')
+        const tip=locked===hostLock?hostTip:locked?'現在！按下快門':'對準目標'
+        if(readout.textContent!==tip)readout.textContent=tip
+      })
       lastScene=performance.now()
       send({local:true,lean:false})
     }catch(e){fallback(e)}
@@ -145,8 +150,8 @@ function studioReceiver(controller){
     received=performance.now()
     renderer?.sensor({alpha:e.alpha,beta:e.beta,gamma:e.gamma||0})
     sample=[e.alpha,e.beta,e.gamma||0]
-    // Send 60 Hz devices immediately. Faster sensors share a trailing update.
-    if(received-lastSend>=14){
+    // Allow 120 Hz in local mode. Keep just the newest sample under backpressure.
+    if(received-lastSend>=(direct?8:14)){
       if(raf)cancelAnimationFrame(raf)
       flush()
     }else if(!raf)raf=requestAnimationFrame(flush)
@@ -173,7 +178,9 @@ function studioReceiver(controller){
     if(gyro&&sample){cancelAnimationFrame(raf);raf=0;send({angles:sample});sample=null}
     const age=performance.now()-captureTime
     const previewAge=direct?0:captureTime&&age>0&&age<750&&!video.paused?Math.round(age):null
-    controller.sendAction('TRIGGER_DOWN',false,previewAge)
+    // Serialize the last painted pose with the action, independently of sensor traffic.
+    const shot=direct&&renderer?.shutter()
+    controller.sendAction('TRIGGER_DOWN',false,previewAge,shot?{...shot}:null)
     controller.triggerLocalFeedback([25])
     finder.animate([{opacity:.35},{opacity:1}],150)
   }
@@ -212,6 +219,7 @@ function studioReceiver(controller){
   return {
     get gyroEnabled(){return gyro&&!root.hidden},
     status({status,button,room,scene}){
+      hostTip=status
       if(scene&&renderer){
         lastScene=performance.now()
         renderer.update(scene)
@@ -221,7 +229,7 @@ function studioReceiver(controller){
           frame.style.opacity='1';note.textContent=''
         }
       }else if(direct){direct=false;root.dataset.render='stream';frame.style.opacity='0'}
-      const key=JSON.stringify([room,status,button])
+      const key=JSON.stringify([room,status,button,direct,scene?.mode])
       if(this.key===key)return
       this.key=key
       root.querySelector('.label').textContent=room
@@ -229,7 +237,7 @@ function studioReceiver(controller){
       root.querySelector('.lens').hidden=!live
       reset.style.visibility=live?'visible':'hidden'
       shoot.textContent=button
-      root.querySelector('.readout').textContent=status
+      if(!direct||!scene?.mark||scene.mode==='search')root.querySelector('.readout').textContent=status
     },
     answer(c){
       if(direct)return c.close()
