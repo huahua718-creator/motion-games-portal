@@ -47,6 +47,7 @@ function makeCast(world){
     }
     const eyes=i===0?[-1,1].map(d=>glow(o,.032*d,1.812,.128,0xffba36,.095,1)):[]
     return {o,show(x,y,z,t,opacity=1,turn=0,angry=false){
+      this.pose=[x,y,z,t,opacity,turn,angry]
       o.visible=true;o.position.set(x,y+.045*Math.sin(t*1.84),z)
       o.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z)+turn
       mat.opacity=opacity;body.rotation.z=.016*Math.sin(t*1.37)
@@ -61,18 +62,32 @@ function makeCast(world){
   oval(bat,fur,0,0,0,.06,.116,.046)
   const wings=[-1,1].map(d=>{const w=mesh(bat,membrane,fur);w.scale.x=d;glow(bat,d*.024,.068,.054,0xff2506,.058,1);return w})
   const ring=mesh(scene,new T.TorusGeometry(1,.024,8,60),new T.MeshBasicMaterial({color:0xff4433}))
+  let circle,attackPose
   function reset(){
+    circle=attackPose=null
     for(const a of [...roles,...twins])if(a)a.o.visible=false
     bat.visible=ring.visible=false
   }
   function halo(position,r,gold=false){
+    circle=[position.toArray(),r,gold]
     ring.visible=true;ring.position.copy(position);ring.quaternion.copy(camera.quaternion)
     ring.scale.setScalar(r);ring.material.color.set(gold?0xffce5a:0xff4332)
   }
   function attack(p,t){
+    attackPose=[p.toArray(),t]
     bat.visible=true;bat.position.copy(p);bat.scale.setScalar(1.65);bat.quaternion.copy(camera.quaternion)
     wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*Math.sin(t*28)*.93)
   }
   reset()
-  return {roles,twins,reset,halo,attack}
+  const actors=[...roles,...twins].filter(Boolean)
+  function snapshot(){
+    return {poses:actors.map(a=>a.o.visible?a.pose:null),circle,attackPose}
+  }
+  function apply(state){
+    reset()
+    state.poses.forEach((p,i)=>{if(p)actors[i].show(...p)})
+    if(state.circle)halo(world.v(...state.circle[0]),state.circle[1],state.circle[2])
+    if(state.attackPose)attack(world.v(...state.attackPose[0]),state.attackPose[1])
+  }
+  return {roles,twins,reset,halo,attack,snapshot,apply}
 }

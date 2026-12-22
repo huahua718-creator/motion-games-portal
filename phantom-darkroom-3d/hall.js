@@ -103,8 +103,23 @@ function studioTour(world,canvas,hud,step,maps){
     move(focus.z,yaw,pitch)
     return true
   }
+  let localId,expires=0,lastStill=null,lastFilter=''
+  function local(id,on){
+    localId=id;expires=on?performance.now()+3500:0
+  }
+  function isLocal(id){return id===localId&&performance.now()<expires}
+  function sync(index,stop,search){
+    if(chapter!==index)reset(index)
+    at=zones[stop]||home
+    project(search)
+  }
   function review(id,img,label,developing,index){
     if(!published||!id||performance.now()-stamp<150)return
+    const filter=img.hidden?'hidden':getComputedStyle(img).filter
+    const still=img.hidden?'':img.src
+    const direct=isLocal(id)
+    if(direct&&lastStill===still&&lastFilter===filter&&performance.now()-stamp<1600)return
+    lastStill=still;lastFilter=filter
     stamp=performance.now()
     ctx.fillStyle='#100f0d';ctx.fillRect(0,0,512,512)
     if(img.hidden){
@@ -116,18 +131,30 @@ function studioTour(world,canvas,hud,step,maps){
       ctx.drawImage(img,44,22,424,424)
       ctx.filter='none'
     }
-    publish(window,id,preview,'看大螢幕　·　快門 '+label,developing?'顯影':'繼續',nights[index].room)
+    publish(window,id,preview,'看大螢幕　·　快門 '+label,developing?'顯影':'繼續',nights[index].room,direct?{still:preview.toDataURL('image/jpeg',.66)}:null)
   }
-  function send(id,status,button,progress,locked,saveFrame){
+  function send(id,status,button,progress,locked,saveFrame,snapshot){
     if(!publish||!id)return
     const now=performance.now(),elapsed=now-stamp
-    if(elapsed<interval-1)return
+    const direct=isLocal(id)
+    if(elapsed<(direct?1000/30:interval)-1)return
+    lastStill=null
+    if(direct){
+      stamp=now
+      const state=snapshot()
+      Object.assign(state,{stop:zones.indexOf(at),search:!route&&['search','enter'].includes(state.mode),progress,locked})
+      publish(window,id,preview,status,button,nights[chapter].room,state)
+      published=true
+      if(!saveFrame)return true
+      if(state.mode!=='chase'){saveFrame();return true}
+    }
     // Carry timing error across frames instead of losing a refresh on every
     // rounding boundary (e.g. 16.6 ms vs 16.7 ms on a 60 Hz screen).
-    stamp=elapsed>interval*2?now:stamp+interval
+    if(!direct)stamp=elapsed>interval*2?now:stamp+interval
     const n=Math.min(canvas.width,canvas.height)
     ctx.drawImage(canvas,(canvas.width-n)/2,(canvas.height-n)/2,n,n,0,0,512,512)
     saveFrame?.(preview)
+    if(direct)return true
     ctx.font='18px serif';ctx.textAlign='center'
     for(const {x,y,z} of marks){
       if(Math.abs(y)>.6)continue
@@ -151,7 +178,7 @@ function studioTour(world,canvas,hud,step,maps){
     published=false
   }
   addEventListener('pagehide',end)
-  return {setLean(on){interval=1000/(on?30:60)},homePose,reset,tick,project,advance,send,review,end,clear,back:(a,b)=>move(home,a,b),
+  return {sync,local,isLocal,setLean(on){interval=1000/(on?30:60)},homePose,reset,tick,project,advance,send,review,end,clear,back:(a,b)=>move(home,a,b),
     get destination(){return focus?.z.name},
     get moving(){return !!route},get at(){return at.clue},get entrance(){return at===home}}
 }

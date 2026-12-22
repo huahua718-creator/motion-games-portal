@@ -2,16 +2,20 @@
 // Same-origin game iframe supplies only the square photo crop, never the desktop.
 function studioPublisher(host){
   let call,stream,owner,connection,last='',sent=0,retry=0
-  function stop(){
+  function stopVideo(){
     const old=call
     call=null
     old?.close()
     stream?.getTracks().forEach(t=>t.stop())
+    stream=null;retry=0
+  }
+  function stop(){
+    stopVideo()
     if(owner)host.sendToPlayer(owner,{type:'STUDIO_VIEW',off:true})
     connection=owner=stream=null
     last='';retry=0
   }
-  return (source,id,canvas,status,button,room)=>{
+  return (source,id,canvas,status,button,room,scene)=>{
     if(source!==document.getElementById('game-iframe').contentWindow)return
     const p=host.players.get(id)
     if(!canvas||host.activeGame?.id!=='phantom-darkroom-3d'||!p?.conn?.open||!host.acceptsGameInput(p))return stop()
@@ -19,6 +23,15 @@ function studioPublisher(host){
     owner=p;connection=p.conn
     const now=performance.now()
     const key=room+status+button
+    if(scene){
+      if(call||stream)stopVideo()
+      if(!scene.still&&connection.dataChannel?.bufferedAmount>4096)return
+      // PeerJS packs arrays by realm. Normalize the game iframe's objects first.
+      const state=window.structuredClone?structuredClone(scene):JSON.parse(JSON.stringify(scene))
+      host.sendToPlayer(p,{type:'STUDIO_VIEW',status,button,room,scene:state})
+      sent=now;last=''
+      return
+    }
     if(key!==last||now-sent>1300){
       host.sendToPlayer(p,{type:'STUDIO_VIEW',status,button,room})
       sent=now;last=key
@@ -58,6 +71,8 @@ function studioReceiver(controller){
 #studio-camera video{width:100%;height:100%;pointer-events:none}
 #studio-camera .readout{position:absolute;inset:auto 3% 4%;text-align:center;font-size:clamp(12px,3vmin,16px);text-shadow:0 1px 3px #000;background:#080d10a6;padding:5px}
 #studio-camera .label{position:absolute;top:4%;left:5%;font:12px monospace;letter-spacing:2px;text-shadow:0 1px 3px black}
+#studio-camera .label:after{display:block;margin-top:3px;content:"串流";font-size:10px;color:#dbceb4}
+#studio-camera[data-render="local"] .label:after{content:"本機 3D";color:#b3e3d3}
 #studio-camera .lens{position:absolute;inset:42%;border:1px solid #f9e9b37a;display:grid;place-items:center}
 #studio-camera .dial{display:flex;align-items:center;flex-direction:column;gap:3vmin}
 #studio-camera button{font:14px system-ui;color:inherit;background:#171b1a;border:1px solid #74684e;border-radius:30px;min-height:42px;padding:0 12px}
@@ -93,6 +108,26 @@ function studioReceiver(controller){
     if(controller.allowed&&!controller.roomPaused&&controller.activeGameId==='phantom-darkroom-3d')
       controller.sendToHost({type:'SENSOR_FRAME',playerId:controller.playerId,studio})
   }
+  const frame=document.createElement('iframe')
+  frame.title='本機 3D 取景'
+  frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none'
+  let renderer=null,direct=false,lastScene=0,panId=0
+  function fallback(error){
+    if(error)console.warn('改用串流取景',error)
+    direct=false;root.dataset.render='stream';send({local:false})
+    const old=renderer;renderer=null
+    frame.remove();old?.close()
+  }
+  frame.onload=()=>{
+    if(!frame.isConnected)return
+    try{
+      renderer=frame.contentWindow.createFinder(fallback)
+      lastScene=performance.now()
+      send({local:true,lean:false})
+    }catch(e){fallback(e)}
+  }
+  frame.src='phantom-darkroom-3d/finder.html'
+  video.after(frame)
   let lastSend=-Infinity
   function flush(){
     raf=0
@@ -108,6 +143,7 @@ function studioReceiver(controller){
   function sensor(e){
     if(root.hidden||!gyro||e.alpha==null||e.beta==null||document.hidden)return
     received=performance.now()
+    renderer?.sensor({alpha:e.alpha,beta:e.beta,gamma:e.gamma||0})
     sample=[e.alpha,e.beta,e.gamma||0]
     // Send 60 Hz devices immediately. Faster sensors share a trailing update.
     if(received-lastSend>=14){
@@ -120,10 +156,10 @@ function studioReceiver(controller){
   label()
   motion.onclick=async()=>{
     gyro=gyro?false:await controller.requestGyroPermission()
-    dismissed=true;label();send({calibrate:true})
-    if(!gyro)note.textContent='可拖曳環視'
+    dismissed=true;label();renderer?.reset();send({calibrate:true})
+    if(!gyro){sample=null;note.textContent='可拖曳環視'}
   }
-  reset.onclick=()=>send({reset:true})
+  reset.onclick=()=>{renderer?.reset();send({reset:true})}
   const resume=document.createElement('button')
   resume.textContent='返回取景器'
   resume.style.cssText='position:fixed;right:12px;bottom:12px;z-index:2147483640;color:#eddfc4;background:#171b1a;padding:14px'
@@ -134,8 +170,9 @@ function studioReceiver(controller){
   }
   shoot.onpointerdown=e=>{
     e.preventDefault()
+    if(gyro&&sample){cancelAnimationFrame(raf);raf=0;send({angles:sample});sample=null}
     const age=performance.now()-captureTime
-    const previewAge=captureTime&&age>0&&age<750&&!video.paused?Math.round(age):null
+    const previewAge=direct?0:captureTime&&age>0&&age<750&&!video.paused?Math.round(age):null
     controller.sendAction('TRIGGER_DOWN',false,previewAge)
     controller.triggerLocalFeedback([25])
     finder.animate([{opacity:.35},{opacity:1}],150)
@@ -152,7 +189,11 @@ function studioReceiver(controller){
     if(drag?.id!==e.pointerId)return
     const x=e.clientX-drag.x,y=e.clientY-drag.y
     drag.d+=Math.hypot(x,y)
-    if(drag.d>6)send({pan:[x/finder.clientWidth,y/finder.clientHeight]})
+    if(drag.d>6){
+      const pan=[x/finder.clientWidth,y/finder.clientHeight]
+      renderer?.pan(++panId,...pan)
+      send({pan,panId})
+    }
     drag.x=e.clientX;drag.y=e.clientY
   }
   finder.onpointercancel=()=>drag=null
@@ -162,11 +203,27 @@ function studioReceiver(controller){
   }
   const timer=setInterval(()=>{
     if(!controller.connected||controller.activeGameId!=='phantom-darkroom-3d')return controller.finder?.close()
-    note.textContent=controller.roomPaused?'已暫停':video.readyState<2||video.paused?'請看大螢幕，對準後按快門':!gyro&&!dismissed?'點「開體感」轉動手機，或拖曳環視':gyro&&!received&&performance.now()>2500?'未收到體感，可拖曳環視':''
+    if(renderer&&!controller.roomPaused&&!document.hidden&&!root.hidden){
+      if(performance.now()-lastScene>6000)fallback()
+      else send({local:true})
+    }else lastScene=performance.now()
+    note.textContent=controller.roomPaused?'已暫停':!direct&&(video.readyState<2||video.paused)?'請看大螢幕，對準後按快門':!gyro&&!dismissed?'點「開體感」轉動手機，或拖曳環視':gyro&&!received&&performance.now()>2500?'未收到體感，可拖曳環視':''
   },900)
   return {
     get gyroEnabled(){return gyro&&!root.hidden},
-    status({status,button,room}){
+    status({status,button,room,scene}){
+      if(scene&&renderer){
+        lastScene=performance.now()
+        renderer.update(scene)
+        if(!direct){
+          direct=true;root.dataset.render='local'
+          call?.close();call=null;video.srcObject=null
+          frame.style.opacity='1';note.textContent=''
+        }
+      }else if(direct){direct=false;root.dataset.render='stream';frame.style.opacity='0'}
+      const key=JSON.stringify([room,status,button])
+      if(this.key===key)return
+      this.key=key
       root.querySelector('.label').textContent=room
       const live=!['開始','繼續','顯影'].includes(button)
       root.querySelector('.lens').hidden=!live
@@ -175,6 +232,7 @@ function studioReceiver(controller){
       root.querySelector('.readout').textContent=status
     },
     answer(c){
+      if(direct)return c.close()
       call?.close();call=c
       c.on('stream',s=>{
         if(call!==c)return
@@ -191,6 +249,7 @@ function studioReceiver(controller){
       c.answer()
     },
     close(){
+      fallback()
       if(frameCallback)video.cancelVideoFrameCallback(frameCallback)
       cancelAnimationFrame(raf);clearInterval(timer);removeEventListener('deviceorientation',sensor)
       call?.close();video.srcObject=null;root.remove();controller.finder=null

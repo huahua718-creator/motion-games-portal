@@ -1,8 +1,8 @@
 'use strict';
-function buildStudio(canvas) {
+function buildStudio(canvas,mobile=false) {
   const T=THREE, PI=Math.PI, tau=2*PI, v=(...a)=>new T.Vector3(...a)
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
-  renderer.shadowMap.enabled=true
+  const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'})
+  renderer.shadowMap.enabled=!mobile
   renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(61,1,.04,50)
   camera.rotation.order='YXZ'
@@ -243,15 +243,17 @@ function buildStudio(canvas) {
   let lean=false
   function setLean(on){if(lean!==on){lean=on;resize()}}
   function resize(){
-    const smooth=MotionBridge.isSmooth()||lean
-    renderer.setPixelRatio(Math.min(devicePixelRatio,smooth?.8:1.35,Math.sqrt((lean?1050000:2100000)/(innerWidth*innerHeight))))
+    const smooth=mobile||MotionBridge.isSmooth()||lean
+    renderer.setPixelRatio(mobile?Math.min(devicePixelRatio,1.25,512/Math.max(innerWidth,innerHeight)):Math.min(devicePixelRatio,smooth?.8:1.35,Math.sqrt((lean?1050000:2100000)/(innerWidth*innerHeight))))
     renderer.setSize(innerWidth,innerHeight,false)
     torch.castShadow=!smooth
     camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?76:60;camera.updateProjectionMatrix()
   }
   resize();addEventListener('resize',resize)
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let lastDraw
   function draw(t,light,alpha,near,beam,flight=-1){
+    lastDraw=[t,light,alpha,near,beam,flight]
     fly(flight)
     const flash=light*(reduced.matches?.28:1)
     ambient.intensity=.47+flash*2.5;moon.intensity=1.15+flash*6
@@ -277,5 +279,5 @@ function buildStudio(canvas) {
     flames.forEach(({f,halo},i)=>{if(!f.parent.visible)return;f.rotation.z=.14*Math.sin(s*11+i);halo.material.opacity=.73+.1*Math.cos(s*7+i*3)})
     renderer.render(scene,camera)
   }
-  return {setLean,floor,paper,rug,door,picture,candle,torch,tex,T,group,mesh,place,box,oval,cyl,frame,line,glow,material,wood,gold,black,bronze,velvet,glass,ambient,moon,lamps,batch,flat,portraits,membrane,scene,camera,renderer,flowers,bride,resize,draw,v,reduced}
+  return {get lastDraw(){return lastDraw},setLean,floor,paper,rug,door,picture,candle,torch,tex,T,group,mesh,place,box,oval,cyl,frame,line,glow,material,wood,gold,black,bronze,velvet,glass,ambient,moon,lamps,batch,flat,portraits,membrane,scene,camera,renderer,flowers,bride,resize,draw,v,reduced}
 }

@@ -80,7 +80,7 @@ function sound(){
 const live=()=>['returning','enter','search','storm','shadow','turn','chase','walk','follow','rush','held','choice','duet','ready','rest','bat','spirit','open'].includes(mode)
 const halted=()=>freeze||bridge.isPaused()||document.hidden
 function go(name){
-  mode=name;start=clock;until=0;locked=0;lastLock=null
+  press=null;mode=name;start=clock;until=0;locked=0;lastLock=null
   if(!live()||mode==='held')stopWalking()
   $('screen').hidden=live()
   $('hud').hidden=!live()
@@ -525,6 +525,17 @@ function fight(age,t){
   $('bar').hidden=false;$('progress').style.width=100*(1-f)+'%'
   return (open?'金環現形':mode==='bat'?'拍散蝙蝠':'收服怨靈')+'　·　'+(covered()?'快門！':direction())
 }
+// Replicate visuals only. The game clock, puzzles and hits stay on the host.
+function snapshot(){
+  const pose=o=>[...o.position.toArray(),o.rotation.y]
+  return {night,mode,draw:world.lastDraw,cast:cast.snapshot(),bride:pose(bride),
+    panel:world.panel.visible?pose(world.panel):null,
+    glow:mode==='search'&&chosen?[chosen.id,chosen.halo.material.opacity]:null,
+    position:camera.position.toArray(),yaw:camera.rotation.y,pitch:camera.rotation.x,
+    fov:360/pi*Math.atan(Math.tan(camera.fov*pi/360)*Math.min(1,camera.aspect)),
+    aim:mode!=='title'&&mode!=='held'&&!tour.moving?{neutral,offsetX,offsetY,home:tour.homePose(),panId}:null}
+}
+let panId=0,press=null
 function renderPlay(dt){
   const age=clock-start,t=reduced.matches?0:clock
   let alpha=0,near=0,tip=''
@@ -607,7 +618,7 @@ function renderPlay(dt){
     const progress=$('bar').hidden?null:parseFloat($('progress').style.width)/100
     const inFocus=$('focus').classList.contains('lock')
     const movingTarget=inFocus&&['chase','bat','spirit','open'].includes(mode)
-    tour.send(player,msg,button,progress,inFocus,movingTarget?rememberLock:null)
+    tour.send(player,msg,button,progress,inFocus,movingTarget?rememberLock:null,snapshot)
   }
 }
 function capture(){
@@ -644,7 +655,7 @@ function frame(){
     bride.position.set(camera.aspect<1?.61:1.58,0,2.15)
     bride.rotation.y=-.52;flowers.visible=false
     world.draw(clock,0,.84+.048*Math.sin(clock),0,false)
-    tour.send(player,'第十三張底片　·　打開來信','開始')
+    tour.send(player,'第十三張底片　·　打開來信','開始',null,false,null,snapshot)
     return
   }
   if(mode!=='held')updateAim(dt)
@@ -681,6 +692,10 @@ function frame(){
     voices=clock+13+Math.random()*7
   }
   renderPlay(dt)
+  if(press){
+    const shot=press;press=null
+    if(mode===shot.mode&&start===shot.start)act(true,shot.age)
+  }
 }
 function pause(){
   if(!live())return
@@ -750,15 +765,8 @@ addEventListener('deviceorientation',e=>{
   rotatePhone(e)
 })
 function rotatePhone(e){
-  // Heading of the phone's rear camera in world coordinates, independent of
-  // the roll of the screen. Suppress compass noise when pointed vertically.
-  const alpha=e.alpha*pi/180,beta=e.beta*pi/180,gamma=(e.gamma||0)*pi/180
-  const x=-Math.sin(gamma),y=Math.sin(beta)*Math.cos(gamma)
-  const a=alpha+Math.atan2(-x,y),b=Math.asin(clamp(-Math.cos(beta)*Math.cos(gamma),-1,1))
-  if(Math.hypot(x,y)<.16)return
-  neutral||={a,b}
-  wantedX=clamp(wrap(a-neutral.a)*1.45,-.62,.62)
-  wantedY=clamp((b-neutral.b)*1.35,-.42,.42)
+  const pose=studioAngles(e,neutral)
+  if(pose)({neutral,wantedX,wantedY}=pose)
 }
 function updateAim(dt){
   // Filter once per rendered frame, so bursts of network packets do not
@@ -785,6 +793,7 @@ addEventListener('blur',()=>{stopWalking();drag=null})
 document.addEventListener('visibilitychange',()=>{stopWalking();syncAudio()})
 function phone(m){
   if(!m)return
+  if(Number.isSafeInteger(m.panId))panId=m.panId
   if((m.reset||m.calibrate)&&!tour.moving){resetView();return}
   if(!tour.moving&&Array.isArray(m.pan)&&m.pan.length===2&&m.pan.every(Number.isFinite)){yaw+=clamp(m.pan[0],-1,1)*1.9;pitch+=clamp(m.pan[1],-1,1)*1.6}
   if(Array.isArray(m.angles)&&m.angles.length===3&&m.angles.every(Number.isFinite)){
@@ -799,13 +808,18 @@ bridge.init({
   onQualityChange:world.resize,
   onSensor(m){
     if(!leader(m.playerId))return
+    if(typeof m.studio?.local==='boolean')tour.local(m.playerId,m.studio.local)
     if(typeof m.studio?.lean==='boolean'){slowLink=m.studio.lean;balancePreview()}
     if(!live()||mode==='held'||halted())return
     phone(m.studio)
   },
   onAction(m){
     if(!leader(m.playerId)||halted())return
-    if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A')act(true,m.previewAge)
+    if(m.action==='TRIGGER_DOWN'||m.action==='BTN_A'){
+      // Project the final sensor packet before resolving a local-view shutter.
+      if(tour.isLocal(player)&&live()&&mode!=='held')press={mode,start,age:m.previewAge}
+      else act(true,m.previewAge)
+    }
     if(m.action==='SHAKE'||m.action==='BTN_B'){
       if(mode==='develop'||mode==='held')act()
 
